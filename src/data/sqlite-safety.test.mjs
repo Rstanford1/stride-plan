@@ -63,6 +63,72 @@ afterEach(() => {
   }
 });
 
+it("acknowledges, retries and corrects a manual run through real SQLite storage", async () => {
+  const f = fixture(raw());
+  let app;
+  function Capture() {
+    app = useAppData();
+    return null;
+  }
+  const mounted = render(
+    createElement(
+      AppProvider,
+      { repository: f.repository },
+      createElement(Capture),
+    ),
+  );
+  await waitFor(() => expect(app.ready).toBe(true));
+
+  const session = app.data.sessions[0];
+  const [daily, workout] = app.data.shoes;
+  const entry = {
+    id: "synthetic-confirmed-run",
+    sessionId: session.id,
+    date: session.scheduledDate,
+    actualDistanceMiles: 4.5,
+    durationSeconds: 2520,
+    shoeId: daily.id,
+    createdAt: "2026-11-17T12:00:00Z",
+    updatedAt: "2026-11-17T12:00:00Z",
+  };
+  async function save(journal) {
+    await act(async () => {
+      await app.saveRunEntry(session.id, { status: "completed" }, journal);
+      expect(JSON.parse(f.stored()).journals).toEqual([journal]);
+    });
+  }
+  const miles = (data) => data.shoes.map((shoe) => shoe.mileageMiles);
+  await save(entry);
+  expect(miles(JSON.parse(f.stored()))).toEqual([4.5, 0]);
+  await save(entry);
+  expect(miles(JSON.parse(f.stored()))).toEqual([4.5, 0]);
+
+  const corrected = {
+    ...entry,
+    shoeId: workout.id,
+    updatedAt: "2026-11-17T12:01:00Z",
+  };
+  await save(corrected);
+  mounted.unmount();
+
+  const reopened = new DatabaseSync(f.path, { readOnly: true });
+  try {
+    const persisted = JSON.parse(
+      reopened.prepare("SELECT payload FROM app_state WHERE id=1").get()
+        .payload,
+    );
+    expect(persisted.journals).toEqual([corrected]);
+    expect(miles(persisted)).toEqual([0, 4.5]);
+    expect(persisted.sessions[0]).toMatchObject({
+      id: session.id,
+      status: "completed",
+      originalDistanceMiles: session.originalDistanceMiles,
+    });
+  } finally {
+    reopened.close();
+  }
+});
+
 it.each([true, false])(
   "A3: overlapping imports preserve edits and reload through real SQLite (same bytes: %s)",
   async (sameBytes) => {

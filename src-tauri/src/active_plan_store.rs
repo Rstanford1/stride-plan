@@ -1092,6 +1092,73 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn manual_result_and_shoe_correction_survive_native_snapshot_reopen() {
+        let profile = Profile::new().await;
+        let store = profile.store();
+        let (activation, initial) = input("synthetic-manual-run", Profile::before()).await;
+        let original_source = activation.source_bytes.clone();
+        store.activate(activation).await.unwrap();
+
+        let mut confirmed: Value = serde_json::from_str(&initial).unwrap();
+        let session = &mut confirmed["sessions"][0];
+        session["status"] = json!("completed");
+        session["revisions"] = json!([{
+            "id":"synthetic-status","field":"status","from":"planned","to":"completed",
+            "changedAt":"2026-11-23T12:00:00Z","reason":"Daily review"
+        }]);
+        let session_id = session["id"].clone();
+        let scheduled = session["scheduledDate"].clone();
+        confirmed["journals"] = json!([{
+            "id":"synthetic-actual","sessionId":session_id,"date":scheduled,
+            "actualDistanceMiles":4.5,"shoeId":"synthetic-daily","updatedAt":"2026-11-23T12:00:00Z"
+        }]);
+        confirmed["shoes"] = json!([
+            {"id":"synthetic-daily","name":"Daily","mileageMiles":4.5,"isDefault":false},
+            {"id":"synthetic-workout","name":"Workout","mileageMiles":0,"isDefault":false}
+        ]);
+        let save = |before: &str, after: &str| SaveRequest {
+            contract_version: 1,
+            before: before.into(),
+            after: after.into(),
+        };
+        let first = confirmed.to_string();
+        store.save_active(save(&initial, &first)).await.unwrap();
+        assert_eq!(
+            store
+                .save_active(save(&initial, &first))
+                .await
+                .unwrap_err()
+                .code,
+            "conflict"
+        );
+        store.save_active(save(&first, &first)).await.unwrap();
+
+        confirmed["journals"][0]["shoeId"] = json!("synthetic-workout");
+        confirmed["shoes"][0]["mileageMiles"] = json!(0);
+        confirmed["shoes"][1]["mileageMiles"] = json!(4.5);
+        let corrected = confirmed.to_string();
+        store.save_active(save(&first, &corrected)).await.unwrap();
+
+        let reopened = profile.store();
+        let mut db = reopened.connect(true).await.unwrap();
+        let durable: String = sqlx::query_scalar("SELECT payload FROM app_state WHERE id=1")
+            .fetch_one(&mut db)
+            .await
+            .unwrap();
+        assert_eq!(durable, corrected);
+        db.close().await.unwrap();
+        assert_eq!(
+            reopened
+                .inspect_active()
+                .await
+                .unwrap()
+                .source_bytes
+                .unwrap(),
+            original_source
+        );
+    }
+
+    #[tokio::test]
     async fn failed_backup_or_interrupted_migration_does_not_publish_authority() {
         for fault in ["active_backup_corrupt", "active_after_record"] {
             let profile = Profile::new().await;

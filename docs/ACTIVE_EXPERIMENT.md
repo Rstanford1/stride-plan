@@ -94,7 +94,7 @@ without an owner handoff. A fresh-agent resumption remains pending.
   `electron-verification.txt` records the passing run. Runtime files and
   synthetic profiles stay outside Git.
 
-**Recommendation awaiting owner approval:** retain React/TypeScript/Tauri
+**Foundation approved by owner on 2026-12-10:** retain React/TypeScript/Tauri
 and the existing SQLite foundation through simplified continuation. Keep
 the browser feedback loop and existing Windows CI. Consolidate a write
 boundary only when a product slice demonstrates the need. Electron is a
@@ -102,3 +102,25 @@ working local-native alternative if packaged verification becomes a
 recurring blocker. Clean Tauri adds a port without addressing the observed
 host policy or the existing automation boundary. No rebuild, merge or
 production migration has been authorized by this checkpoint.
+
+## Stage 7 checkpoint
+
+The active worktree carries the reviewed baseline, the browser workflow,
+and the synthetic SQLite regressions. Its [implementation sequence](IMPLEMENTATION_SEQUENCE.md)
+sets the next user-facing outcomes. Retain Stage 5 prototypes in the original
+scratch directory with their evidence manifest. They are comparison evidence.
+
+- The new version-4 integration exercises the real AppProvider save and the
+  shipped SqliteRepository statements against a disk SQLite database, through
+  a Node driver adapter. Confirm, retry, correction and reopen passed.
+- The new version-5 Rust test runs the shipped active-store transaction against
+  a fresh synthetic database. It covers stale write rejection, replay, shoe
+  correction, reopen and unchanged coach source bytes. Run on Windows CI.
+- Installed Tauri renderer-to-IPC verification remains open. Prior host 4551
+  and package CDP diagnostics describe separate boundaries.
+
+Review the foundation change against main first. PR #32 remains an
+independent draft and overlaps this branch in RunEntryWorkflow, AppProvider,
+and the active store. Reconcile its logical activity path and the awaited
+save contract against the accepted foundation before combining changes.
+PR #27 remains paused.
