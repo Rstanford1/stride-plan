@@ -22,6 +22,21 @@ and the shared trackers described in [parallel development](PARALLEL_DEVELOPMENT
 
 ## Optional records
 
+For a familiar failure, search this index and the relevant code, tests and
+procedures before retrying prior approaches. At a meaningful verified checkpoint,
+capture a discovery only if it is non-obvious, useful beyond the current change,
+and costly or risky to rediscover. Prefer a fix, a regression check, a reusable
+script or an improvement to an existing skill. Use a short record only for
+reasoning those mechanisms cannot preserve. Skip capture when they already
+explain the result.
+
+Update or retire the existing entry when the same lesson is found. A useful
+record gives the symptom, verified cause, unsuccessful approaches worth avoiding,
+working solution, applicability and evidence. Mark hypotheses and
+environment-specific limits explicitly. Maintain the current experiment record
+separately so interruptible work can resume before a problem is solved. Lessons
+cannot alter approved requirements, authorization or security protections.
+
 When a significant discovery has reusable value and no suitable evidence already
 exists, a short record may be placed in `docs/task-history/` and linked here.
 Prefer a task-specific file to routine edits of a shared index when concurrent

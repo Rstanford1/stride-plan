@@ -2,10 +2,10 @@
 
 ## Start here
 
-1. Read `README.md`, `DESIGN.md`, `UI_INVENTORY.md`, and `ROADMAP.md`.
-2. Check the current branch, working tree, recent commits, and open work before editing.
-3. Treat GitHub `main` as the source of truth; fetch before starting.
-4. Identify the component status and approved specification. Do not infer approval from a backlog item.
+1. To resume the reset, find branch experiment/ai-native-reset in git worktree list and read its [active experiment](docs/ACTIVE_EXPERIMENT.md). Confirm its record against Git status and any running operations before retrying work.
+2. Check the branch, worktrees and open PRs. Fetch GitHub main before branching.
+3. Use [the architecture map](docs/ARCHITECTURE_MAP.md) to locate code and specifications for the current workflow. Later explicit owner approval governs earlier specifications and mockups. The roadmap and implementation report status.
+4. Before investigating a familiar failure, search [task history](docs/TASK_HISTORY.md) and nearby tests for prior evidence. See the same index for when to capture a new lesson.
 
 ## Product boundaries
 

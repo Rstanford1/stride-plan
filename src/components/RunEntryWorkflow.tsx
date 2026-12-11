@@ -1,5 +1,5 @@
 import { ChevronDown, FileUp } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppData } from "../data/app-context";
 import { formatPrescription } from "../utils/format";
 import {
@@ -114,14 +114,20 @@ export function RunEntryWorkflow({
       ? `${Math.floor(existing.sleepDurationMinutes / 60)}:${String(existing.sleepDurationMinutes % 60).padStart(2, "0")}`
       : "",
   );
-  const defaultShoe =
-    data.shoes.find((shoe) => shoe.isDefault && !shoe.retired) ??
-    data.shoes.find((shoe) => !shoe.retired);
-  const [shoeId, setShoeId] = useState(
-    existing?.shoeId ?? defaultShoe?.id ?? "",
-  );
+  const [shoeId, setShoeId] = useState(existing?.shoeId ?? "");
   const [note, setNote] = useState(existing?.note ?? session.outcomeNote ?? "");
+  const saving = useRef(false);
+  const mounted = useRef(false);
+  const [confirmationPending, setConfirmationPending] = useState(false);
+  const [confirmationError, setConfirmationError] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const parsedDistance = numberValue(distance);
   const interpretations = useMemo(
@@ -173,7 +179,11 @@ export function RunEntryWorkflow({
     if (Object.keys(nextErrors).length === 0) setStep("review");
   }
 
-  function confirm() {
+  async function confirm() {
+    if (saving.current) return;
+    saving.current = true;
+    setConfirmationPending(true);
+    setConfirmationError(false);
     const now = new Date().toISOString();
     const entry: JournalEntry = {
       id: existing?.id ?? `journal-${session.id}`,
@@ -200,17 +210,25 @@ export function RunEntryWorkflow({
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     };
-    saveRunEntry(
-      session.id,
-      {
-        status: draft.status,
-        outcomeNote: draft.note.trim() || undefined,
-        replacementDescription:
-          draft.status === "modified" ? draft.modification.trim() : undefined,
-      },
-      entry,
-    );
-    onSaved();
+    try {
+      await saveRunEntry(
+        session.id,
+        {
+          status: draft.status,
+          outcomeNote: draft.note.trim() || undefined,
+          replacementDescription:
+            draft.status === "modified" ? draft.modification.trim() : undefined,
+        },
+        entry,
+      );
+    } catch {
+      setConfirmationError(true);
+      return;
+    } finally {
+      saving.current = false;
+      setConfirmationPending(false);
+    }
+    if (mounted.current) onSaved();
   }
 
   const methodTabs = (
@@ -354,17 +372,29 @@ export function RunEntryWorkflow({
           </dl>
         </section>
         <div className="run-entry-footer">
-          <span>Actual values will be stored separately from the plan</span>
+          {confirmationError ? (
+            <span className="field-error" role="alert">
+              The run could not be saved.
+            </span>
+          ) : (
+            <span>Actual values will be stored separately from the plan</span>
+          )}
           <div>
             <button
               type="button"
               className="button secondary"
               onClick={() => setStep("entry")}
+              disabled={confirmationPending}
             >
               Edit entry
             </button>
-            <button type="button" className="button primary" onClick={confirm}>
-              Confirm and save
+            <button
+              type="button"
+              className="button primary"
+              onClick={confirm}
+              disabled={confirmationPending}
+            >
+              {confirmationPending ? "Saving…" : "Confirm and save"}
             </button>
           </div>
         </div>

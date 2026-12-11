@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -7,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppProvider, useAppData } from "../data/app-context";
+import { BrowserRepository, type AppRepository } from "../data/repository";
 import { createSeedSessions } from "../domain/seed";
 import { RunEntryWorkflow } from "./RunEntryWorkflow";
 
@@ -16,9 +18,9 @@ function ReadyGate({ children }: { children: React.ReactNode }) {
   return useAppData().ready ? children : null;
 }
 
-function renderWorkflow(onSaved = vi.fn()) {
+function renderWorkflow(onSaved = vi.fn(), repository?: AppRepository) {
   render(
-    <AppProvider>
+    <AppProvider repository={repository}>
       <ReadyGate>
         <RunEntryWorkflow
           session={session}
@@ -62,7 +64,7 @@ describe("manual run entry workflow", () => {
       screen.getByRole("heading", { name: "Confirm the run result" }),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
-    expect(onSaved).toHaveBeenCalledOnce();
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
 
     await waitFor(() => {
       const stored = JSON.parse(
@@ -78,6 +80,74 @@ describe("manual run entry workflow", () => {
           ?.actualDistanceMiles,
       ).toBe(4.5);
     });
+  });
+
+  it("acknowledges manual confirmation only after the repository saves", async () => {
+    const repository = new BrowserRepository();
+    const originalSave = repository.save.bind(repository);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const save = vi
+      .spyOn(repository, "save")
+      .mockImplementation(async (data) => {
+        await gate;
+        await originalSave(data);
+      });
+    const onSaved = renderWorkflow(vi.fn(), repository);
+    fireEvent.click(await screen.findByRole("tab", { name: "Enter manually" }));
+    fireEvent.change(
+      screen.getByRole("spinbutton", { name: /Actual distance/ }),
+      {
+        target: { value: "4.5" },
+      },
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: /^Duration/ }), {
+      target: { value: "42:21" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Review entry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
+
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    try {
+      expect(onSaved).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    } finally {
+      await act(async () => release());
+    }
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+  });
+
+  it("does not acknowledge a rejected save", async () => {
+    const repository = new BrowserRepository();
+    const save = vi
+      .spyOn(repository, "save")
+      .mockRejectedValue(new Error("Write failed"));
+    const onSaved = renderWorkflow(vi.fn(), repository);
+    fireEvent.click(await screen.findByRole("tab", { name: "Enter manually" }));
+    fireEvent.change(
+      screen.getByRole("spinbutton", { name: /Actual distance/ }),
+      {
+        target: { value: "4.5" },
+      },
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: /^Duration/ }), {
+      target: { value: "42:21" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Review entry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Saving…" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(
+      JSON.parse(window.localStorage.getItem("stride-plan:data:v1") ?? "{}")
+        .journals ?? [],
+    ).toEqual([]);
   });
 
   it("locks unambiguous duration interpretation and keeps location geometry", async () => {

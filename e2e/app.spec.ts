@@ -265,3 +265,58 @@ test("Today controls work by keyboard with visible focus", async ({ page }) => {
     page.getByRole("button", { name: /^Expand / }).first(),
   ).toHaveAttribute("aria-expanded", "false");
 });
+
+test("confirms, retries and corrects one manual run without double-crediting shoes", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-11-18T12:00:00"));
+  await page.reload();
+  const navigation = page.getByRole("navigation", { name: "Main navigation" });
+  const daily = page.getByRole("button", { name: /Daily trainer/ });
+  const workout = page.getByRole("button", { name: /Workout shoe/ });
+  const dialog = page.getByRole("dialog");
+  const shoe = dialog.getByRole("combobox", { name: /^Shoes/ });
+
+  async function confirm() {
+    await dialog.getByRole("button", { name: "Review entry" }).click();
+    await dialog.getByRole("button", { name: "Confirm and save" }).click();
+    await expect(dialog).toBeHidden();
+  }
+
+  async function reopen() {
+    await navigation.getByRole("button", { name: /^Today,/ }).click();
+    await page
+      .getByRole("button", { name: /^Expand / })
+      .first()
+      .click();
+    await page.getByRole("button", { name: "Update entry" }).click();
+  }
+
+  await page
+    .getByRole("button", { name: /^Expand / })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Log this run" }).click();
+  await expect(shoe).toHaveValue("");
+  await dialog.getByRole("spinbutton", { name: /Actual distance/ }).fill("4.5");
+  await dialog.getByRole("textbox", { name: /^Duration/ }).fill("42:21");
+  await shoe.selectOption("shoe-daily-trainer");
+  await confirm();
+  await navigation.getByRole("button", { name: /^Shoes,/ }).click();
+  await expect(daily).toContainText("4.5 mi");
+  await expect(workout).toContainText("0 mi");
+
+  await reopen();
+  await expect(shoe).toHaveValue("shoe-daily-trainer");
+  await confirm();
+  await navigation.getByRole("button", { name: /^Shoes,/ }).click();
+  await expect(daily).toContainText("4.5 mi");
+
+  await reopen();
+  await shoe.selectOption("shoe-workout");
+  await confirm();
+  await page.reload();
+  await navigation.getByRole("button", { name: /^Shoes,/ }).click();
+  await expect(daily).toContainText("0 mi");
+  await expect(workout).toContainText("4.5 mi");
+});
