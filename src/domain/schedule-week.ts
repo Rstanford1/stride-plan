@@ -1,0 +1,59 @@
+import { countsAsFullyCompleted, plannedMileageRange } from "./metrics";
+import type { PlannedSession } from "./types";
+
+function dateKey(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+export function scheduleCalendarDates(startDate: string, weekStartsOn: number) {
+  const start = new Date(`${startDate}T12:00:00Z`);
+  const offset = (start.getUTCDay() - (weekStartsOn % 7) + 7) % 7;
+  return Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(start);
+    day.setUTCDate(start.getUTCDate() - offset + index);
+    return day.toISOString().slice(0, 10);
+  });
+}
+
+export function summarizeScheduleWeek(
+  { start, end }: { start: string; end: string },
+  sessions: PlannedSession[],
+  date: Date,
+) {
+  const today = dateKey(date);
+  const state =
+    today < start ? "upcoming" : today > end ? "completed" : "current";
+  const training = sessions.filter(
+    (session) => session.kind !== "rest" && !session.retiredAt,
+  );
+  const core = training.filter((session) => !session.flexible);
+  const flexible = training.filter((session) => session.flexible);
+  const planned = {
+    core: plannedMileageRange(core),
+    flexible: plannedMileageRange(flexible),
+  };
+  if (state === "upcoming") return { state, planned };
+
+  const coreThroughToday = core.filter(
+    (session) => session.scheduledDate <= today,
+  );
+  const flexibleThroughToday = flexible.filter(
+    (session) => session.scheduledDate <= today,
+  );
+  return {
+    state,
+    planned,
+    throughToday: {
+      core: plannedMileageRange(coreThroughToday),
+      flexible: plannedMileageRange(flexibleThroughToday),
+      coreCompleted: coreThroughToday.filter((session) =>
+        countsAsFullyCompleted(session.status),
+      ).length,
+      coreTotal: coreThroughToday.length,
+    },
+    remaining:
+      training.length - coreThroughToday.length - flexibleThroughToday.length,
+  };
+}
