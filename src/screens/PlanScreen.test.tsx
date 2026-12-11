@@ -12,6 +12,7 @@ import { projectActivePlan } from "../domain/active-plan-projection";
 import { createInitialData } from "../domain/seed";
 import { validateTrainingPlan } from "../domain/training-plan";
 import fixture from "../domain/__fixtures__/training-plan/valid-1.2-40.json";
+import partialWeek from "../domain/__fixtures__/training-plan/valid-independent.json";
 import { PlanScreen } from "./PlanScreen";
 
 const state = vi.hoisted(
@@ -25,7 +26,10 @@ vi.mock("../data/app-context", () => ({ useAppData: () => state }));
 vi.mock("../components/PlanActivationPanel", () => ({
   PlanActivationPanel: () => null,
 }));
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 it("shows all source days and linked sessions, with scheduled and original prescriptions", () => {
   const input = {
@@ -134,4 +138,49 @@ it("retains a legacy session moved outside its assigned week and handles an empt
   expect(
     screen.getByText("No scheduled sessions for this week."),
   ).toBeInTheDocument();
+});
+
+it("keeps padding dates distinct from the dates of a partial coach week", () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const validation = validateTrainingPlan(partialWeek);
+  if (!validation.ok) throw new Error(JSON.stringify(validation.diagnostics));
+  const source = validation.plan;
+  const effectiveDate = "2026-11-16";
+  const activationId = "partial-week-test";
+  state.activePlan = { source, effectiveDate, activationId };
+  state.data = activationCandidate(
+    source,
+    createInitialData(),
+    activationId,
+    effectiveDate,
+    "2026-11-16T12:00:00Z",
+  );
+  state.activeProjection = projectActivePlan(
+    state.data,
+    source,
+    effectiveDate,
+    activationId,
+  );
+  state.moveSession = vi.fn();
+
+  vi.setSystemTime(new Date(2026, 10, 15, 12));
+  const { rerender } = render(<PlanScreen />);
+  expect(screen.getByText("Upcoming week")).toBeInTheDocument();
+  expect(screen.queryByText(/core complete/)).not.toBeInTheDocument();
+  const table = within(screen.getByRole("table", { name: "Week 1 schedule" }));
+  expect(table.getAllByText("Outside plan dates")).toHaveLength(5);
+  expect(
+    table.getByRole("row", { name: /Tue, Nov 17.*Rest/ }),
+  ).toBeInTheDocument();
+
+  vi.setSystemTime(new Date(2026, 10, 16, 12));
+  rerender(<PlanScreen />);
+  expect(screen.getByText("Current week")).toBeInTheDocument();
+  expect(
+    screen.getByText(/0 of 1 core complete through today/),
+  ).toBeInTheDocument();
+
+  vi.setSystemTime(new Date(2026, 10, 18, 12));
+  rerender(<PlanScreen />);
+  expect(screen.getByText("Completed week")).toBeInTheDocument();
 });

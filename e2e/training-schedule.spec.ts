@@ -14,17 +14,22 @@ test("uses the schedule table at desktop and narrow widths with keyboard access"
       socket.connectToServer();
     else socket.close();
   });
+  await page.clock.setFixedTime(new Date(2026, 10, 3, 12));
   await page.goto("/");
   await page.getByRole("button", { name: /^Training,/ }).click();
   const region = page.getByRole("region", { name: "Schedule table" });
   await expect(
     region.getByRole("table", { name: "Week 1 schedule" }).getByRole("row"),
   ).toHaveCount(8);
+  await expect(page.getByText("Current week")).toBeVisible();
+  await expect(page.getByText(/core complete through today/)).toBeVisible();
   await page.getByRole("combobox", { name: "Week" }).focus();
   await page.keyboard.press("ArrowDown");
   await expect(
     region.getByRole("table", { name: "Week 2 schedule" }),
   ).toBeVisible();
+  await expect(page.getByText("Upcoming week")).toBeVisible();
+  await expect(page.getByText(/core complete through today/)).toHaveCount(0);
   await page.keyboard.press("Tab");
   await expect(region).toBeFocused();
   await expect(region).toHaveCSS("outline-style", "solid");

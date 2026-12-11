@@ -13,27 +13,14 @@ import { PlanEditForm } from "../components/PlanEditForm";
 import { RunEntryWorkflow } from "../components/RunEntryWorkflow";
 import { StatusBadge } from "../components/StatusBadge";
 import { PlanActivationPanel } from "../components/PlanActivationPanel";
-import { actualMilesForSession, plannedMileageRange } from "../domain/metrics";
+import { actualMilesForSession } from "../domain/metrics";
+import {
+  scheduleCalendarDates,
+  summarizeScheduleWeek,
+} from "../domain/schedule-week";
 import { currentPlanSessions } from "../domain/active-plan";
 
 import "./PlanScreen.css";
-
-function calendarWeek(startDate: string) {
-  const start = new Date(`${startDate}T12:00:00Z`);
-  return Array.from({ length: 7 }, (_, offset) => {
-    const date = new Date(start);
-    date.setUTCDate(start.getUTCDate() + offset);
-    return date.toISOString().slice(0, 10);
-  });
-}
-
-function legacyWeekStart(sessions: PlannedSession[]) {
-  const firstDate = sessions.map((session) => session.originalDate).sort()[0];
-  if (!firstDate) return null;
-  const date = new Date(`${firstDate}T12:00:00Z`);
-  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
-  return date.toISOString().slice(0, 10);
-}
 
 function prescription(
   miles: number | null,
@@ -45,6 +32,13 @@ function prescription(
     parts.push(formatPrescription(miles, distance));
   if (duration) parts.push(formatPrescription(null, duration));
   return parts.join(" · ") || "—";
+}
+
+function summaryMiles(range: { min: number; max: number } | null) {
+  return formatPlannedMiles(
+    range?.min === range?.max ? (range?.min ?? null) : null,
+    range,
+  );
 }
 
 export function PlanScreen() {
@@ -73,8 +67,24 @@ export function PlanScreen() {
   const sourceWeek = activePlan?.source.weeks.find(
     (item) => item.number === week,
   );
-  const startDate = sourceWeek?.startDate ?? legacyWeekStart(sessions);
-  const weekDates = startDate ? calendarWeek(startDate) : [];
+  const firstOriginalDate = sessions
+    .map((session) => session.originalDate)
+    .sort()[0];
+  const dateAnchor = sourceWeek?.startDate ?? firstOriginalDate;
+  const weekDates = dateAnchor
+    ? scheduleCalendarDates(
+        dateAnchor,
+        activePlan?.source.calendar.weekStartsOn ?? 1,
+      )
+    : [];
+  const bounds = sourceWeek
+    ? { start: sourceWeek.startDate, end: sourceWeek.endDate }
+    : weekDates.length
+      ? { start: weekDates[0], end: weekDates[weekDates.length - 1] }
+      : null;
+  const weekSummary = bounds
+    ? summarizeScheduleWeek(bounds, sessions, new Date())
+    : null;
   const sourceDays = new Map(
     (activeProjection?.days ?? []).map((day) => [day.originalDate, day]),
   );
@@ -97,11 +107,6 @@ export function PlanScreen() {
       .filter((entry) => entry.actualDistanceMiles != null)
       .map((entry) => entry.sessionId),
   ]);
-  const totalRange = plannedMileageRange(
-    sessions.filter((session) => session.kind !== "rest"),
-  );
-  const total =
-    totalRange?.min === totalRange?.max ? (totalRange?.min ?? null) : null;
 
   return (
     <div className="screen">
@@ -132,9 +137,41 @@ export function PlanScreen() {
           </select>
         </label>
         <span className="phase-label">{sessions[0]?.phase}</span>
-        <span className="toolbar-summary">
-          {formatPlannedMiles(total, totalRange)} planned
-        </span>
+        {weekSummary && (
+          <div
+            className="toolbar-summary"
+            role="group"
+            aria-label="Week summary"
+          >
+            <strong>
+              {weekSummary.state === "upcoming"
+                ? "Upcoming week"
+                : weekSummary.state === "current"
+                  ? "Current week"
+                  : "Completed week"}
+            </strong>
+            <div>
+              Core planned {summaryMiles(weekSummary.planned.core)} · Flexible
+              planned {summaryMiles(weekSummary.planned.flexible)}
+            </div>
+            {weekSummary.state === "current" && weekSummary.throughToday && (
+              <div>
+                Planned through today · Core{" "}
+                {summaryMiles(weekSummary.throughToday.core)} · Flexible{" "}
+                {summaryMiles(weekSummary.throughToday.flexible)}
+              </div>
+            )}
+            {weekSummary.throughToday && (
+              <div>
+                {weekSummary.throughToday.coreCompleted} of{" "}
+                {weekSummary.throughToday.coreTotal} core complete
+                {weekSummary.state === "current" ? " through today" : ""}
+                {weekSummary.remaining > 0 &&
+                  ` · ${weekSummary.remaining} scheduled later`}
+              </div>
+            )}
+          </div>
+        )}
       </div>
       <div
         className="plan-table-wrap"
@@ -158,9 +195,10 @@ export function PlanScreen() {
             const daySessions = sessions.filter(
               (session) => session.scheduledDate === date,
             );
-            const sourceDay = weekDates.includes(date)
-              ? sourceDays.get(date)
-              : undefined;
+            const inWeek =
+              bounds !== null && date >= bounds.start && date <= bounds.end;
+            const sourceDay =
+              inWeek && sourceWeek ? sourceDays.get(date) : undefined;
             const dayState =
               sourceDay?.kind === "rest"
                 ? "Rest"
@@ -177,11 +215,13 @@ export function PlanScreen() {
                     <td colSpan={5}>
                       <strong>
                         {dayState ??
-                          (sourceWeek &&
-                          activePlan &&
-                          date < activePlan.effectiveDate
-                            ? "Before plan activation"
-                            : "No scheduled session")}
+                          (!inWeek
+                            ? "Outside plan dates"
+                            : sourceWeek &&
+                                activePlan &&
+                                date < activePlan.effectiveDate
+                              ? "Before plan activation"
+                              : "No scheduled session")}
                       </strong>
                       {sourceDay?.coachText.map((line, index) => (
                         <span key={index}>{line}</span>
@@ -226,9 +266,7 @@ export function PlanScreen() {
                               Originally {formatDate(session.originalDate)}
                             </small>
                           )}
-                          {!weekDates.includes(date) && (
-                            <small>Outside this week</small>
-                          )}
+                          {!inWeek && <small>Outside this week</small>}
                           {index === 0 && dayState && (
                             <small>Source day: {dayState}</small>
                           )}

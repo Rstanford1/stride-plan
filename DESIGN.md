@@ -1282,14 +1282,18 @@ Approved source: recovered Definitive Frontend Product Design Handoff, section 4
 consolidated December 10, 2026. Visual reference: `weekly-review-layouts.html`.
 
 The Schedule presents the selected week as a calendar-ordered, seven-day table.
-Imported dates come from the active plan. Rest and unspecified days appear in the
+Imported boundaries and the starting weekday come from the active plan. Padding
+for a partial boundary week is labeled outside plan dates. Rest and unspecified days appear in the
 same table as sessions, and an empty day does not imply rest or a missed workout.
 Sessions display their scheduled dates and retain original dates after moves.
 A session moved outside its assigned week remains visible with that week.
 Current and original prescriptions, recorded mileage, and coach instructions are
 separately available. Linked sessions keep their own rows and identities.
 
-This slice uses the existing week selector, outcome rules, and contextual actions.
-F3 rearrangement, shared week navigation with Weekly Review, week-state summaries,
-and observations are separate slices. Existing move controls still use the current
+Week summaries use the plan's dates. Upcoming weeks show plans without scoring
+completion. Current weeks separate due plans and completed core sessions from
+later work. Flexible work cannot earn core credit. Past weeks show recorded core
+completion. The existing week selector, outcome rules and contextual actions
+apply. Full weekly analysis, shared navigation, rearrangement and observations
+are separate slices. Existing move controls still use the current
 scheduling behavior pending the approved rearrangement implementation.
