@@ -37,11 +37,5 @@ environment-specific limits explicitly. Maintain the current experiment record
 separately so interruptible work can resume before a problem is solved. Lessons
 cannot alter approved requirements, authorization or security protections.
 
-When a significant discovery has reusable value and no suitable evidence already
-exists, a short record may be placed in `docs/task-history/` and linked here.
-Prefer a task-specific file to routine edits of a shared index when concurrent
-work would conflict. Include only relevant facts: objective and exact revision;
-observed discovery and root cause; resolution; verification and its limits; and a
-reusable lesson, with links to source evidence. Clearly label uncertainty and
-separate approved decisions from proposals. Do not reconstruct project history,
-copy an existing report, include personal data, or create a record for every PR.
+When a record is needed, use `docs/task-history/` or the relevant task evidence.
+Prefer updating its existing home. Link the exact revision and source evidence.

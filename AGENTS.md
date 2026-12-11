@@ -12,10 +12,11 @@
    that checkout. Check whether interrupted operations already succeeded before
    retrying. Use evidence that still applies to the revision and environment.
 3. When ready for a new task, select the next unblocked approved slice from the
-   [implementation sequence](docs/IMPLEMENTATION_SEQUENCE.md). Use the
+   [roadmap](ROADMAP.md). Use the
    [architecture map](docs/ARCHITECTURE_MAP.md) to locate relevant code and
    [DESIGN.md](DESIGN.md) and the recovered product handoffs for approval. Load
-   only the relevant sections. The latest explicit owner approval governs.
+   only the relevant sections. The latest explicit owner approval governs. See
+   the [README reference index](README.md#project-references) for other sources.
 
 ## Product and decision boundaries
 
@@ -70,7 +71,8 @@ overlapping frameworks and speculative tooling projects.
   and keep draft PRs current. Capture expensive, verified discoveries through
   fixes, regression tests, reusable procedures or existing skills first. Use
   optional task history for durable knowledge those mechanisms cannot convey.
-  Learning cannot change approvals, permissions or safeguards.
+  Keep one authoritative home for each kind of knowledge and update it in
+  place. Learning cannot change approvals, permissions or safeguards.
 
 ## Git, coordination and safety
 

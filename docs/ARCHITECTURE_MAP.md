@@ -10,9 +10,9 @@ against the verified commit; inspect the current revision before relying on them
 
 - Implemented behavior is described below as observed in the verified source,
   not as proof of browser, packaged Windows, or owner acceptance.
-- Approved design and component status: [DESIGN.md](../DESIGN.md) and
-  [UI_INVENTORY.md](../UI_INVENTORY.md). Proposals in
-  [ROADMAP.md](../ROADMAP.md) are not approvals.
+- [Design](../DESIGN.md) records approved behavior. [Project Status](PROJECT_STATUS.md)
+  records acceptance. Use [Decisions](../DECISIONS.md) for architecture decisions
+  and the [roadmap](../ROADMAP.md) for delivery order.
 - Coordination and task boundaries: [AGENTS.md](../AGENTS.md) and
   [parallel development](PARALLEL_DEVELOPMENT.md). Existing task evidence is
   indexed in [TASK_HISTORY.md](TASK_HISTORY.md).

@@ -106,8 +106,8 @@ production migration has been authorized by this checkpoint.
 ## Stage 7 checkpoint
 
 The active worktree carries the reviewed baseline, the browser workflow,
-and the synthetic SQLite regressions. Its [implementation sequence](IMPLEMENTATION_SEQUENCE.md)
-sets the next user-facing outcomes. Retain Stage 5 prototypes in the original
+and the synthetic SQLite regressions. The [roadmap](../ROADMAP.md) sets
+the next user-facing outcomes. Retain Stage 5 prototypes in the original
 scratch directory with their evidence manifest. They are comparison evidence.
 
 - The new version-4 integration exercises the real AppProvider save and the
@@ -124,3 +124,8 @@ independent draft and overlaps this branch in RunEntryWorkflow, AppProvider,
 and the active store. Reconcile its logical activity path and the awaited
 save contract against the accepted foundation before combining changes.
 PR #27 remains paused.
+
+The foundation review is [draft PR #33](https://github.com/Rstanford1/stride-plan/pull/33).
+The independent F3 schedule table is in [draft PR #34](https://github.com/Rstanford1/stride-plan/pull/34),
+branch `feature/training-week-schedule`. Consult those drafts for exact revisions
+and verification.

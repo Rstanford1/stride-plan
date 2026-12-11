@@ -12,6 +12,18 @@ Stride Plan is a Windows-first, local running-plan and journal application. It k
 - Training Plan JSON 1.1/1.2 validation and preview, one durable draft with exact source preservation and recovery, legacy JSON snapshot export/restore, editable reference values, and FIT import handoff.
 - A Tauri 2 shell, SQLite migration, browser development fallback, and testable domain modules.
 
+## Project references
+
+| For                                            | Start with                                                                                                                                      |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Development and resumption instructions        | [AGENTS.md](AGENTS.md) · [Active foundation checkpoint](docs/ACTIVE_EXPERIMENT.md)                                                              |
+| Approved functionality and visual baseline     | [Design and product archive pointers](DESIGN.md) · [F1 visual foundation](DESIGN.md#f1-approved-shared-visual-foundation-and-application-shell) |
+| Implementation order and reuse                 | [Roadmap](ROADMAP.md)                                                                                                                           |
+| Accepted status and coordination               | [Project Status](docs/PROJECT_STATUS.md)                                                                                                        |
+| Architecture decisions and code navigation     | [Decisions](DECISIONS.md) · [Architecture map](docs/ARCHITECTURE_MAP.md)                                                                        |
+| Testing procedures and durable troubleshooting | [Browser QA and Windows probe](docs/I13_BROWSER_QA.md) · [Task history](docs/TASK_HISTORY.md)                                                   |
+| Historical designs and UI evidence             | [Archive pointers](DESIGN.md) · [Historical UI inventory](UI_INVENTORY.md)                                                                      |
+
 ## Run for development
 
 Requirements: Node.js 22+ and pnpm.
