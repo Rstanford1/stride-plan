@@ -47,7 +47,7 @@ and actual outcome distinct. This is a bounded experiment.
 - The host native test probe stopped before a Stride Plan executable ran.
   See [the Windows native probe](I13_BROWSER_QA.md#windows-native-probe-during-the-reset).
 
-## Next authorized step
+## Native follow-up
 
 Use an environment approved to execute native build artifacts. Check whether
 a direct native development build can use a test-only
@@ -61,3 +61,44 @@ simplified continuation. Keep a clean foundation in play. If the next
 comparison is useful, use one equivalent synthetic workflow with the same
 expected result and compare native debugging, data authority and restart
 evidence, rather than adding a second full application.
+
+## Stage 5 comparison checkpoint
+
+The existing browser result above remained the baseline. No baseline checks
+were rerun. The next turn located this clean worktree and its checkpoint
+without an owner handoff. A fresh-agent resumption remains pending.
+
+- Windows CI at main `2c5ef17` passed its native Rust tests
+  ([run](https://github.com/Rstanford1/stride-plan/actions/runs/45514891630)).
+  PR #32 passed its Rust checks and isolated package build at `b7ee6c6`.
+  Its packaged UI probe failed with CDP connection refusal. These are
+  historical checks for those revisions. The host's Rust 4551 boundary
+  above remains unchanged.
+- A small clean TypeScript SQLite module passed explicit shoe validation,
+  transactional constraint rollback, replay after reassignment, conflicting
+  token and stale revision rejection, single credit, and reopen in a
+  separate Node process. It used real synthetic SQLite storage.
+- The official portable Electron 45.7.0 Windows x64 ZIP matched the release
+  SHA-256 checksum. Its executable launched on this host with security
+  settings intact. Playwright exercised a sandboxed window, a two-method
+  preload, transaction-backed confirmation, retry, reassignment and close
+  and reopen. The original status locator was ambiguous because HTML output
+  has an implicit status role. The scoped locator passed. No installer,
+  production profile, Garmin connection, historical migration or full
+  recovery was exercised.
+- Reproduce the comparison from the desktop chat's workspace
+  `Documents/Codex/2026-12-10/files-pasted-by-the-user-stride/work/stage5`.
+  Run `node node-probe.mjs`. For the GUI, run `node electron-probe.cjs`
+  with the active reset worktree's `package.json` and the extracted
+  `electron-runtime/electron.exe` as the first and second arguments.
+  `electron-verification.txt` records the passing run. Runtime files and
+  synthetic profiles stay outside Git.
+
+**Recommendation awaiting owner approval:** retain React/TypeScript/Tauri
+and the existing SQLite foundation through simplified continuation. Keep
+the browser feedback loop and existing Windows CI. Consolidate a write
+boundary only when a product slice demonstrates the need. Electron is a
+working local-native alternative if packaged verification becomes a
+recurring blocker. Clean Tauri adds a port without addressing the observed
+host policy or the existing automation boundary. No rebuild, merge or
+production migration has been authorized by this checkpoint.
