@@ -41,9 +41,16 @@ and actual outcome distinct. This is a bounded experiment.
   formatting and the production build. The new scenario alone is
   `pnpm test:e2e -g "double-crediting shoes"`.
 
+- A new shell located the active worktree, checked the clean revision and
+  read the test evidence and next action without a handoff. This was a
+  mechanical resumption check rather than a fresh-agent trial.
+- The host native test probe stopped before a Stride Plan executable ran.
+  See [the Windows native probe](I13_BROWSER_QA.md#windows-native-probe-during-the-reset).
+
 ## Next authorized step
 
-Check whether a direct native development build can use a test-only
+Use an environment approved to execute native build artifacts. Check whether
+a direct native development build can use a test-only
 credential target and guard its actual application, SQLite and FIT paths
 before opening them. Consult the archived original I13 and D3 diagnostics.
 The host command environment and Chromium work. Neither the browser reload
