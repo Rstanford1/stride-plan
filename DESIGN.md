@@ -1,5 +1,15 @@
 # Stride Plan design
 
+[Project overview](README.md) · [Roadmap](ROADMAP.md) · [Accepted status](docs/PROJECT_STATUS.md)
+
+This is the repository reference for approved product behavior. For full product
+coverage, use the locally verified design archive's `START-HERE.md` and its
+`2026-12-10-supplement-v1` companion for the definitive frontend handoff, F2
+v1.1 recovery and historical backend handoff. Apply the latest explicit owner
+approval to older specifications and prototypes. Historical status and evidence
+below refer to their recorded revisions. The approved visual baseline is the
+[F1 foundation](#f1-approved-shared-visual-foundation-and-application-shell).
+
 > **Task IDs:** Current design references use the IDs in
 > [docs/TASK_ID_MAPPING.md](docs/TASK_ID_MAPPING.md). Legacy labels are retained
 > unchanged inside historical branch/PR/commit references, test and evidence

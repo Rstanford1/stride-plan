@@ -1,5 +1,7 @@
 # Stride Plan UI inventory
 
+> Historical screen inventory and verification evidence. Use [Design](DESIGN.md) for approved behavior, [Project Status](docs/PROJECT_STATUS.md) for acceptance, and the [roadmap](ROADMAP.md) for upcoming work.
+
 Current task references in this inventory use
 [docs/TASK_ID_MAPPING.md](docs/TASK_ID_MAPPING.md). Legacy task labels remain
 unchanged where they are part of historical branch, pull-request, commit, test,
