@@ -1275,3 +1275,21 @@ Status: **F1 implementation: Complete for approved scope; owner visual acceptanc
 - Restored `docs/PROJECT_STATUS.md` exactly from main. This centrally maintained tracker receives no feature-branch updates; F1 acceptance evidence remains in the task-specific sections of this document, `ROADMAP.md` and `UI_INVENTORY.md`.
 - Local `pnpm verify` passed generated-type consistency, Prettier, TypeScript, **366 tests in 29 files**, and the production frontend build. `git diff --check` and the staged equivalent passed. The production build retains the existing large-chunk advisory.
 - This merge verification is automated local evidence. Browser/native visual acceptance, keyboard/navigation, live system-theme changes, Windows 100%/150%/200% scaling, narrow-window review and the successful NSIS build remain the prior evidence recorded above; they were not rerun. Packaged installation/smoke testing, existing-profile compatibility, full native storage and Garmin Credential Manager isolation remain deferred/unverified. PR #21 remains a draft and requires separate explicit merge authorization.
+
+## F3 Training schedule — dated table slice
+
+Approved source: recovered Definitive Frontend Product Design Handoff, section 4,
+consolidated December 10, 2026. Visual reference: `weekly-review-layouts.html`.
+
+The Schedule presents the selected week as a calendar-ordered, seven-day table.
+Imported dates come from the active plan. Rest and unspecified days appear in the
+same table as sessions, and an empty day does not imply rest or a missed workout.
+Sessions display their scheduled dates and retain original dates after moves.
+A session moved outside its assigned week remains visible with that week.
+Current and original prescriptions, recorded mileage, and coach instructions are
+separately available. Linked sessions keep their own rows and identities.
+
+This slice uses the existing week selector, outcome rules, and contextual actions.
+F3 rearrangement, shared week navigation with Weekly Review, week-state summaries,
+and observations are separate slices. Existing move controls still use the current
+scheduling behavior pending the approved rearrangement implementation.
