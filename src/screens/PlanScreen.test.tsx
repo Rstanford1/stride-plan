@@ -14,6 +14,7 @@ import { validateTrainingPlan } from "../domain/training-plan";
 import fixture from "../domain/__fixtures__/training-plan/valid-1.2-40.json";
 import partialWeek from "../domain/__fixtures__/training-plan/valid-independent.json";
 import { PlanScreen } from "./PlanScreen";
+import { reviseSession } from "../domain/rules";
 
 const state = vi.hoisted(
   () =>
@@ -118,13 +119,24 @@ it("shows all source days and linked sessions, with scheduled and original presc
 it("retains a legacy session moved outside its assigned week and handles an empty plan", () => {
   state.data = createInitialData();
   state.activePlan = null;
-  state.data.sessions[0].scheduledDate = "2026-11-14";
+  const original = state.data.sessions[0];
+  state.data.sessions[0] = reviseSession(
+    original,
+    { scheduledDate: "2026-11-14" },
+    "Synthetic move",
+  );
   state.activeProjection = projectActivePlan(state.data, null);
   const { rerender } = render(<PlanScreen />);
   const table = within(screen.getByRole("table", { name: "Week 1 schedule" }));
   const moved = within(table.getByRole("row", { name: /Recovery run/ }));
   expect(moved.getByText("Originally Nov 2")).toBeInTheDocument();
   expect(moved.getByText("Outside this week")).toBeInTheDocument();
+  expect(moved.getByText("Moved")).toBeInTheDocument();
+  expect(state.data.sessions[0]).toMatchObject({
+    id: original.id,
+    week: original.week,
+    originalDate: original.originalDate,
+  });
   expect(table.getByText("No scheduled session")).toBeInTheDocument();
   fireEvent.change(screen.getByRole("combobox", { name: "Week" }), {
     target: { value: "2" },
@@ -132,6 +144,9 @@ it("retains a legacy session moved outside its assigned week and handles an empt
   expect(
     screen.getByRole("table", { name: "Week 2 schedule" }),
   ).toBeInTheDocument();
+  expect(
+    screen.getByRole("table", { name: "Week 2 schedule" }),
+  ).not.toHaveTextContent("Originally Nov 2");
   state.data = { ...state.data, sessions: [] };
   rerender(<PlanScreen />);
   expect(screen.getByRole("combobox", { name: "Week" })).toBeDisabled();
@@ -164,7 +179,7 @@ it("keeps padding dates distinct from the dates of a partial coach week", () => 
   state.moveSession = vi.fn();
 
   vi.setSystemTime(new Date(2026, 10, 15, 12));
-  const { rerender } = render(<PlanScreen />);
+  render(<PlanScreen />);
   expect(screen.getByText("Upcoming week")).toBeInTheDocument();
   expect(screen.queryByText(/core complete/)).not.toBeInTheDocument();
   const table = within(screen.getByRole("table", { name: "Week 1 schedule" }));
@@ -174,13 +189,13 @@ it("keeps padding dates distinct from the dates of a partial coach week", () => 
   ).toBeInTheDocument();
 
   vi.setSystemTime(new Date(2026, 10, 16, 12));
-  rerender(<PlanScreen />);
+  fireEvent.focus(window);
   expect(screen.getByText("Current week")).toBeInTheDocument();
   expect(
     screen.getByText(/0 of 1 core complete through today/),
   ).toBeInTheDocument();
 
   vi.setSystemTime(new Date(2026, 10, 18, 12));
-  rerender(<PlanScreen />);
+  fireEvent.focus(window);
   expect(screen.getByText("Completed week")).toBeInTheDocument();
 });

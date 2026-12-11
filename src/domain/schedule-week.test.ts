@@ -25,7 +25,11 @@ it("only counts due core sessions for progress and keeps flexible and future wor
   const futureCore = week.find(
     (session) => session.scheduledDate === "2026-11-04",
   )!;
-  futureCore.status = "completed";
+  futureCore.status = "modified";
+  const afterCutoff = week.find(
+    (session) => session.scheduledDate === "2026-11-05",
+  )!;
+  afterCutoff.status = "completed";
   week[0].status = "completed"; // Flexible recovery cannot earn core credit.
   const bounds = { start: "2026-11-02", end: "2026-11-08" };
   expect(

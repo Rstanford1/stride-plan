@@ -1,4 +1,4 @@
-import { plannedMileageRange } from "./metrics";
+import { countsAsFullyCompleted, plannedMileageRange } from "./metrics";
 import type { PlannedSession } from "./types";
 
 function dateKey(date: Date): string {
@@ -48,8 +48,8 @@ export function summarizeScheduleWeek(
     throughToday: {
       core: plannedMileageRange(coreThroughToday),
       flexible: plannedMileageRange(flexibleThroughToday),
-      coreCompleted: coreThroughToday.filter(
-        (session) => session.status === "completed",
+      coreCompleted: coreThroughToday.filter((session) =>
+        countsAsFullyCompleted(session.status),
       ).length,
       coreTotal: coreThroughToday.length,
     },

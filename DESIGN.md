@@ -1290,9 +1290,11 @@ A session moved outside its assigned week remains visible with that week.
 Current and original prescriptions, recorded mileage, and coach instructions are
 separately available. Linked sessions keep their own rows and identities.
 
-Week summaries use the plan's dates. Upcoming weeks show plans without scoring
+Week summaries use the plan's dates and refresh at local midnight or when a
+suspended window returns. Upcoming weeks show plans without scoring
 completion. Current weeks separate due plans and completed core sessions from
-later work. Flexible work cannot earn core credit. Past weeks show recorded core
+later work. Modified outcomes are shown separately from full completion. Flexible
+work cannot earn core credit. Past weeks show recorded core
 completion. The existing week selector, outcome rules and contextual actions
 apply. Full weekly analysis, shared navigation, rearrangement and observations
 are separate slices. Existing move controls still use the current

@@ -19,6 +19,7 @@ import {
   summarizeScheduleWeek,
 } from "../domain/schedule-week";
 import { currentPlanSessions } from "../domain/active-plan";
+import { useLocalDate } from "../utils/use-local-date";
 
 import "./PlanScreen.css";
 
@@ -43,6 +44,7 @@ function summaryMiles(range: { min: number; max: number } | null) {
 
 export function PlanScreen() {
   const { data, activePlan, activeProjection, moveSession } = useAppData();
+  const today = useLocalDate();
   const [selectedWeek, setWeek] = useState(1);
   const [editing, setEditing] = useState<PlannedSession | null>(null);
   const [creating, setCreating] = useState(false);
@@ -74,7 +76,7 @@ export function PlanScreen() {
   const weekDates = dateAnchor
     ? scheduleCalendarDates(
         dateAnchor,
-        activePlan?.source.calendar.weekStartsOn ?? 1,
+        sourceWeek && activePlan ? activePlan.source.calendar.weekStartsOn : 1,
       )
     : [];
   const bounds = sourceWeek
@@ -83,7 +85,7 @@ export function PlanScreen() {
       ? { start: weekDates[0], end: weekDates[weekDates.length - 1] }
       : null;
   const weekSummary = bounds
-    ? summarizeScheduleWeek(bounds, sessions, new Date())
+    ? summarizeScheduleWeek(bounds, sessions, today)
     : null;
   const sourceDays = new Map(
     (activeProjection?.days ?? []).map((day) => [day.originalDate, day]),

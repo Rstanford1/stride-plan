@@ -14,7 +14,8 @@ test("uses the schedule table at desktop and narrow widths with keyboard access"
       socket.connectToServer();
     else socket.close();
   });
-  await page.clock.setFixedTime(new Date(2026, 10, 3, 12));
+  await page.clock.install({ time: new Date(2026, 10, 8, 23, 58) });
+  await page.clock.pauseAt(new Date(2026, 10, 8, 23, 59, 50));
   await page.goto("/");
   await page.getByRole("button", { name: /^Training,/ }).click();
   const region = page.getByRole("region", { name: "Schedule table" });
@@ -52,4 +53,9 @@ test("uses the schedule table at desktop and narrow widths with keyboard access"
   await expect
     .poll(() => region.evaluate((element) => element.scrollLeft))
     .toBeGreaterThan(0);
+
+  await page.clock.fastForward(10_000);
+  await expect(page.getByText("Current week")).toBeVisible();
+  await expect(page.getByText(/core complete through today/)).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Week" })).toHaveValue("2");
 });

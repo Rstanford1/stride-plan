@@ -2,6 +2,7 @@ import type {
   Activity,
   JournalEntry,
   PlannedSession,
+  SessionStatus,
   WeeklyMetrics,
 } from "./types";
 
@@ -59,6 +60,10 @@ export function actualMilesForSession(
   );
 }
 
+export function countsAsFullyCompleted(status: SessionStatus): boolean {
+  return status === "completed";
+}
+
 export function calculateWeeklyMetrics(
   week: number,
   sessions: PlannedSession[],
@@ -91,8 +96,8 @@ export function calculateWeeklyMetrics(
         );
   const outcomes = outcomeTemplate();
   for (const session of runnable) outcomes[session.status] += 1;
-  const coreCompleted = core.filter(
-    (session) => session.status === "completed",
+  const coreCompleted = core.filter((session) =>
+    countsAsFullyCompleted(session.status),
   ).length;
   const longSessions = weeklySessions.filter(
     (session) => session.kind === "long",
