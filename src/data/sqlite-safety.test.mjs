@@ -63,6 +63,195 @@ afterEach(() => {
   }
 });
 
+it("acknowledges, retries and corrects a manual run through real SQLite storage", async () => {
+  const f = fixture(raw());
+  let app;
+  function Capture() {
+    app = useAppData();
+    return null;
+  }
+  const mounted = render(
+    createElement(
+      AppProvider,
+      { repository: f.repository },
+      createElement(Capture),
+    ),
+  );
+  await waitFor(() => expect(app.ready).toBe(true));
+
+  const session = app.data.sessions[0];
+  const [daily, workout] = app.data.shoes;
+  const entry = {
+    id: "synthetic-confirmed-run",
+    sessionId: session.id,
+    date: session.scheduledDate,
+    actualDistanceMiles: 4.5,
+    durationSeconds: 2520,
+    shoeId: daily.id,
+    createdAt: "2026-11-17T12:00:00Z",
+    updatedAt: "2026-11-17T12:00:00Z",
+  };
+  async function save(journal) {
+    await act(async () => {
+      await app.saveRunEntry(session.id, { status: "completed" }, journal);
+      expect(JSON.parse(f.stored()).journals).toEqual([journal]);
+    });
+  }
+  const miles = (data) => data.shoes.map((shoe) => shoe.mileageMiles);
+  await save(entry);
+  expect(miles(JSON.parse(f.stored()))).toEqual([4.5, 0]);
+  await save(entry);
+  expect(miles(JSON.parse(f.stored()))).toEqual([4.5, 0]);
+
+  const corrected = {
+    ...entry,
+    shoeId: workout.id,
+    updatedAt: "2026-11-17T12:01:00Z",
+  };
+  await save(corrected);
+  mounted.unmount();
+
+  const reopened = new DatabaseSync(f.path, { readOnly: true });
+  try {
+    const persisted = JSON.parse(
+      reopened.prepare("SELECT payload FROM app_state WHERE id=1").get()
+        .payload,
+    );
+    expect(persisted.journals).toEqual([corrected]);
+    expect(miles(persisted)).toEqual([0, 4.5]);
+    expect(persisted.sessions[0]).toMatchObject({
+      id: session.id,
+      status: "completed",
+      originalDistanceMiles: session.originalDistanceMiles,
+    });
+  } finally {
+    reopened.close();
+  }
+});
+
+it.each([false, true])(
+  "acknowledges each queued manual snapshot only after its SQLite write (first write fails: %s)",
+  async (failFirst) => {
+    const f = fixture(raw());
+    const firstGate = Promise.withResolvers();
+    const secondGate = Promise.withResolvers();
+    const writes = [];
+    const checked = new SqliteRepository(async () => ({
+      ...f.adapter,
+      execute: async (sql, values) => {
+        if (sql.startsWith("UPDATE app_state SET payload")) {
+          const journals = JSON.parse(values[0]).journals;
+          if (journals.length > 0) {
+            writes.push(journals.map((entry) => entry.id));
+            if (journals.length === 1) {
+              await firstGate.promise;
+              if (failFirst) throw new Error("Synthetic SQLite write failure");
+            } else {
+              await secondGate.promise;
+            }
+          }
+        }
+        return f.adapter.execute(sql, values);
+      },
+    }));
+    let app;
+    function Capture() {
+      app = useAppData();
+      return null;
+    }
+    render(
+      createElement(
+        StrictMode,
+        null,
+        createElement(
+          AppProvider,
+          { repository: checked },
+          createElement(Capture),
+        ),
+      ),
+    );
+    await waitFor(() => expect(app.ready).toBe(true));
+
+    const initial = f.stored();
+    const [firstSession, secondSession] = app.data.sessions;
+    const shoe = app.data.shoes[0];
+    const acknowledgements = [];
+    let first;
+    let second;
+    function submit(session, id) {
+      return app
+        .saveRunEntry(
+          session.id,
+          { status: "completed" },
+          {
+            id,
+            sessionId: session.id,
+            date: session.scheduledDate,
+            actualDistanceMiles: 2,
+            shoeId: shoe.id,
+            updatedAt: "2026-11-17T12:00:00Z",
+          },
+        )
+        .then(
+          () =>
+            acknowledgements.push([
+              id,
+              "saved",
+              JSON.parse(f.stored()).journals.map((entry) => entry.id),
+            ]),
+          () => acknowledgements.push([id, "rejected"]),
+        );
+    }
+    act(() => {
+      first = submit(firstSession, "synthetic-first");
+      app.updateSettings({ easyHrHigh: 162 });
+      second = submit(secondSession, "synthetic-second");
+    });
+    await waitFor(() => expect(writes).toEqual([["synthetic-first"]]));
+    expect(f.stored()).toBe(initial);
+    expect(acknowledgements).toEqual([]);
+
+    await act(async () => {
+      firstGate.resolve();
+      await first;
+    });
+
+    if (failFirst) {
+      await act(async () => await second);
+      expect(writes).toEqual([["synthetic-first"]]);
+      expect(f.stored()).toBe(initial);
+      expect(acknowledgements).toEqual([
+        ["synthetic-first", "rejected"],
+        ["synthetic-second", "rejected"],
+      ]);
+      expect(app.ready).toBe(false);
+      return;
+    }
+
+    await waitFor(() =>
+      expect(writes).toEqual([
+        ["synthetic-first"],
+        ["synthetic-first", "synthetic-second"],
+      ]),
+    );
+    expect(acknowledgements).toEqual([
+      ["synthetic-first", "saved", ["synthetic-first"]],
+    ]);
+    await act(async () => {
+      secondGate.resolve();
+      await second;
+    });
+    expect(acknowledgements).toEqual([
+      ["synthetic-first", "saved", ["synthetic-first"]],
+      ["synthetic-second", "saved", ["synthetic-first", "synthetic-second"]],
+    ]);
+    const reopened = await f.repository.load();
+    expect(reopened.settings.easyHrHigh).toBe(162);
+    expect(reopened.shoes[0].mileageMiles).toBe(4);
+    expect(writes).toHaveLength(2);
+  },
+);
+
 it.each([true, false])(
   "A3: overlapping imports preserve edits and reload through real SQLite (same bytes: %s)",
   async (sameBytes) => {

@@ -1,0 +1,22 @@
+.training-schedule {
+  min-width: 40rem;
+}
+
+.training-schedule tbody:not(:last-child) tr:last-child td {
+  border-bottom: 1px solid var(--line);
+}
+
+.training-schedule details {
+  margin-top: 0.25rem;
+}
+
+.training-schedule summary {
+  cursor: pointer;
+  width: fit-content;
+}
+
+.training-schedule details p {
+  margin: 0.5rem 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

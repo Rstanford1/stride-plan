@@ -22,3 +22,25 @@
 - Active-plan unplanned mileage uses the plan's week calendar. Legacy-only data has no equivalent authoritative week boundary and retains its existing date-range behavior.
 - Historical shoe attribution requires explicit user review; unresolved cases must not be treated as verified shoe totals. Confirm that corrections after an explicit attribution are exercised end to end.
 - Run `pnpm verify`, applicable browser and native tests, hosted CI, and isolated packaged acceptance on the exact final commit. Update this record and the draft PR with results; do not merge without owner authorization.
+
+## December 11 integration checkpoint
+
+Owner authorized merging the dated Training schedule at `3112be1`. Main now
+includes foundation PR #33 (`e898df6`) and Training PR #34 (`0f6547b`). This
+draft reconciles both with the prior D3/I09 head `b7ee6c6`.
+
+The reconciled manual workflow waits for the confirmed or corrected activity
+transaction. A skip awaits the ordinary snapshot write. Concurrent confirmation
+clicks are guarded synchronously, and retries reuse the same command. The
+provider flushes only outstanding ordinary edits before a logical command.
+Training and weekly review share distance accounting and full-completion
+semantics. Recorded zero stays distinct from absent mileage. The existing
+immutable source and activity receipt checks remain in place.
+
+Local `pnpm verify` passed 459 tests in 45 files and the frontend build.
+Targeted Chromium exercised the Training table and the manual confirm, retry,
+shoe correction, and reload flow with one Training credit. Rust formatting
+passed. The reviewed revision and hosted checks belong in the draft PR.
+The known packaged smoke failure stopped at the WebView debug connection.
+Installed renderer-to-IPC confirmation, correction, restart and complete
+recovery after later edits remain separate acceptance requirements.

@@ -145,13 +145,10 @@ export function RunEntryWorkflow({
       ? `${Math.floor(existing.sleepDurationMinutes / 60)}:${String(existing.sleepDurationMinutes % 60).padStart(2, "0")}`
       : "",
   );
-  const defaultShoe =
-    data.shoes.find((shoe) => shoe.isDefault && !shoe.retired) ??
-    data.shoes.find((shoe) => !shoe.retired);
-  const [shoeId, setShoeId] = useState(
-    existing?.shoeId ?? defaultShoe?.id ?? "",
-  );
+  const [shoeId, setShoeId] = useState(existing?.shoeId ?? "");
   const [note, setNote] = useState(existing?.note ?? session.outcomeNote ?? "");
+  const savingRef = useRef(false);
+  const mounted = useRef(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -167,6 +164,13 @@ export function RunEntryWorkflow({
     "" | "keep-existing" | "use-incoming"
   >("");
   const pending = useRef<ConfirmationCommand | CorrectionCommand | null>(null);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const parsedDistance = numberValue(distance);
   const interpretations = useMemo(
@@ -227,8 +231,29 @@ export function RunEntryWorkflow({
     }
   }
 
+  async function persistConfirmation(
+    operation: () => Promise<void>,
+    logicalCommand: boolean,
+  ) {
+    savingRef.current = true;
+    setSaving(true);
+    setSaveError("");
+    try {
+      await operation();
+    } catch (error) {
+      if (!mounted.current) return;
+      if (logicalCommand) setRetryOnly(true);
+      setSaveError(
+        error instanceof Error ? error.message : "The run could not be saved.",
+      );
+    } finally {
+      savingRef.current = false;
+      if (mounted.current) setSaving(false);
+    }
+  }
+
   async function confirm() {
-    if (saving) return;
+    if (savingRef.current) return;
     const now = new Date().toISOString();
     const entry: JournalEntry = {
       id: existing?.id ?? `journal-${session.id}`,
@@ -256,18 +281,23 @@ export function RunEntryWorkflow({
       updatedAt: now,
     };
     if (draft.status === "skipped") {
-      if (existingLogical) {
+      const hasConfirmedActivity = data.logicalActivities?.activities.some(
+        (activity) => activity.versions.at(-1)?.plannedSessionId === session.id,
+      );
+      if (hasConfirmedActivity) {
         setSaveError(
           "A confirmed activity cannot be replaced with a skip. Review the existing activity first.",
         );
         return;
       }
-      saveRunEntry(
-        session.id,
-        { status: draft.status, outcomeNote: draft.note.trim() || undefined },
-        entry,
-      );
-      onSaved();
+      await persistConfirmation(async () => {
+        await saveRunEntry(
+          session.id,
+          { status: draft.status, outcomeNote: draft.note.trim() || undefined },
+          entry,
+        );
+        if (mounted.current) onSaved();
+      }, false);
       return;
     }
     const recorded: RecordedValues = {
@@ -451,13 +481,12 @@ export function RunEntryWorkflow({
         return;
       }
     }
-    setSaving(true);
-    setSaveError("");
-    try {
+    await persistConfirmation(async () => {
       const result =
         "eventId" in request
           ? await confirmLogicalActivity(request)
           : await correctLogicalActivity(request);
+      if (!mounted.current) return;
       if (result.status === "review-required") {
         if (
           result.candidates.some((candidate) =>
@@ -483,16 +512,7 @@ export function RunEntryWorkflow({
         return;
       }
       onSaved();
-    } catch (error) {
-      setRetryOnly(true);
-      setSaveError(
-        error instanceof Error
-          ? error.message
-          : "The run could not be saved. Retry the same confirmation.",
-      );
-    } finally {
-      setSaving(false);
-    }
+    }, true);
   }
 
   const methodTabs = (

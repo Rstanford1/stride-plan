@@ -2,6 +2,7 @@ import type {
   Activity,
   JournalEntry,
   PlannedSession,
+  SessionStatus,
   WeeklyMetrics,
 } from "./types";
 import type { LogicalActivityState } from "./logical-activity";
@@ -47,12 +48,12 @@ function knownPlannedMiles(sessions: PlannedSession[]): number | null {
   return range && range.min === range.max ? range.min : null;
 }
 
-export function actualMilesForSession(
+export function recordedMilesForSession(
   sessionId: string,
   activities: Activity[],
   journals: JournalEntry[],
   logical?: LogicalActivityState,
-): number {
+): number | null {
   const credits = logicalActivityCredits(logical);
   const ownedActivities = new Set(
     credits.flatMap((credit) => credit.fitActivityIds),
@@ -82,28 +83,44 @@ export function actualMilesForSession(
             entry.sessionId === sessionId && !ownedJournals.has(entry.id),
         )
       : undefined;
-  const legacy =
-    attached.length > 0
-      ? attached
-          .filter((activity) => !ownedActivities.has(activity.id))
-          .reduce((sum, activity) => sum + activity.distanceMiles, 0)
-      : (fallback?.actualDistanceMiles ?? 0);
-  const separatelyKept = journals
-    .filter(
-      (entry) =>
-        entry.sessionId === sessionId &&
-        keptJournals.has(entry.id) &&
-        !ownedJournals.has(entry.id) &&
-        entry.id !== fallback?.id,
+  const distances = attached
+    .filter((activity) => !ownedActivities.has(activity.id))
+    .map((activity) => activity.distanceMiles);
+  if (fallback?.actualDistanceMiles != null)
+    distances.push(fallback.actualDistanceMiles);
+  for (const entry of journals) {
+    if (
+      entry.sessionId === sessionId &&
+      keptJournals.has(entry.id) &&
+      !ownedJournals.has(entry.id) &&
+      entry.id !== fallback?.id &&
+      entry.actualDistanceMiles != null
     )
-    .reduce((sum, entry) => sum + (entry.actualDistanceMiles ?? 0), 0);
-  return (
-    legacy +
-    separatelyKept +
-    credits
-      .filter((credit) => credit.plannedSessionId === sessionId)
-      .reduce((sum, credit) => sum + (credit.recorded.distanceMiles ?? 0), 0)
-  );
+      distances.push(entry.actualDistanceMiles);
+  }
+  for (const credit of credits) {
+    if (
+      credit.plannedSessionId === sessionId &&
+      credit.recorded.distanceMiles != null
+    )
+      distances.push(credit.recorded.distanceMiles);
+  }
+  return distances.length
+    ? distances.reduce((sum, miles) => sum + miles, 0)
+    : null;
+}
+
+export function actualMilesForSession(
+  sessionId: string,
+  activities: Activity[],
+  journals: JournalEntry[],
+  logical?: LogicalActivityState,
+): number {
+  return recordedMilesForSession(sessionId, activities, journals, logical) ?? 0;
+}
+
+export function countsAsFullyCompleted(status: SessionStatus): boolean {
+  return status === "completed";
 }
 
 export function calculateWeeklyMetrics(
@@ -149,8 +166,8 @@ export function calculateWeeklyMetrics(
   const outcome = (session: PlannedSession) =>
     logicalSessionStatus(session.id, session.status, logical);
   for (const session of runnable) outcomes[outcome(session)] += 1;
-  const coreCompleted = core.filter(
-    (session) => outcome(session) === "completed",
+  const coreCompleted = core.filter((session) =>
+    countsAsFullyCompleted(outcome(session)),
   ).length;
   const longSessions = weeklySessions.filter(
     (session) => session.kind === "long",

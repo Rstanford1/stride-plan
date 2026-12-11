@@ -73,7 +73,7 @@ interface AppContextValue {
     sessionId: string,
     update: SessionUpdate,
     entry: JournalEntry,
-  ) => void;
+  ) => Promise<void>;
   addShoe: (shoe: Shoe) => void;
   updateActivity: (activityId: string, update: Partial<Activity>) => void;
   updateLapRole: (activityId: string, lapId: string, role: LapRole) => void;
@@ -136,15 +136,17 @@ export function AppProvider({
   const uncertainCommands = useRef(new Set<string>());
   const persisted = useRef<AppData | null>(null);
   const currentData = useRef(data);
+  const pendingSaves = useRef(new WeakMap<AppData, Promise<void>>());
   const importEpoch = useRef(0);
   const setData = useCallback((update: React.SetStateAction<AppData>) => {
     if (!writable.current || restoring.current) return;
     // Resolve commands synchronously against the latest accepted snapshot.
-    // React receives only values; persistence stays in the effect below.
+    // React receives only resolved snapshots.
     const next =
       typeof update === "function" ? update(currentData.current) : update;
     currentData.current = next;
     publishData(next);
+    return next;
   }, []);
   const fail = useCallback((error: unknown) => {
     importEpoch.current += 1;
@@ -222,6 +224,27 @@ export function AppProvider({
       writable.current = false;
     };
   }, [repository, attempt, fail]);
+  const saveSnapshot = useCallback(
+    (snapshot: AppData) => {
+      if (persisted.current === snapshot) return Promise.resolve();
+      const pending = pendingSaves.current.get(snapshot);
+      if (pending) return pending;
+
+      const save = repository.save(snapshot).then(() => {
+        pendingSaves.current.delete(snapshot);
+        persisted.current = snapshot;
+      });
+      pendingSaves.current.set(snapshot, save);
+      // The shared recovery screen handles storage failures for every caller.
+      void save.catch((error) => {
+        pendingSaves.current.delete(snapshot);
+        fail(error);
+      });
+      return save;
+    },
+    [repository, fail],
+  );
+
   useEffect(() => {
     if (
       !ready ||
@@ -231,13 +254,8 @@ export function AppProvider({
       persisted.current === data
     )
       return;
-    void repository
-      .save(data)
-      .then(() => {
-        persisted.current = data;
-      })
-      .catch(fail);
-  }, [data, ready, repository, fail]);
+    void saveSnapshot(data);
+  }, [data, ready, saveSnapshot]);
   const restoreBackup = useCallback(
     async (raw: string) => {
       if (
@@ -364,7 +382,7 @@ export function AppProvider({
         // Flush the current optimistic snapshot. The serialized repository merges
         // already-committed identities into any older saves queued during this wait.
         if (!uncertainCommands.current.has(command.commandId))
-          await repository.save(currentData.current);
+          await saveSnapshot(currentData.current);
         let confirmed;
         try {
           confirmed =
@@ -398,7 +416,7 @@ export function AppProvider({
         confirming.current -= 1;
       }
     },
-    [repository],
+    [repository, saveSnapshot],
   );
   const confirmLogicalActivity = useCallback(
     (command: ConfirmationCommand) => changeLogicalActivity(command),
@@ -540,8 +558,8 @@ export function AppProvider({
   }, []);
 
   const saveRunEntry = useCallback(
-    (sessionId: string, update: SessionUpdate, entry: JournalEntry) => {
-      setData((current) => {
+    async (sessionId: string, update: SessionUpdate, entry: JournalEntry) => {
+      const next = setData((current) => {
         const previous = current.journals.find((item) => item.id === entry.id);
         const previousMiles = previous?.actualDistanceMiles ?? 0;
         const nextMiles = entry.actualDistanceMiles ?? 0;
@@ -565,8 +583,15 @@ export function AppProvider({
           shoes,
         };
       });
+      if (!next) {
+        throw new DataIntegrityError(
+          "inaccessible",
+          "The run cannot be saved while data is unresolved.",
+        );
+      }
+      await saveSnapshot(next);
     },
-    [],
+    [saveSnapshot, setData],
   );
 
   const addShoe = useCallback((shoe: Shoe) => {

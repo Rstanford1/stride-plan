@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -98,6 +99,45 @@ describe("manual run entry workflow", () => {
           .sessionId,
       ).toBe(session.id);
     });
+  });
+
+  it("acknowledges manual confirmation only after the repository saves", async () => {
+    const repository = new BrowserRepository();
+    const ordinarySave = vi.spyOn(repository, "save");
+    const originalSave = repository.confirmLogicalActivity.bind(repository);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const save = vi
+      .spyOn(repository, "confirmLogicalActivity")
+      .mockImplementation(async (data) => {
+        await gate;
+        return originalSave(data);
+      });
+    const onSaved = renderWorkflow(vi.fn(), repository);
+    fireEvent.click(await screen.findByRole("tab", { name: "Enter manually" }));
+    fireEvent.change(
+      screen.getByRole("spinbutton", { name: /Actual distance/ }),
+      {
+        target: { value: "4.5" },
+      },
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: /^Duration/ }), {
+      target: { value: "42:21" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Review entry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
+
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    try {
+      expect(onSaved).not.toHaveBeenCalled();
+      expect(ordinarySave).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    } finally {
+      await act(async () => release());
+    }
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
   });
 
   it("locks unambiguous duration interpretation and keeps location geometry", async () => {
@@ -223,6 +263,7 @@ describe("manual run entry workflow", () => {
       },
     };
     const repository = new BrowserRepository(storage);
+    const confirmation = vi.spyOn(repository, "confirmLogicalActivity");
     const target = repository as unknown as {
       commitLogical: () => Promise<null>;
     };
@@ -245,11 +286,13 @@ describe("manual run entry workflow", () => {
     );
     expect(saved).not.toHaveBeenCalled();
     expect(JSON.parse(values.get(STORAGE_KEY)!).schemaVersion).toBe(4);
+    const attempted = confirmation.mock.calls[0][0];
     fireEvent.click(screen.getByRole("button", { name: "Retry confirmation" }));
     await waitFor(() => expect(saved).toHaveBeenCalledOnce());
     expect(
       JSON.parse(values.get(STORAGE_KEY)!).logicalActivities.activities,
     ).toHaveLength(1);
+    expect(confirmation.mock.calls).toEqual([[attempted], [attempted]]);
   });
   it("requires an explicit value choice when merging a manual entry into an existing activity", async () => {
     const data = createInitialData();

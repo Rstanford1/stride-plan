@@ -39,3 +39,16 @@ checks that reject the production identity. It should exercise packaged Windows
 startup, SQLite migration/persistence, draft save/reopen, FIT preservation,
 native dialogs and recovery using disposable synthetic data. No native build or
 packaged Windows acceptance is claimed here.
+
+## Windows native probe during the reset
+
+On 2026-12-10, the browser suite passed in the reset worktree. Rust itself
+reported a version, but `cargo test --offline --locked --manifest-path
+src-tauri/Cargo.toml --lib` failed when Windows Application Control refused
+to execute dependency build scripts, including the script for `typeid`.
+Cargo reported OS error 4551 before any Stride Plan native test executable
+or window was reached. The probe used synthetic scope and a separate Cargo
+target directory. This is the first failing boundary observed on that host.
+It does not test the earlier I13 launch or PR #32 CDP attachment failures.
+A repeat on the same host needs a changed execution environment or new
+diagnostic evidence. Host protections stayed enabled.
