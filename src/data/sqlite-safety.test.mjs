@@ -129,6 +129,129 @@ it("acknowledges, retries and corrects a manual run through real SQLite storage"
   }
 });
 
+it.each([false, true])(
+  "acknowledges each queued manual snapshot only after its SQLite write (first write fails: %s)",
+  async (failFirst) => {
+    const f = fixture(raw());
+    const firstGate = Promise.withResolvers();
+    const secondGate = Promise.withResolvers();
+    const writes = [];
+    const checked = new SqliteRepository(async () => ({
+      ...f.adapter,
+      execute: async (sql, values) => {
+        if (sql.startsWith("UPDATE app_state SET payload")) {
+          const journals = JSON.parse(values[0]).journals;
+          if (journals.length > 0) {
+            writes.push(journals.map((entry) => entry.id));
+            if (journals.length === 1) {
+              await firstGate.promise;
+              if (failFirst) throw new Error("Synthetic SQLite write failure");
+            } else {
+              await secondGate.promise;
+            }
+          }
+        }
+        return f.adapter.execute(sql, values);
+      },
+    }));
+    let app;
+    function Capture() {
+      app = useAppData();
+      return null;
+    }
+    render(
+      createElement(
+        StrictMode,
+        null,
+        createElement(
+          AppProvider,
+          { repository: checked },
+          createElement(Capture),
+        ),
+      ),
+    );
+    await waitFor(() => expect(app.ready).toBe(true));
+
+    const initial = f.stored();
+    const [firstSession, secondSession] = app.data.sessions;
+    const shoe = app.data.shoes[0];
+    const acknowledgements = [];
+    let first;
+    let second;
+    function submit(session, id) {
+      return app
+        .saveRunEntry(
+          session.id,
+          { status: "completed" },
+          {
+            id,
+            sessionId: session.id,
+            date: session.scheduledDate,
+            actualDistanceMiles: 2,
+            shoeId: shoe.id,
+            updatedAt: "2026-11-17T12:00:00Z",
+          },
+        )
+        .then(
+          () =>
+            acknowledgements.push([
+              id,
+              "saved",
+              JSON.parse(f.stored()).journals.map((entry) => entry.id),
+            ]),
+          () => acknowledgements.push([id, "rejected"]),
+        );
+    }
+    act(() => {
+      first = submit(firstSession, "synthetic-first");
+      app.updateSettings({ easyHrHigh: 162 });
+      second = submit(secondSession, "synthetic-second");
+    });
+    await waitFor(() => expect(writes).toEqual([["synthetic-first"]]));
+    expect(f.stored()).toBe(initial);
+    expect(acknowledgements).toEqual([]);
+
+    await act(async () => {
+      firstGate.resolve();
+      await first;
+    });
+
+    if (failFirst) {
+      await act(async () => await second);
+      expect(writes).toEqual([["synthetic-first"]]);
+      expect(f.stored()).toBe(initial);
+      expect(acknowledgements).toEqual([
+        ["synthetic-first", "rejected"],
+        ["synthetic-second", "rejected"],
+      ]);
+      expect(app.ready).toBe(false);
+      return;
+    }
+
+    await waitFor(() =>
+      expect(writes).toEqual([
+        ["synthetic-first"],
+        ["synthetic-first", "synthetic-second"],
+      ]),
+    );
+    expect(acknowledgements).toEqual([
+      ["synthetic-first", "saved", ["synthetic-first"]],
+    ]);
+    await act(async () => {
+      secondGate.resolve();
+      await second;
+    });
+    expect(acknowledgements).toEqual([
+      ["synthetic-first", "saved", ["synthetic-first"]],
+      ["synthetic-second", "saved", ["synthetic-first", "synthetic-second"]],
+    ]);
+    const reopened = await f.repository.load();
+    expect(reopened.settings.easyHrHigh).toBe(162);
+    expect(reopened.shoes[0].mileageMiles).toBe(4);
+    expect(writes).toHaveLength(2);
+  },
+);
+
 it.each([true, false])(
   "A3: overlapping imports preserve edits and reload through real SQLite (same bytes: %s)",
   async (sameBytes) => {

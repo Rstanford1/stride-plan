@@ -2,8 +2,7 @@
 
 This is the delivery and reuse sequence. Use [approved product references](DESIGN.md)
 for requirements, [Project Status](docs/PROJECT_STATUS.md) for owner acceptance and
-coordinated status, and the [active checkpoint](docs/ACTIVE_EXPERIMENT.md) to resume
-foundation work. Check GitHub for current branch and CI evidence. A milestone
+coordinated status, and [Active work and resumption](docs/ACTIVE_TASK.md) to resume. Check GitHub for current branch and CI evidence. A milestone
 entry alone grants no new product or merge approval.
 
 ## Delivery order
@@ -43,6 +42,43 @@ only when approved workflows demonstrate a correctness or recovery need. Preserv
 the TypeScript SQLite and Electron comparison as reference evidence, and bring
 repeated native verification friction to the owner before reconsidering the
 foundation.
+
+## Integration checkpoints
+
+1. Review and merge [#33](https://github.com/Rstanford1/stride-plan/pull/33) only
+   after owner approval. Retain per-snapshot acknowledgement, ordered writes
+   and recovery on write failure.
+2. Refresh [#34](https://github.com/Rstanford1/stride-plan/pull/34) against the
+   accepted foundation, rerun its relevant checks, and seek separate owner
+   approval for the dated Training slice.
+3. Reconcile [#32](https://github.com/Rstanford1/stride-plan/pull/32) with both
+   before further review. Keep one native write per confirmation or correction.
+   Await the durable logical-activity receipt before reporting success and
+   preserve retry identity, single credit, source bytes and recovery. Use the
+   same logical activity accounting for the schedule and weekly review. Rerun
+   isolated Windows installation, interaction, restart and recovery for the
+   combined revision. The earlier packaged smoke test stopped at browser
+   connection before exercising the application. PR #27 remains paused.
+
+## Reuse and visual language
+
+Keep the F1 visual foundation and use the dated Training schedule as a
+representative screen for the owner-led visual language review. This early
+refinement milestone is paused at owner direction. When it resumes, evaluate
+polish through shared tokens and primitives. Record the accepted direction in
+[Design](DESIGN.md#f1-approved-shared-visual-foundation-and-application-shell)
+before applying it across screens. Independent product work can proceed.
+
+Reuse Recharts for charts, Lucide for icons, Ajv for plan validation, and the
+existing FIT decoder and accessible controls. No new library is needed for
+the Foundation or Training schedule. Later, consider a focused
+[React Aria](https://react-aria.adobe.com/Select) primitive only if an advanced
+control demonstrates a keyboard or accessibility gap. Evaluate
+[MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/) when the synchronized
+route and timeline slice needs a map renderer. Any adoption depends on fit,
+license, offline behavior, and verification in Windows WebView2. Preserve local
+route data and keep paid services and externally served map layers out of the
+scope of this roadmap.
 
 ## Historical planning
 

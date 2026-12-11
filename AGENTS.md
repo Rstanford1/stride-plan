@@ -2,11 +2,9 @@
 
 ## Resume and load context
 
-1. Begin with the attached checkout or `git worktree list`. The foundation
-   workstream is `experiment/ai-native-reset` and its checkpoint is
-   [Active Experiment](docs/ACTIVE_EXPERIMENT.md). If the checkout is unavailable,
-   find the existing branch or draft PR on GitHub. For a product slice, use its
-   existing worktree, draft PR and linked evidence.
+1. Start at [Active work and resumption](docs/ACTIVE_TASK.md). Use its live PRs
+   and `git worktree list` to find an existing authorized checkout and its
+   checkpoint. Ignore closed or merged drafts when choosing active work.
 2. Confirm the checkpoint against the actual branch, edits, commits, PR checks
    and running operations. Resume the next unfinished authorized action in
    that checkout. Check whether interrupted operations already succeeded before

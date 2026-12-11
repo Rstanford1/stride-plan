@@ -16,7 +16,7 @@ Stride Plan is a Windows-first, local running-plan and journal application. It k
 
 | For                                            | Start with                                                                                                                                      |
 | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Development and resumption instructions        | [AGENTS.md](AGENTS.md) · [Active foundation checkpoint](docs/ACTIVE_EXPERIMENT.md)                                                              |
+| Development and resumption instructions        | [AGENTS.md](AGENTS.md) · [Active work and resumption](docs/ACTIVE_TASK.md)                                                                      |
 | Approved functionality and visual baseline     | [Design and product archive pointers](DESIGN.md) · [F1 visual foundation](DESIGN.md#f1-approved-shared-visual-foundation-and-application-shell) |
 | Implementation order and reuse                 | [Roadmap](ROADMAP.md)                                                                                                                           |
 | Accepted status and coordination               | [Project Status](docs/PROJECT_STATUS.md)                                                                                                        |

@@ -1,8 +1,8 @@
 # Active experiment — AI-native reset
 
-Find the attached worktree or run `git worktree list` and select
-`experiment/ai-native-reset`. This file is the current checkpoint. The
-master project tracker stays on main.
+This record preserves the reset experiment and its evidence. Use
+[Active work and resumption](ACTIVE_TASK.md) to find the current task. The
+reset checkout was `experiment/ai-native-reset`.
 
 ## Objective and boundaries
 
