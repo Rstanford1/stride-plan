@@ -2,6 +2,10 @@
 
 ## Resume and load context
 
+“Continue development” means resume the authorized queue and keep working
+through implementation, verification, and recoverable checkpoints. Continue
+independent approved work while a separate decision is pending.
+
 1. Start at [Active work and resumption](docs/ACTIVE_TASK.md). Use its live PRs
    and `git worktree list` to find an existing authorized checkout and its
    checkpoint. Ignore closed or merged drafts when choosing active work.
@@ -31,7 +35,7 @@
 - Implement approved behavior autonomously in small, coherent increments. Record
   the governing approval and evidence in the existing task record or draft PR.
   Ask the owner about unresolved product decisions, conflicting approvals,
-  major architecture changes, broad refactors, production migrations, protected
+  new dependencies, major architecture changes, broad refactors, production migrations, protected
   data access, consequential host changes, paid services, releases or merges.
 
 ## Architecture and reuse
@@ -48,6 +52,10 @@ open-source components or narrowly useful workflow practices where they reduce
 custom code and verification effort. Check fit, license and maintenance before
 adopting a dependency. Adopt individual procedures or skills when useful. Avoid
 overlapping frameworks and speculative tooling projects.
+Before complex work, consult the roadmap's External Reuse Map entry and
+verify promising libraries, components, subsystems, or skills at adoption
+time. Favor verified product progress per unit of coding usage and owner
+effort. Add shared foundations when they materially reduce rework or risk.
 
 ## Debug, verify and checkpoint
 

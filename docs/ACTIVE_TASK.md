@@ -9,9 +9,10 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
 ## Current queue
 
-| Work                   | Where to resume                                 | Next decision or criterion                                                                                          |
-| ---------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Training rearrangement | `codex/training-rearrangement` and its draft PR | Verify preview, whole-day swap, durable acknowledgement, and undo. Review hosted checks and request merge approval. |
+| Work                         | Where to resume                                                                                | Next decision or criterion                                                                                                                                                                          |
+| ---------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Training rearrangement       | [PR #41](https://github.com/Rstanford1/stride-plan/pull/41) and `codex/training-rearrangement` | Check the exact draft head and obtain owner merge approval. Chromium and the Windows SQLite swap/reopen regression passed on the implementation checkpoint. Installed-app interaction remains open. |
+| Activity sample preservation | `codex/activity-sample-preservation`                                                           | Resume the independent FIT decoder and snapshot slice. Use synthetic fixtures and the External Reuse Map in the roadmap.                                                                            |
 
 The foundation [#33](https://github.com/Rstanford1/stride-plan/pull/33), dated
 Training schedule [#34](https://github.com/Rstanford1/stride-plan/pull/34),

@@ -103,8 +103,9 @@ record, including product fidelity, compatibility, license, maintenance,
 offline behavior, and integration cost. Revisit Recharts maintenance and
 dense data behavior when the chart work starts.
 
-Use the owner-provided **External Reuse Map, 2026-12-12** from the local
-`Documents/Codex/Stride Plan Research` reference folder. Apply its findings
+Use the owner-provided **External Reuse Map, 2026-12-12** at
+`Documents/Codex/Stride Plan Research/EXTERNAL_REUSE_MAP_2026-12-12.txt` under
+the Windows user profile. Apply its findings
 at the corresponding product milestone:
 
 - **Training rearrangement.** React Aria offers accessible collection drag
