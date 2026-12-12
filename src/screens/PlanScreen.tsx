@@ -14,11 +14,10 @@ import { RunEntryWorkflow } from "../components/RunEntryWorkflow";
 import { StatusBadge } from "../components/StatusBadge";
 import { PlanActivationPanel } from "../components/PlanActivationPanel";
 import { recordedMilesForSession } from "../domain/metrics";
-import {
-  scheduleCalendarDates,
-  summarizeScheduleWeek,
+import type {
+  scheduleWeekCalendar,
+  ScheduleWeekSummary,
 } from "../domain/schedule-week";
-import { useLocalDate } from "../utils/use-local-date";
 
 import "./PlanScreen.css";
 
@@ -44,44 +43,29 @@ function summaryMiles(range: { min: number; max: number } | null) {
 export function PlanScreen({
   week,
   maxWeek,
-  planSessions,
+  sessions,
+  calendar,
+  weekSummary,
   weekSelector,
 }: {
   week: number;
   maxWeek: number;
-  planSessions: PlannedSession[];
+  sessions: PlannedSession[];
+  calendar: ReturnType<typeof scheduleWeekCalendar>;
+  weekSummary: ScheduleWeekSummary | null;
   weekSelector: ReactNode;
 }) {
   const { data, activePlan, activeProjection, moveSession } = useAppData();
-  const today = useLocalDate();
   const [editing, setEditing] = useState<PlannedSession | null>(null);
   const [creating, setCreating] = useState(false);
   const [moving, setMoving] = useState<PlannedSession | null>(null);
   const [reviewing, setReviewing] = useState<PlannedSession | null>(null);
   const [moveDate, setMoveDate] = useState("");
   const [moveError, setMoveError] = useState("");
-  const sessions = planSessions.filter((session) => session.week === week);
   const sourceWeek = activePlan?.source.weeks.find(
     (item) => item.number === week,
   );
-  const firstOriginalDate = sessions
-    .map((session) => session.originalDate)
-    .sort()[0];
-  const dateAnchor = sourceWeek?.startDate ?? firstOriginalDate;
-  const weekDates = dateAnchor
-    ? scheduleCalendarDates(
-        dateAnchor,
-        sourceWeek && activePlan ? activePlan.source.calendar.weekStartsOn : 1,
-      )
-    : [];
-  const bounds = sourceWeek
-    ? { start: sourceWeek.startDate, end: sourceWeek.endDate }
-    : weekDates.length
-      ? { start: weekDates[0], end: weekDates[weekDates.length - 1] }
-      : null;
-  const weekSummary = bounds
-    ? summarizeScheduleWeek(bounds, sessions, today)
-    : null;
+  const { dates: weekDates, bounds } = calendar;
   const sourceDays = new Map(
     (activeProjection?.days ?? []).map((day) => [day.originalDate, day]),
   );

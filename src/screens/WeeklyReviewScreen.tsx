@@ -1,5 +1,5 @@
 import { AlertCircle, CheckCircle2, Info, ListTree } from "lucide-react";
-import { useMemo, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useAppData } from "../data/app-context";
 import { calculateWeeklyMetrics, mileageAdherence } from "../domain/metrics";
 import { buildObservations } from "../domain/observations";
@@ -10,46 +10,61 @@ import {
 } from "../utils/format";
 import { Metric } from "../components/Metric";
 import { StatusBadge } from "../components/StatusBadge";
+import type { ScheduleWeekSummary } from "../domain/schedule-week";
 import type { PlannedSession } from "../domain/types";
 
 export function WeeklyReviewScreen({
   week,
   planSessions,
+  sessions,
+  sourceWeek,
+  weekSummary,
   weekSelector,
 }: {
   week: number;
   planSessions: PlannedSession[];
+  sessions: PlannedSession[];
+  sourceWeek?: { startDate: string; endDate: string };
+  weekSummary: ScheduleWeekSummary | null;
   weekSelector: ReactNode;
 }) {
-  const { data, activePlan } = useAppData();
-  const metrics = useMemo(
-    () =>
-      calculateWeeklyMetrics(
+  const { data } = useAppData();
+  const state = weekSummary?.state;
+  const atCompletion = state === "completed";
+  const current = weekSummary?.state === "current" ? weekSummary : null;
+  const throughToday = current?.throughToday;
+  const training = sessions.filter((session) => session.kind !== "rest");
+  const dueIds = new Set(throughToday?.sessions.map((session) => session.id));
+  const hasOutcome = (session: PlannedSession) =>
+    atCompletion || dueIds.has(session.id);
+  const metrics = atCompletion
+    ? calculateWeeklyMetrics(
         week,
         planSessions,
         data.activities,
         data.journals,
         data.logicalActivities,
-        activePlan?.source.weeks.find((item) => item.number === week),
-      ),
-    [week, data, planSessions, activePlan],
-  );
-  const observations = useMemo(
-    () =>
-      buildObservations(
-        week,
-        planSessions,
-        data.activities,
-        data.journals,
-        data.logicalActivities,
-        activePlan?.source.weeks.find((item) => item.number === week),
-      ),
-    [week, data, planSessions, activePlan],
-  );
-  const sessions = planSessions.filter(
-    (session) => session.week === week && session.kind !== "rest",
-  );
-  const adherence = mileageAdherence(metrics);
+        sourceWeek,
+      )
+    : null;
+  const observations =
+    state === "current" || atCompletion
+      ? buildObservations(
+          week,
+          planSessions,
+          data.activities,
+          data.journals,
+          data.logicalActivities,
+          sourceWeek,
+        )
+      : null;
+  const adherence = metrics && mileageAdherence(metrics);
+  const planned = throughToday ?? weekSummary?.planned;
+  const mileage = (range: { min: number; max: number } | null) =>
+    formatPlannedMiles(
+      range?.min === range?.max ? (range?.min ?? null) : null,
+      range,
+    );
   return (
     <div className="screen">
       <header className="page-header">
@@ -63,142 +78,189 @@ export function WeeklyReviewScreen({
         </div>
         {weekSelector}
       </header>
-      <section className="metrics-panel">
-        <Metric
-          label="Core planned"
-          value={formatPlannedMiles(
-            metrics.corePlannedMiles,
-            metrics.corePlannedRange,
-          )}
-          detail={`${metrics.coreTotal} sessions`}
-        />
-        <Metric
-          label="Flexible planned"
-          value={formatPlannedMiles(
-            metrics.flexiblePlannedMiles,
-            metrics.flexiblePlannedRange,
-          )}
-          detail="Excluded from core"
-        />
-        <Metric
-          label="Actual"
-          value={formatMiles(metrics.actualMiles)}
-          detail={
-            adherence === null
-              ? "Core mileage is ranged or unknown"
-              : `${Math.round(adherence * 100)}% mileage adherence`
-          }
-        />
-        <Metric
-          label="Core complete"
-          value={
-            metrics.coreCompletionRate === null
-              ? "—"
-              : `${Math.round(metrics.coreCompletionRate * 100)}%`
-          }
-          detail={`${metrics.coreCompleted} of ${metrics.coreTotal}`}
-        />
-        <Metric label="Long run" value={formatMiles(metrics.longRunMiles)} />
-        <Metric label="Run days" value={metrics.runDays} />
-      </section>
-      <div className="review-summary-grid">
-        <section className="panel outcome-panel">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">Plan outcomes</p>
-              <h2>Session status</h2>
-            </div>
-            <ListTree size={20} />
+      {planned ? (
+        <section aria-label="Week summary">
+          <h3>
+            {atCompletion
+              ? "Completed week"
+              : throughToday
+                ? "Current week"
+                : "Upcoming week"}
+          </h3>
+          <div className="metrics-panel">
+            <Metric
+              label={
+                throughToday ? "Core planned through today" : "Core planned"
+              }
+              value={mileage(planned.core)}
+            />
+            <Metric
+              label={
+                throughToday
+                  ? "Flexible planned through today"
+                  : "Flexible planned"
+              }
+              value={mileage(planned.flexible)}
+              detail="Excluded from core"
+            />
+            {current && throughToday && (
+              <>
+                <Metric
+                  label="Core complete through today"
+                  value={`${throughToday.coreCompleted} of ${throughToday.coreTotal}`}
+                />
+                <Metric
+                  label="Sessions scheduled later"
+                  value={current.remaining}
+                />
+              </>
+            )}
+            {metrics && (
+              <>
+                <Metric
+                  label="Actual"
+                  value={formatMiles(metrics.actualMiles)}
+                  detail={
+                    adherence === null
+                      ? "Core mileage is ranged or unknown"
+                      : `${Math.round(adherence * 100)}% mileage adherence`
+                  }
+                />
+                <Metric
+                  label="Core complete"
+                  value={
+                    metrics.coreCompletionRate === null
+                      ? "—"
+                      : `${Math.round(metrics.coreCompletionRate * 100)}%`
+                  }
+                  detail={`${metrics.coreCompleted} of ${metrics.coreTotal}`}
+                />
+                <Metric
+                  label="Long run"
+                  value={formatMiles(metrics.longRunMiles)}
+                />
+                <Metric label="Run days" value={metrics.runDays} />
+              </>
+            )}
           </div>
-          <div className="outcome-bar" aria-label="Session outcomes">
-            {sessions.map((session) => (
-              <span
-                key={session.id}
-                className={`outcome-${session.status}`}
-                title={`${session.title}: ${session.status}`}
-              />
-            ))}
-          </div>
-          <table className="data-table compact-table">
-            <thead>
-              <tr>
-                <th>Session</th>
-                <th>Planned</th>
-                <th>Outcome</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sessions.map((session) => (
-                <tr key={session.id}>
-                  <td>
-                    {session.title}
-                    {session.flexible && <small>Flexible</small>}
-                  </td>
-                  <td>
-                    {formatPrescription(
-                      session.plannedDistanceMiles,
-                      session.plannedDistance,
-                    )}
-                  </td>
-                  <td>
-                    <StatusBadge status={session.status} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </section>
-        <section className="panel observation-panel">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">Deterministic review</p>
-              <h2>Observations</h2>
-            </div>
-            <Info size={20} />
-          </div>
-          {observations.length === 0 ? (
-            <div className="empty-observation">
-              <CheckCircle2 size={22} />
+      ) : (
+        <p>No scheduled sessions for this week.</p>
+      )}
+      {weekSummary && (
+        <div className="review-summary-grid">
+          <section className="panel outcome-panel">
+            <div className="section-heading">
               <div>
-                <strong>No observation rules triggered</strong>
-                <span>Missing entries are not treated as healthy values.</span>
+                <p className="eyebrow">Plan outcomes</p>
+                <h2>Session status</h2>
               </div>
+              <ListTree size={20} />
             </div>
-          ) : (
-            <div className="observation-list">
-              {observations.map((observation) => (
-                <details key={observation.id}>
-                  <summary>
-                    <AlertCircle size={18} />
+            {(throughToday || atCompletion) && (
+              <div className="outcome-bar" aria-label="Session outcomes">
+                {training.filter(hasOutcome).map((session) => (
+                  <span
+                    key={session.id}
+                    className={`outcome-${session.status}`}
+                    title={`${session.title}: ${session.status}`}
+                  />
+                ))}
+              </div>
+            )}
+            <table className="data-table compact-table">
+              <thead>
+                <tr>
+                  <th>Session</th>
+                  <th>Planned</th>
+                  <th>Outcome</th>
+                </tr>
+              </thead>
+              <tbody>
+                {training.map((session) => (
+                  <tr key={session.id}>
+                    <td>
+                      {session.title}
+                      {session.flexible && <small>Flexible</small>}
+                    </td>
+                    <td>
+                      {formatPrescription(
+                        session.plannedDistanceMiles,
+                        session.plannedDistance,
+                      )}
+                    </td>
+                    <td>
+                      {hasOutcome(session) ? (
+                        <StatusBadge status={session.status} />
+                      ) : throughToday ? (
+                        "Scheduled later"
+                      ) : (
+                        "Planned"
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+          {observations && (
+            <section className="panel observation-panel">
+              <div className="section-heading">
+                <div>
+                  <p className="eyebrow">Deterministic review</p>
+                  <h2>Observations</h2>
+                </div>
+                <Info size={20} />
+              </div>
+              {observations.length === 0 ? (
+                <div className="empty-observation">
+                  <CheckCircle2 size={22} />
+                  <div>
+                    <strong>No observation rules triggered</strong>
                     <span>
-                      <strong>{observation.title}</strong>
-                      <small>{observation.summary}</small>
+                      Missing entries are not treated as healthy values.
                     </span>
-                  </summary>
-                  <div className="evidence">
-                    <h4>Why this appeared</h4>
-                    {observation.evidence.map((item) => (
-                      <p key={item.label}>
-                        <strong>{item.label}:</strong> {item.detail}
-                      </p>
-                    ))}
-                    <h4>Missing data</h4>
-                    <p>
-                      {observation.missingData.length
-                        ? observation.missingData.join(" ")
-                        : "None for this rule."}
-                    </p>
                   </div>
-                </details>
-              ))}
-            </div>
+                </div>
+              ) : (
+                <div className="observation-list">
+                  {observations.map((observation) => (
+                    <details key={observation.id}>
+                      <summary>
+                        <AlertCircle size={18} />
+                        <span>
+                          <strong>{observation.title}</strong>
+                          <small>{observation.summary}</small>
+                        </span>
+                      </summary>
+                      <div className="evidence">
+                        <h4>Why this appeared</h4>
+                        {observation.evidence.map((item) => (
+                          <p key={item.label}>
+                            <strong>{item.label}:</strong> {item.detail}
+                          </p>
+                        ))}
+                        <h4>Missing data</h4>
+                        <p>
+                          {observation.missingData.length
+                            ? observation.missingData.join(" ")
+                            : "None for this rule."}
+                        </p>
+                      </div>
+                    </details>
+                  ))}
+                </div>
+              )}
+            </section>
           )}
-        </section>
-      </div>
-      <p className="medical-note">
-        These observations explain recorded patterns. They do not diagnose
-        injury, prescribe treatment, or change the plan.
-      </p>
+        </div>
+      )}
+      {observations && (
+        <p className="medical-note">
+          These observations explain recorded patterns. They do not diagnose
+          injury, prescribe treatment, or change the plan.
+        </p>
+      )}
     </div>
   );
 }
