@@ -86,6 +86,10 @@ test("uses the schedule table at desktop and narrow widths with keyboard access"
     0,
   );
   await expect(summary.getByText("Actual", { exact: true })).toHaveCount(0);
+  const recordedDistance = page.getByRole("columnheader", {
+    name: "Recorded distance",
+  });
+  await expect(recordedDistance).toHaveCount(0);
   await expect(
     page.getByRole("cell", { name: "Planned", exact: true }).first(),
   ).toBeVisible();
@@ -96,6 +100,7 @@ test("uses the schedule table at desktop and narrow widths with keyboard access"
   ).toBeVisible();
   await expect(summary.getByText("Actual", { exact: true })).toBeVisible();
   await expect(summary.getByText("Run days", { exact: true })).toBeVisible();
+  await expect(recordedDistance).toBeVisible();
   await page.getByRole("button", { name: "Plan", exact: true }).click();
   await expect(week).toHaveValue("1");
   await expect(

@@ -1,7 +1,11 @@
 import { AlertCircle, CheckCircle2, Info, ListTree } from "lucide-react";
 import type { ReactNode } from "react";
 import { useAppData } from "../data/app-context";
-import { calculateWeeklyMetrics, mileageAdherence } from "../domain/metrics";
+import {
+  calculateWeeklyMetrics,
+  mileageAdherence,
+  recordedMilesForSession,
+} from "../domain/metrics";
 import { buildObservations } from "../domain/observations";
 import {
   formatMiles,
@@ -34,6 +38,23 @@ export function WeeklyReviewScreen({
   const current = weekSummary?.state === "current" ? weekSummary : null;
   const throughToday = current?.throughToday;
   const training = sessions.filter((session) => session.kind !== "rest");
+  const recordedDistances = atCompletion
+    ? new Map(
+        training.map((session) => [
+          session.id,
+          recordedMilesForSession(
+            session.id,
+            data.activities,
+            data.journals,
+            data.logicalActivities,
+          ),
+        ]),
+      )
+    : null;
+  const hasRecordedLongRun = training.some(
+    (session) =>
+      session.kind === "long" && recordedDistances?.get(session.id) != null,
+  );
   const dueIds = new Set(throughToday?.sessions.map((session) => session.id));
   const hasOutcome = (session: PlannedSession) =>
     atCompletion || dueIds.has(session.id);
@@ -137,7 +158,14 @@ export function WeeklyReviewScreen({
                 />
                 <Metric
                   label="Long run"
-                  value={formatMiles(metrics.longRunMiles)}
+                  value={
+                    hasRecordedLongRun ? formatMiles(metrics.longRunMiles) : "—"
+                  }
+                  detail={
+                    hasRecordedLongRun
+                      ? "Longest recorded distance"
+                      : "No distance recorded"
+                  }
                 />
                 <Metric label="Run days" value={metrics.runDays} />
               </>
@@ -173,6 +201,7 @@ export function WeeklyReviewScreen({
                 <tr>
                   <th>Session</th>
                   <th>Planned</th>
+                  {recordedDistances && <th>Recorded distance</th>}
                   <th>Outcome</th>
                 </tr>
               </thead>
@@ -181,6 +210,7 @@ export function WeeklyReviewScreen({
                   <tr key={session.id}>
                     <td>
                       {session.title}
+                      {session.kind === "long" && <small>Long run</small>}
                       {session.flexible && <small>Flexible</small>}
                     </td>
                     <td>
@@ -189,6 +219,15 @@ export function WeeklyReviewScreen({
                         session.plannedDistance,
                       )}
                     </td>
+                    {recordedDistances && (
+                      <td>
+                        {recordedDistances.get(session.id) == null
+                          ? "No distance recorded"
+                          : formatMiles(
+                              recordedDistances.get(session.id) ?? null,
+                            )}
+                      </td>
+                    )}
                     <td>
                       {hasOutcome(session) ? (
                         <StatusBadge status={session.status} />
