@@ -9,16 +9,17 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
 ## Current queue
 
-| Work                 | Where to resume                                      | Next decision or criterion                                                                                          |
-| -------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Weekly Review states | `codex/training-review-week-states` and its draft PR | Verify upcoming, current and completed review against the existing Schedule calendar. Seek separate merge approval. |
+| Work                             | Where to resume                                       | Next decision or criterion                                                                                                     |
+| -------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Weekly Review mileage comparison | `codex/training-long-run-comparison` and its draft PR | Verify completed-week planned and recorded distance per session. Seek separate merge approval. Visual acceptance remains open. |
 
 The foundation [#33](https://github.com/Rstanford1/stride-plan/pull/33), dated
 Training schedule [#34](https://github.com/Rstanford1/stride-plan/pull/34),
 logical activity [#32](https://github.com/Rstanford1/stride-plan/pull/32), and
 isolated native harness [#35](https://github.com/Rstanford1/stride-plan/pull/35),
-Today date rollover [#36](https://github.com/Rstanford1/stride-plan/pull/36), and
-shared Training week navigation [#37](https://github.com/Rstanford1/stride-plan/pull/37)
+Today date rollover [#36](https://github.com/Rstanford1/stride-plan/pull/36),
+shared Training week navigation [#37](https://github.com/Rstanford1/stride-plan/pull/37), and
+Weekly Review week states [#38](https://github.com/Rstanford1/stride-plan/pull/38)
 are merged. Tauri is retained. The [architecture comparison](ACTIVE_EXPERIMENT.md)
 is historical evidence.
 
