@@ -319,4 +319,16 @@ test("confirms, retries and corrects one manual run without double-crediting sho
   await navigation.getByRole("button", { name: /^Shoes,/ }).click();
   await expect(daily).toContainText("0 mi");
   await expect(workout).toContainText("4.5 mi");
+
+  await navigation.getByRole("button", { name: /^Training,/ }).click();
+  await page.getByRole("combobox", { name: "Week" }).selectOption("3");
+  const creditedRow = page
+    .getByRole("table", { name: "Week 3 schedule" })
+    .getByRole("row", { name: /Nov 18/ });
+  await expect(
+    creditedRow.getByRole("cell", { name: "4.5 mi", exact: true }),
+  ).toHaveCount(1);
+  await expect(
+    creditedRow.getByRole("cell", { name: "Completed", exact: true }),
+  ).toBeVisible();
 });

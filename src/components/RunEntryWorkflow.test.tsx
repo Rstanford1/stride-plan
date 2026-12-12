@@ -8,9 +8,17 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppProvider, useAppData } from "../data/app-context";
-import { BrowserRepository, type AppRepository } from "../data/repository";
-import { createSeedSessions } from "../domain/seed";
+import { createInitialData, createSeedSessions } from "../domain/seed";
 import { RunEntryWorkflow } from "./RunEntryWorkflow";
+import {
+  applyConfirmation,
+  type ConfirmationCommand,
+} from "../domain/logical-activity";
+import {
+  BrowserRepository,
+  STORAGE_KEY,
+  type AppRepository,
+} from "../data/repository";
 
 const session = createSeedSessions().find((item) => item.kind === "easy")!;
 
@@ -70,30 +78,42 @@ describe("manual run entry workflow", () => {
       const stored = JSON.parse(
         window.localStorage.getItem("stride-plan:data:v1") ?? "{}",
       ) as {
-        journals?: Array<{
-          sessionId?: string;
-          actualDistanceMiles?: number;
-        }>;
+        logicalActivities?: {
+          activities: Array<{
+            versions: Array<{
+              plannedSessionId: string;
+              recorded: {
+                distanceMiles: number;
+                manualEntry: { sessionId: string };
+              };
+            }>;
+          }>;
+        };
       };
       expect(
-        stored.journals?.find((journal) => journal.sessionId === session.id)
-          ?.actualDistanceMiles,
+        stored.logicalActivities?.activities[0].versions[0].recorded
+          .distanceMiles,
       ).toBe(4.5);
+      expect(
+        stored.logicalActivities?.activities[0].versions[0].recorded.manualEntry
+          .sessionId,
+      ).toBe(session.id);
     });
   });
 
   it("acknowledges manual confirmation only after the repository saves", async () => {
     const repository = new BrowserRepository();
-    const originalSave = repository.save.bind(repository);
+    const ordinarySave = vi.spyOn(repository, "save");
+    const originalSave = repository.confirmLogicalActivity.bind(repository);
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
     const save = vi
-      .spyOn(repository, "save")
+      .spyOn(repository, "confirmLogicalActivity")
       .mockImplementation(async (data) => {
         await gate;
-        await originalSave(data);
+        return originalSave(data);
       });
     const onSaved = renderWorkflow(vi.fn(), repository);
     fireEvent.click(await screen.findByRole("tab", { name: "Enter manually" }));
@@ -112,42 +132,12 @@ describe("manual run entry workflow", () => {
     await waitFor(() => expect(save).toHaveBeenCalledOnce());
     try {
       expect(onSaved).not.toHaveBeenCalled();
+      expect(ordinarySave).not.toHaveBeenCalled();
       expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
     } finally {
       await act(async () => release());
     }
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
-  });
-
-  it("does not acknowledge a rejected save", async () => {
-    const repository = new BrowserRepository();
-    const save = vi
-      .spyOn(repository, "save")
-      .mockRejectedValue(new Error("Write failed"));
-    const onSaved = renderWorkflow(vi.fn(), repository);
-    fireEvent.click(await screen.findByRole("tab", { name: "Enter manually" }));
-    fireEvent.change(
-      screen.getByRole("spinbutton", { name: /Actual distance/ }),
-      {
-        target: { value: "4.5" },
-      },
-    );
-    fireEvent.change(screen.getByRole("textbox", { name: /^Duration/ }), {
-      target: { value: "42:21" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Review entry" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
-    await waitFor(() => expect(save).toHaveBeenCalledOnce());
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("button", { name: "Saving…" }),
-      ).not.toBeInTheDocument(),
-    );
-    expect(onSaved).not.toHaveBeenCalled();
-    expect(
-      JSON.parse(window.localStorage.getItem("stride-plan:data:v1") ?? "{}")
-        .journals ?? [],
-    ).toEqual([]);
   });
 
   it("locks unambiguous duration interpretation and keeps location geometry", async () => {
@@ -180,5 +170,253 @@ describe("manual run entry workflow", () => {
     expect(
       screen.getByText("Describe what changed from the original plan."),
     ).toBeInTheDocument();
+  });
+  it("requires an explicit decision before associating an older manual record", async () => {
+    const data = createInitialData();
+    data.shoes[0].mileageMiles = 100;
+    data.journals.push({
+      id: "legacy-manual",
+      sessionId: session.id,
+      date: session.scheduledDate,
+      actualDistanceMiles: 4,
+      durationSeconds: 2400,
+      shoeId: data.shoes[0].id,
+      updatedAt: "2026-11-24T12:00:00Z",
+    });
+    window.localStorage.setItem("stride-plan:data:v1", JSON.stringify(data));
+    const onSaved = renderWorkflow();
+    fireEvent.click(await screen.findByRole("tab", { name: "Enter manually" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review entry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
+    const select = await screen.findByRole("combobox", {
+      name: /Manual journal/,
+    });
+    expect(onSaved).not.toHaveBeenCalled();
+    fireEvent.change(select, { target: { value: "keep-both" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/same source/);
+    fireEvent.change(select, { target: { value: "merge" } });
+    const attribution = screen.getByRole("combobox", {
+      name: /already included in its shoe mileage/i,
+    });
+    fireEvent.change(attribution, { target: { value: "included" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    const stored = JSON.parse(
+      window.localStorage.getItem("stride-plan:data:v1")!,
+    );
+    expect(stored.journals).toHaveLength(1);
+    expect(
+      stored.logicalActivities.activities[0].versions[0].sources[0].original.id,
+    ).toBe("legacy-manual");
+    expect(
+      stored.logicalActivities.activities[0].versions[0].sources[0]
+        .legacyShoeCredit,
+    ).toEqual({ shoeId: data.shoes[0].id, distanceMiles: 4 });
+  });
+  it("reopens a confirmed manual run and retains its confirmation time through a note correction", async () => {
+    const firstSaved = renderWorkflow();
+    fireEvent.click(await screen.findByRole("tab", { name: "Enter manually" }));
+    fireEvent.change(
+      screen.getByRole("spinbutton", { name: /Actual distance/ }),
+      { target: { value: "4" } },
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: /^Duration/ }), {
+      target: { value: "40:00" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Review entry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
+    await waitFor(() => expect(firstSaved).toHaveBeenCalledOnce());
+    const first = JSON.parse(
+      window.localStorage.getItem("stride-plan:data:v1")!,
+    ).logicalActivities.activities[0];
+    cleanup();
+    const correctionSaved = renderWorkflow();
+    fireEvent.click(await screen.findByRole("tab", { name: "Enter manually" }));
+    fireEvent.change(screen.getByRole("textbox", { name: /^Note/ }), {
+      target: { value: "Synthetic correction" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Review entry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
+    await waitFor(() => expect(correctionSaved).toHaveBeenCalledOnce());
+    const after = JSON.parse(
+      window.localStorage.getItem("stride-plan:data:v1")!,
+    ).logicalActivities.activities[0];
+    expect(after.confirmed.confirmedAt).toBe(first.confirmed.confirmedAt);
+    expect(after.versions).toHaveLength(2);
+    expect(after.versions[0].recorded.manualEntry.note).toBeUndefined();
+    expect(after.versions[1].recorded.manualEntry.note).toBe(
+      "Synthetic correction",
+    );
+  });
+  it("does not acknowledge a failed write and retries the same confirmation", async () => {
+    const values = new Map([
+      [STORAGE_KEY, JSON.stringify(createInitialData())],
+    ]);
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        values.set(key, value);
+      },
+      removeItem: (key: string) => {
+        values.delete(key);
+      },
+    };
+    const repository = new BrowserRepository(storage);
+    const confirmation = vi.spyOn(repository, "confirmLogicalActivity");
+    const target = repository as unknown as {
+      commitLogical: () => Promise<null>;
+    };
+    vi.spyOn(target, "commitLogical").mockRejectedValueOnce(
+      new Error("Synthetic write failure"),
+    );
+    const saved = renderWorkflow(vi.fn(), repository);
+    fireEvent.click(await screen.findByRole("tab", { name: "Enter manually" }));
+    fireEvent.change(
+      screen.getByRole("spinbutton", { name: /Actual distance/ }),
+      { target: { value: "4" } },
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: /^Duration/ }), {
+      target: { value: "40:00" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Review entry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Synthetic write failure",
+    );
+    expect(saved).not.toHaveBeenCalled();
+    expect(JSON.parse(values.get(STORAGE_KEY)!).schemaVersion).toBe(4);
+    const attempted = confirmation.mock.calls[0][0];
+    fireEvent.click(screen.getByRole("button", { name: "Retry confirmation" }));
+    await waitFor(() => expect(saved).toHaveBeenCalledOnce());
+    expect(
+      JSON.parse(values.get(STORAGE_KEY)!).logicalActivities.activities,
+    ).toHaveLength(1);
+    expect(confirmation.mock.calls).toEqual([[attempted], [attempted]]);
+  });
+  it("requires an explicit value choice when merging a manual entry into an existing activity", async () => {
+    const data = createInitialData();
+    const initial: ConfirmationCommand = {
+      commandId: "first",
+      activityId: "existing-run",
+      eventId: "first-event",
+      expectedRevision: null,
+      assignedDate: session.scheduledDate,
+      plannedSessionId: session.id,
+      sources: [
+        {
+          kind: "garmin",
+          providerId: "123",
+          sourceHash: "a".repeat(64),
+          occurredAt: null,
+          localDate: null,
+          timezone: null,
+        },
+      ],
+      recorded: {
+        distanceMiles: 4,
+        durationSeconds: 2400,
+        averageHr: null,
+        outcome: "completed",
+        note: "Earlier note",
+        shoeAllocations: [],
+      },
+      duplicateDecisions: [],
+    };
+    const result = applyConfirmation(
+      { activities: [], commands: [] },
+      initial,
+      "2026-11-24T12:00:00Z",
+    );
+    if (result.status !== "confirmed") throw new Error("Expected confirmation");
+    data.schemaVersion = 7;
+    data.logicalActivities = result.state;
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    const saved = renderWorkflow();
+    fireEvent.click(await screen.findByRole("tab", { name: "Enter manually" }));
+    fireEvent.change(
+      screen.getByRole("spinbutton", { name: /Actual distance/ }),
+      { target: { value: "4" } },
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: /^Duration/ }), {
+      target: { value: "40:00" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: /^Note/ }), {
+      target: { value: "New note" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Review entry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
+    const decision = await screen.findByRole("combobox", {
+      name: /Activity on/,
+    });
+    fireEvent.change(decision, { target: { value: "merge" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /which recorded values/,
+    );
+    fireEvent.change(
+      screen.getByRole("combobox", { name: /which recorded values/i }),
+      { target: { value: "use-incoming" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
+    await waitFor(() => expect(saved).toHaveBeenCalledOnce());
+    const activity = JSON.parse(window.localStorage.getItem(STORAGE_KEY)!)
+      .logicalActivities.activities[0];
+    expect(activity.versions[0].recorded.note).toBe("Earlier note");
+    expect(activity.versions[1].recorded.note).toBe("New note");
+    expect(activity.confirmed.confirmedAt).toBe("2026-11-24T12:00:00Z");
+  });
+  it("reopens a review-later manual entry without crediting it until confirmed", async () => {
+    const data = createInitialData();
+    data.journals.push({
+      id: "older-unplanned",
+      date: session.scheduledDate,
+      actualDistanceMiles: 3,
+      updatedAt: "2026-11-24T12:00:00Z",
+    });
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    const saved = renderWorkflow();
+    fireEvent.click(await screen.findByRole("tab", { name: "Enter manually" }));
+    fireEvent.change(
+      screen.getByRole("spinbutton", { name: /Actual distance/ }),
+      { target: { value: "4" } },
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: /^Duration/ }), {
+      target: { value: "40:00" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: /^Note/ }), {
+      target: { value: "Keep this draft" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Review entry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
+    const decision = await screen.findByRole("combobox", {
+      name: /Manual journal/,
+    });
+    fireEvent.change(decision, { target: { value: "review-later" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /Saved for review later/,
+    );
+    expect(saved).not.toHaveBeenCalled();
+    let stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY)!);
+    expect(stored.logicalActivities.activities).toHaveLength(0);
+    expect(stored.logicalActivities.pending).toHaveLength(1);
+    cleanup();
+    const confirmed = renderWorkflow();
+    fireEvent.click(await screen.findByRole("tab", { name: "Enter manually" }));
+    expect(screen.getByRole("textbox", { name: /^Note/ })).toHaveValue(
+      "Keep this draft",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Review entry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
+    fireEvent.change(
+      await screen.findByRole("combobox", { name: /Manual journal/ }),
+      { target: { value: "keep-both" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
+    await waitFor(() => expect(confirmed).toHaveBeenCalledOnce());
+    stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY)!);
+    expect(stored.logicalActivities.pending).toHaveLength(0);
+    expect(stored.logicalActivities.activities).toHaveLength(1);
   });
 });

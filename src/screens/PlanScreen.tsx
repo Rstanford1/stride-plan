@@ -13,7 +13,7 @@ import { PlanEditForm } from "../components/PlanEditForm";
 import { RunEntryWorkflow } from "../components/RunEntryWorkflow";
 import { StatusBadge } from "../components/StatusBadge";
 import { PlanActivationPanel } from "../components/PlanActivationPanel";
-import { actualMilesForSession } from "../domain/metrics";
+import { recordedMilesForSession } from "../domain/metrics";
 import {
   scheduleCalendarDates,
   summarizeScheduleWeek,
@@ -101,14 +101,6 @@ export function PlanScreen() {
       ...sessions.map((session) => session.scheduledDate),
     ]),
   ].sort();
-  const recordedSessionIds = new Set([
-    ...data.activities
-      .filter((activity) => activity.role !== "unrelated")
-      .map((activity) => activity.plannedSessionId),
-    ...data.journals
-      .filter((entry) => entry.actualDistanceMiles != null)
-      .map((entry) => entry.sessionId),
-  ]);
 
   return (
     <div className="screen">
@@ -248,15 +240,14 @@ export function PlanScreen() {
                       session.revisions.find(
                         (revision) => revision.field === "instructions",
                       )?.from;
-                    const actual = recordedSessionIds.has(session.id)
-                      ? formatMiles(
-                          actualMilesForSession(
-                            session.id,
-                            data.activities,
-                            data.journals,
-                          ),
-                        )
-                      : "—";
+                    const recordedMiles = recordedMilesForSession(
+                      session.id,
+                      data.activities,
+                      data.journals,
+                      data.logicalActivities,
+                    );
+                    const actual =
+                      recordedMiles === null ? "—" : formatMiles(recordedMiles);
                     return (
                       <tr key={session.id}>
                         <td>
