@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   package:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'codex/d3-i09-confirmed-activity' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'codex/native-acceptance' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-latest
     timeout-minutes: 90
     env:
@@ -112,5 +112,5 @@ jobs:
           if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -cne $manifest.binarySha256) { throw 'Installed executable hash mismatch.' }
       - name: Probe the packaged application with the existing browser tools
         run: |
-          node scripts/d3-i09-packaged-smoke.mjs
+          node --experimental-strip-types scripts/d3-i09-packaged-smoke.mjs
           if ($LASTEXITCODE -ne 0) { throw 'Packaged UI probe failed; manual acceptance remains required.' }

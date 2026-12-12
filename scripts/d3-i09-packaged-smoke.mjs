@@ -1,65 +1,336 @@
-import { spawn } from "node:child_process";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { chromium } from "@playwright/test";
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { once } from "node:events";
+import {
+  access,
+  copyFile,
+  mkdir,
+  readFile,
+  realpath,
+  rename,
+} from "node:fs/promises";
+import { basename, join, resolve } from "node:path";
+import { backup, DatabaseSync } from "node:sqlite";
+import { setTimeout as delay } from "node:timers/promises";
+import { chromium, expect } from "@playwright/test";
+import { createFitFixture } from "../src/test/fit-fixture.ts";
 
-if (
-  process.env.CI !== "true" ||
-  process.env.RUNNER_ENVIRONMENT !== "github-hosted"
-)
-  throw new Error("This test runs only on a disposable GitHub-hosted runner.");
+assert.equal(process.platform, "win32");
+assert.equal(process.env.CI, "true");
+assert.equal(process.env.RUNNER_ENVIRONMENT, "github-hosted");
+
+const identifier = "com.strideplan.d3i09test";
+const product = "Stride Plan D3 I09 Acceptance";
+const binaryName = "stride-plan-d3-i09-acceptance";
+const port = 9228;
 const manifest = JSON.parse(
   await readFile(
     join(process.env.RUNNER_TEMP, "d3-package", "build-manifest.json"),
     "utf8",
   ),
 );
-if (
-  manifest.sourceCommit !== process.env.D3_SOURCE_SHA ||
-  manifest.identifier !== "com.strideplan.d3i09test" ||
-  manifest.binaryName !== "stride-plan-d3-i09-acceptance"
-)
-  throw new Error("Unexpected test package identity.");
+assert.equal(manifest.sourceCommit, process.env.D3_SOURCE_SHA);
+assert.match(manifest.sourceCommit, /^[a-f0-9]{40}$/);
+assert.equal(manifest.identifier, identifier);
+assert.equal(manifest.productName, product);
+assert.equal(manifest.binaryName, binaryName);
+assert.equal(manifest.credentialTarget, identifier + "/garmin-personal-api/v1");
+assert.equal(manifest.webviewProbe, "loopback-9228");
 
-const executable = join(
-  process.env.LOCALAPPDATA,
-  "Stride Plan D3 I09 Acceptance",
-  `${manifest.binaryName}.exe`,
+const roaming = await realpath(process.env.APPDATA);
+const local = await realpath(process.env.LOCALAPPDATA);
+const config = join(roaming, identifier);
+const profile = join(local, identifier);
+const database = join(config, "stride-plan.db");
+const executable = join(local, product, binaryName + ".exe");
+const hash = (bytes) =>
+  createHash("sha256").update(bytes).digest("hex").toUpperCase();
+assert.equal(hash(await readFile(executable)), manifest.binarySha256);
+for (const path of [config, profile]) {
+  await assert.rejects(access(path), { code: "ENOENT" });
+}
+
+function windows(command) {
+  return execFileSync(
+    "pwsh",
+    ["-NoProfile", "-NonInteractive", "-Command", command],
+    { encoding: "utf8", timeout: 10000 },
+  ).trim();
+}
+
+const listeners = () =>
+  windows(
+    "Get-NetTCPConnection -State Listen -LocalPort " +
+      port +
+      " -ErrorAction SilentlyContinue | ForEach-Object LocalAddress",
+  )
+    .split(/\s+/)
+    .filter(Boolean);
+const syntheticFit = Buffer.from(createFitFixture());
+const fitHash = hash(syntheticFit).toLowerCase();
+const fitPath = join(
+  profile,
+  "fit-sources",
+  fitHash.slice(0, 2),
+  fitHash + ".fit",
 );
-const child = spawn(executable, [], {
-  env: {
-    ...process.env,
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9228",
-  },
-  stdio: "ignore",
-  windowsHide: true,
-});
-let browser;
-try {
+const artifacts = join(process.env.RUNNER_TEMP, "d3-native-synthetic");
+await mkdir(artifacts);
+let child;
+let stage = "launch";
+
+async function launch() {
+  assert.deepEqual(
+    listeners(),
+    [],
+    "The diagnostic port must be free before launch.",
+  );
+  const { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: ignored, ...env } =
+    process.env;
+  child = spawn(executable, [], { env, stdio: "ignore", windowsHide: true });
+  const started = once(child, "spawn");
+  await started;
+  let browser;
   let lastError;
-  for (let attempt = 0; attempt < 40; attempt++) {
+  for (let attempt = 0; attempt < 25; attempt++) {
     if (child.exitCode !== null)
-      throw new Error(`Test app exited: ${child.exitCode}`);
+      throw new Error("Isolated app exited: " + child.exitCode);
     try {
-      browser = await chromium.connectOverCDP("http://127.0.0.1:9228");
+      browser = await chromium.connectOverCDP("http://127.0.0.1:" + port, {
+        timeout: 1500,
+      });
       break;
     } catch (error) {
       lastError = error;
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await delay(400);
     }
   }
-  if (!browser)
-    throw new Error(`Cannot connect to packaged WebView: ${lastError}`);
-  const deadline = Date.now() + 20000;
-  let page;
-  while (!page && Date.now() < deadline) {
-    page = browser.contexts().flatMap((context) => context.pages())[0];
-    if (!page) await new Promise((resolve) => setTimeout(resolve, 250));
+  if (!browser) {
+    throw new Error(
+      "Isolated WebView attachment failed. Listening addresses: " +
+        JSON.stringify(listeners()),
+      { cause: lastError },
+    );
   }
-  if (!page) throw new Error("Packaged app did not open a WebView.");
-  await page.getByRole("navigation").first().waitFor({ timeout: 20000 });
-  console.log("Packaged app opened with its isolated identity and WebView.");
+  const addresses = listeners();
+  assert(
+    addresses.length &&
+      addresses.every((address) => ["127.0.0.1", "::1"].includes(address)),
+    "A non-loopback listener is unsafe.",
+  );
+  const contexts = browser.contexts();
+  assert.equal(contexts.length, 1);
+  await contexts[0].route(/^https?:/, (route) => {
+    const host = new URL(route.request().url()).hostname;
+    return ["tauri.localhost", "ipc.localhost"].includes(host)
+      ? route.continue()
+      : route.abort();
+  });
+  await expect.poll(() => contexts[0].pages().length).toBe(1);
+  const pages = contexts[0].pages();
+  assert.equal(pages.length, 1);
+  const [page] = pages;
+  assert.match(
+    page.url(),
+    /^(https?:\/\/tauri\.localhost|tauri:\/\/localhost)(?:\/|$)/,
+  );
+  assert.equal(
+    await page.evaluate(() => "__TAURI_INTERNALS__" in window),
+    true,
+  );
+  await expect(
+    page.getByRole("navigation", { name: "Main navigation" }),
+  ).toBeVisible();
+  console.log("Isolated packaged Tauri renderer attached over loopback.");
+  return page;
+}
+
+async function closeApp() {
+  const exiting = once(child, "exit", { signal: AbortSignal.timeout(15000) });
+  windows(
+    "$p = Get-Process -Id " +
+      child.pid +
+      " -ErrorAction Stop; if (-not $p.CloseMainWindow()) { throw 'Test window did not close' }",
+  );
+  assert.deepEqual(await exiting, [0, null]);
+  child = undefined;
+}
+
+async function checkOwnedFile(file) {
+  assert.equal(
+    await realpath(file),
+    resolve(file),
+    "The test file resolves outside its expected path.",
+  );
+}
+
+async function readSnapshot() {
+  await checkOwnedFile(database);
+  const db = new DatabaseSync(database, { readOnly: true });
+  try {
+    assert.equal(
+      db.prepare("PRAGMA integrity_check").get().integrity_check,
+      "ok",
+    );
+    return JSON.parse(
+      db.prepare("SELECT payload FROM app_state WHERE id = 1").get().payload,
+    );
+  } finally {
+    db.close();
+  }
+}
+
+async function snapshot() {
+  assert.equal(child, undefined);
+  return readSnapshot();
+}
+
+async function copyDatabase(source, target) {
+  assert.equal(child, undefined);
+  await checkOwnedFile(source);
+  const db = new DatabaseSync(source, { readOnly: true });
+  try {
+    await backup(db, target);
+  } finally {
+    db.close();
+  }
+}
+
+async function openEntry(page) {
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: /^Training,/ })
+    .click();
+  await page.getByRole("combobox", { name: "Week" }).selectOption("1");
+  const row = page
+    .getByRole("table", { name: "Week 1 schedule" })
+    .getByRole("row", { name: /Nov 3/ });
+  await row.getByRole("button", { name: /^Log result/ }).click();
+  return page.getByRole("dialog");
+}
+
+async function saveEntry(dialog) {
+  await dialog.getByRole("button", { name: "Review entry" }).click();
+  await dialog.getByRole("button", { name: "Confirm and save" }).click();
+  await expect(dialog).toBeHidden();
+}
+
+function activity(data, revision, note) {
+  assert.equal(data.schemaVersion, 7);
+  assert.equal(data.logicalActivities.activities.length, 1);
+  const run = data.logicalActivities.activities[0];
+  assert.equal(run.versions.length, revision);
+  assert.equal(run.versions.at(-1).recorded.distanceMiles, 4.5);
+  assert.equal(run.versions.at(-1).recorded.note, note);
+  assert.equal(
+    data.logicalActivities.commands.at(-1).receipt.committedRevision,
+    revision,
+  );
+  assert.equal(
+    data.logicalActivities.commands.at(-1).receipt.logicalActivityId,
+    run.id,
+  );
+  return run;
+}
+
+try {
+  let page = await launch();
+  stage = "confirmation";
+  let dialog = await openEntry(page);
+  await dialog.getByRole("spinbutton", { name: /Actual distance/ }).fill("4.5");
+  await dialog.getByRole("textbox", { name: /^Duration/ }).fill("42:21");
+  await dialog
+    .getByRole("combobox", { name: /^Shoes/ })
+    .selectOption("shoe-daily-trainer");
+  await saveEntry(dialog);
+  await closeApp();
+  const original = activity(await snapshot(), 1, null);
+  console.log("Manual confirmation and receipt persisted.");
+
+  stage = "restart and correction";
+  page = await launch();
+  dialog = await openEntry(page);
+  await expect(
+    dialog.getByRole("spinbutton", { name: /Actual distance/ }),
+  ).toHaveValue("4.5");
+  await dialog
+    .getByRole("textbox", { name: /^Note/ })
+    .fill("synthetic correction");
+  await dialog
+    .getByRole("combobox", { name: /^Shoes/ })
+    .selectOption("shoe-workout");
+  await saveEntry(dialog);
+  const navigation = page.getByRole("navigation", { name: "Main navigation" });
+  await navigation.getByRole("button", { name: /^Shoes,/ }).click();
+  await expect(
+    page.getByRole("button", { name: /Daily trainer/ }),
+  ).toContainText("0 mi");
+  await expect(
+    page.getByRole("button", { name: /Workout shoe/ }),
+  ).toContainText("4.5 mi");
+
+  stage = "synthetic FIT source preservation";
+  await navigation.getByRole("button", { name: /^Settings,/ }).click();
+  await page.locator('input[type="file"][accept=".fit"]').setInputFiles({
+    name: "synthetic-native-recovery.fit",
+    mimeType: "application/octet-stream",
+    buffer: syntheticFit,
+  });
+  await expect(
+    page.getByRole("status").filter({ hasText: "1 ready to review" }),
+  ).toBeVisible();
+  await expect
+    .poll(async () =>
+      (await readSnapshot()).fitSources.map((source) => source.sourceHash),
+    )
+    .toEqual([fitHash]);
+  await closeApp();
+  const baseline = await snapshot();
+  const corrected = activity(baseline, 2, "synthetic correction");
+  assert.equal(corrected.id, original.id);
+  assert.deepEqual(corrected.confirmed, original.confirmed);
+  assert.deepEqual(corrected.versions[0], original.versions[0]);
+  assert.deepEqual(corrected.versions[1].sources, original.versions[0].sources);
+  assert.equal(baseline.fitSources.length, 1);
+  assert.equal(baseline.fitSources[0].sourceHash, fitHash);
+  await checkOwnedFile(fitPath);
+
+  stage = "complete safety copy and recovery";
+  const safety = join(artifacts, "safety.sqlite");
+  const savedFit = join(artifacts, basename(fitPath));
+  await copyDatabase(database, safety);
+  await copyFile(fitPath, savedFit);
+  page = await launch();
+  dialog = await openEntry(page);
+  await dialog
+    .getByRole("textbox", { name: /^Note/ })
+    .fill("later synthetic correction");
+  await saveEntry(dialog);
+  await closeApp();
+  activity(await snapshot(), 3, "later synthetic correction");
+  await copyDatabase(database, join(artifacts, "later.sqlite"));
+  await checkOwnedFile(fitPath);
+  await rename(fitPath, join(artifacts, "later.fit"));
+  await copyDatabase(safety, database);
+  await copyFile(savedFit, fitPath);
+  assert.equal(hash(await readFile(fitPath)).toLowerCase(), fitHash);
+  assert.deepEqual(await snapshot(), baseline);
+
+  page = await launch();
+  dialog = await openEntry(page);
+  await expect(dialog.getByRole("textbox", { name: /^Note/ })).toHaveValue(
+    "synthetic correction",
+  );
+  await closeApp();
+  assert.deepEqual(await snapshot(), baseline);
+  console.log(
+    "Packaged confirmation, correction, restart, single credit and SQLite/FIT recovery passed.",
+  );
+} catch (error) {
+  throw new Error("Packaged verification stopped at: " + stage, {
+    cause: error,
+  });
 } finally {
-  if (browser) await browser.close();
-  if (child.exitCode === null) child.kill();
+  if (child && child.exitCode === null) child.kill();
 }

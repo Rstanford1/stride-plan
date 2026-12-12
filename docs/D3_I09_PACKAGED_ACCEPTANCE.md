@@ -39,3 +39,25 @@ each observed result, and any limitation. A synthetic manual run alone does not
 prove FIT or Garmin source recovery; exercise and verify each applicable source
 separately before claiming it passed. Local browser or unit tests are not a
 substitute for packaged confirmation and restart.
+
+## Isolated WebView follow-up
+
+PR #32 merged as `8786209`. Its build and install verification passed, but
+the hosted WebView refused the CDP connection before any UI was exercised.
+Microsoft documents that current elevated WebView2 hosts ignore external
+debug flags. The Wry report reproduces the symptom on hosted Windows runners.
+This explains a likely failure boundary. That runner's exact process token
+and runtime were not captured in the old log.
+
+This follow-up passes the loopback debug flag through Tauri's generated
+acceptance-only window configuration. It leaves the production configuration
+and Windows security settings intact. Use the debug-enabled package only
+on a disposable hosted test runner. The smoke job verifies application
+identity and native IPC, then exercises confirmation, shoe correction,
+restart and restoration of an earlier SQLite/FIT pair after a later edit.
+The FIT is synthetic and imported through the app. Garmin account behavior,
+normal-profile compatibility and release acceptance remain separate.
+
+Evidence: [Microsoft WebView2 flags](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/webview-features-flags),
+[Wry issue 1782](https://github.com/tauri-apps/wry/issues/1782),
+and [PR #32 smoke log](https://github.com/Rstanford1/stride-plan/actions/runs/48847624656/job/150213287145).
