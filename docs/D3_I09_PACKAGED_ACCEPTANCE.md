@@ -61,3 +61,10 @@ normal-profile compatibility and release acceptance remain separate.
 Evidence: [Microsoft WebView2 flags](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/webview-features-flags),
 [Wry issue 1782](https://github.com/tauri-apps/wry/issues/1782),
 and [PR #32 smoke log](https://github.com/Rstanford1/stride-plan/actions/runs/48847624656/job/150213287145).
+
+On the first completed follow-up run the installed renderer attached on three
+launches. Confirmation, restart, shoe correction and FIT preservation reached
+their assertions. The recovery harness then tried to rename a FIT file from
+`C:` to `D:` and received `EXDEV`. Keep moves that preserve the prior file
+on the test-profile volume. Copy verified backup bytes across volumes. See
+[the hosted smoke log](https://github.com/Rstanford1/stride-plan/actions/runs/48917751424/job/150451822892).

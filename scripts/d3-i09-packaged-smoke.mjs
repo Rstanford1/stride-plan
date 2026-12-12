@@ -311,7 +311,11 @@ try {
   activity(await snapshot(), 3, "later synthetic correction");
   await copyDatabase(database, join(artifacts, "later.sqlite"));
   await checkOwnedFile(fitPath);
-  await rename(fitPath, join(artifacts, "later.fit"));
+  // A rename must stay on the same volume as the test profile.
+  const laterFit = fitPath + ".pre-recovery";
+  await assert.rejects(access(laterFit), { code: "ENOENT" });
+  await rename(fitPath, laterFit);
+  assert.equal(hash(await readFile(laterFit)).toLowerCase(), fitHash);
   await copyDatabase(safety, database);
   await copyFile(savedFit, fitPath);
   assert.equal(hash(await readFile(fitPath)).toLowerCase(), fitHash);
