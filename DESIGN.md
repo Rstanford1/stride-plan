@@ -7,8 +7,12 @@ coverage, use the locally verified design archive's `START-HERE.md` and its
 `2026-12-10-supplement-v1` companion for the definitive frontend handoff, F2
 v1.1 recovery and historical backend handoff. Apply the latest explicit owner
 approval to older specifications and prototypes. Historical status and evidence
-below refer to their recorded revisions. The approved visual baseline is the
-[F1 foundation](#f1-approved-shared-visual-foundation-and-application-shell).
+below refer to their recorded revisions. The [Visual Design Standard](docs/design/visual-handoff/STRIDE_PLAN_VISUAL_SPEC.md)
+governs appearance. The owner-local reference bundle is at
+`Documents/Codex/Stride Plan Visual Handoff v1.0`. Its `START_HERE.md` indexes
+the two HTML studies and screenshots. The source ZIP in `_source/` has SHA-256
+`9034405E746722B983EAAE60D33CB52F5C9B289C1B7367140F6A2CAF57E505C1`.
+The F1 record below retains its historical acceptance evidence.
 
 > **Task IDs:** Current design references use the IDs in
 > [docs/TASK_ID_MAPPING.md](docs/TASK_ID_MAPPING.md). Legacy labels are retained

@@ -108,7 +108,7 @@ it("shows all source days and linked sessions, with scheduled and original presc
   );
   expect(row.getByText("25 min")).toBeInTheDocument();
   expect(row.getByText("Original 30 min")).toBeInTheDocument();
-  expect(row.getByText("0 mi")).toBeInTheDocument();
+  expect(row.getByText("0.00 mi")).toBeInTheDocument();
   expect(
     within(
       table.getByRole("row", { name: /Synthetic optional double/ }),

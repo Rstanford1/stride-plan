@@ -2,7 +2,11 @@ import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useAppData } from "../data/app-context";
 import type { PlannedSession, JournalEntry } from "../domain/types";
-import { formatDate, formatMiles, formatPrescription } from "../utils/format";
+import {
+  formatDate,
+  formatPrescription,
+  formatRecordedMiles,
+} from "../utils/format";
 import { formatDuration } from "../domain/run-entry";
 import { useLocalDate } from "../utils/use-local-date";
 import { Modal } from "../components/Modal";
@@ -137,7 +141,7 @@ function WorkoutCard({
           Recorded:{" "}
           {journal.actualDistanceMiles === undefined
             ? "Distance unavailable"
-            : formatMiles(journal.actualDistanceMiles)}{" "}
+            : formatRecordedMiles(journal.actualDistanceMiles)}{" "}
           ·{" "}
           {journal.durationSeconds === undefined
             ? "Duration unavailable"
@@ -161,7 +165,11 @@ function WorkoutCard({
           {expanded ? "Collapse" : "Expand"} {session.title}
         </button>
         {!historical && (
-          <button type="button" className="button secondary" onClick={onLog}>
+          <button
+            type="button"
+            className={journal ? "button secondary" : "button primary"}
+            onClick={onLog}
+          >
             {journal ? "Update entry" : "Log this run"}
           </button>
         )}
