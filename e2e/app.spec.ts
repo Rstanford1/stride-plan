@@ -221,6 +221,40 @@ test("Today browses weeks independently and expands a planned workout", async ({
   ).toHaveAttribute("aria-current", "date");
 });
 
+test("Today moves its current-day marker across midnight without changing selection", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(2026, 10, 8, 23, 58) });
+  await page.clock.pauseAt(new Date(2026, 10, 8, 23, 59, 50));
+  await page.reload();
+  const dates = page.getByRole("navigation", { name: "Week dates" });
+  await expect(
+    dates.getByRole("button", { name: "Sunday, November 8, 2026, today" }),
+  ).toBeVisible();
+  const saturday = dates.getByRole("button", {
+    name: "Saturday, November 7, 2026",
+  });
+  await saturday.click();
+  await page.clock.fastForward(10_000);
+  await expect(saturday).toHaveAttribute("aria-current", "date");
+  await expect(
+    dates.getByRole("button", {
+      name: "Sunday, November 8, 2026",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Next week" }).click();
+  const monday = dates.getByRole("button", {
+    name: "Monday, November 9, 2026, today",
+  });
+  await expect(monday).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Saturday, November 7", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(monday).toHaveAttribute("aria-current", "date");
+});
+
 test("Today date strip fits narrow viewport in both themes", async ({
   page,
 }) => {
