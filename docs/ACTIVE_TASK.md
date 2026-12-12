@@ -9,15 +9,23 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
 ## Current queue
 
-| Work                           | Where to resume                                                                                                  | Next decision or criterion                                                                    |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Logical activity               | [PR #32](https://github.com/Rstanford1/stride-plan/pull/32) and its [task record](D3_I09_TASK_HISTORY.md)        | Review the reconciled draft and its isolated Windows evidence. Separate owner merge decision. |
-| Installed Windows verification | [Foundation evidence](ACTIVE_EXPERIMENT.md) and the [D3/I09 acceptance procedure](D3_I09_PACKAGED_ACCEPTANCE.md) | Verify the actual installed confirmation, correction, restart and recovery workflow.          |
+| Work                 | Where to resume                                             | Next decision or criterion                                                                                            |
+| -------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Today date rollover  | [PR #36](https://github.com/Rstanford1/stride-plan/pull/36) | Refreshed against merged #35 for strict branch protection. Confirm checks and obtain owner approval for the new head. |
+| Shared Training week | `codex/training-week-navigation` and its draft PR           | Verify week selection across Schedule and Weekly Review. Full Training and final visual acceptance remain separate.   |
 
-Foundation [#33](https://github.com/Rstanford1/stride-plan/pull/33) and the dated
-Training schedule [#34](https://github.com/Rstanford1/stride-plan/pull/34) are
-merged. Full Training, final visual acceptance and release verification remain
-separate milestones.
+The foundation [#33](https://github.com/Rstanford1/stride-plan/pull/33), dated
+Training schedule [#34](https://github.com/Rstanford1/stride-plan/pull/34),
+logical activity [#32](https://github.com/Rstanford1/stride-plan/pull/32), and
+isolated native harness [#35](https://github.com/Rstanford1/stride-plan/pull/35)
+are merged. Tauri is retained. The [architecture comparison](ACTIVE_EXPERIMENT.md)
+is historical evidence.
+
+Use the [installed Windows procedure](D3_I09_PACKAGED_ACCEPTANCE.md) for critical
+native workflows where build and browser checks cannot establish the result.
+The isolated instrumented package verified confirmation, correction, restart
+and SQLite/FIT recovery. Production installation and release acceptance remain
+open.
 
 Keep this entry point on main and update the queue at meaningful coordination
 checkpoints. Keep exact task evidence with its draft or focused repository record.
