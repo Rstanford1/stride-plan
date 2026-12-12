@@ -17,6 +17,28 @@ export function scheduleCalendarDates(startDate: string, weekStartsOn: number) {
   });
 }
 
+export function scheduleWeekCalendar(
+  sessions: PlannedSession[],
+  sourceWeek?: { startDate: string; endDate: string },
+  weekStartsOn = 1,
+) {
+  const firstOriginalDate = sessions
+    .map((session) => session.originalDate)
+    .sort()[0];
+  const anchor = sourceWeek?.startDate ?? firstOriginalDate;
+  const dates = anchor
+    ? scheduleCalendarDates(anchor, sourceWeek ? weekStartsOn : 1)
+    : [];
+  const bounds = sourceWeek
+    ? { start: sourceWeek.startDate, end: sourceWeek.endDate }
+    : dates.length
+      ? { start: dates[0], end: dates[dates.length - 1] }
+      : null;
+  return { dates, bounds };
+}
+
+export type ScheduleWeekSummary = ReturnType<typeof summarizeScheduleWeek>;
+
 export function summarizeScheduleWeek(
   { start, end }: { start: string; end: string },
   sessions: PlannedSession[],
@@ -46,6 +68,7 @@ export function summarizeScheduleWeek(
     state,
     planned,
     throughToday: {
+      sessions: [...coreThroughToday, ...flexibleThroughToday],
       core: plannedMileageRange(coreThroughToday),
       flexible: plannedMileageRange(flexibleThroughToday),
       coreCompleted: coreThroughToday.filter((session) =>

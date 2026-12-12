@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { useAppData } from "../data/app-context";
 import { currentPlanSessions } from "../domain/active-plan";
+import {
+  scheduleWeekCalendar,
+  summarizeScheduleWeek,
+} from "../domain/schedule-week";
+import { useLocalDate } from "../utils/use-local-date";
 import { PlanScreen } from "./PlanScreen";
 import { WeeklyReviewScreen } from "./WeeklyReviewScreen";
 
@@ -14,6 +19,7 @@ export function TrainingScreen({
   onViewChange: (view: TrainingView) => void;
 }) {
   const { data, activePlan } = useAppData();
+  const today = useLocalDate();
   const [selectedWeek, setSelectedWeek] = useState(1);
   const planSessions = currentPlanSessions(
     data,
@@ -27,6 +33,18 @@ export function TrainingScreen({
     ]),
   ].sort((a, b) => a - b);
   const week = weeks.includes(selectedWeek) ? selectedWeek : (weeks[0] ?? 1);
+  const sessions = planSessions.filter((session) => session.week === week);
+  const sourceWeek = activePlan?.source.weeks.find(
+    (item) => item.number === week,
+  );
+  const calendar = scheduleWeekCalendar(
+    sessions,
+    sourceWeek,
+    activePlan?.source.calendar.weekStartsOn,
+  );
+  const weekSummary = calendar.bounds
+    ? summarizeScheduleWeek(calendar.bounds, sessions, today)
+    : null;
   const weekSelector = (
     <label className="header-select">
       Week
@@ -72,13 +90,18 @@ export function TrainingScreen({
         <PlanScreen
           week={week}
           maxWeek={weeks.at(-1) ?? 1}
-          planSessions={planSessions}
+          sessions={sessions}
+          calendar={calendar}
+          weekSummary={weekSummary}
           weekSelector={weekSelector}
         />
       ) : (
         <WeeklyReviewScreen
           week={week}
           planSessions={planSessions}
+          sessions={sessions}
+          sourceWeek={sourceWeek}
+          weekSummary={weekSummary}
           weekSelector={weekSelector}
         />
       )}

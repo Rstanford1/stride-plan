@@ -9,15 +9,16 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
 ## Current queue
 
-| Work                 | Where to resume                                                                                  | Next decision or criterion                                                                                                                                 |
-| -------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Shared Training week | [PR #37](https://github.com/Rstanford1/stride-plan/pull/37) and `codex/training-week-navigation` | Reconciled with merged #36. Check the draft's verification and request separate merge approval. Full Training and final visual acceptance remain separate. |
+| Work                 | Where to resume                                      | Next decision or criterion                                                                                          |
+| -------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Weekly Review states | `codex/training-review-week-states` and its draft PR | Verify upcoming, current and completed review against the existing Schedule calendar. Seek separate merge approval. |
 
 The foundation [#33](https://github.com/Rstanford1/stride-plan/pull/33), dated
 Training schedule [#34](https://github.com/Rstanford1/stride-plan/pull/34),
 logical activity [#32](https://github.com/Rstanford1/stride-plan/pull/32), and
-isolated native harness [#35](https://github.com/Rstanford1/stride-plan/pull/35)
-and Today date rollover [#36](https://github.com/Rstanford1/stride-plan/pull/36)
+isolated native harness [#35](https://github.com/Rstanford1/stride-plan/pull/35),
+Today date rollover [#36](https://github.com/Rstanford1/stride-plan/pull/36), and
+shared Training week navigation [#37](https://github.com/Rstanford1/stride-plan/pull/37)
 are merged. Tauri is retained. The [architecture comparison](ACTIVE_EXPERIMENT.md)
 is historical evidence.
 

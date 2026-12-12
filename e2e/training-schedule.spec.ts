@@ -65,7 +65,37 @@ test("uses the schedule table at desktop and narrow widths with keyboard access"
     page.getByRole("heading", { name: "Weekly review" }),
   ).toBeVisible();
   await expect(week).toHaveValue("2");
+  const summary = page.getByRole("region", { name: "Week summary" });
+  await expect(
+    summary.getByRole("heading", { name: "Current week" }),
+  ).toBeVisible();
+  await expect(summary.getByText("Core complete through today")).toBeVisible();
+  await expect(summary.getByText("Sessions scheduled later")).toBeVisible();
+  await expect(
+    page.getByRole("cell", { name: "Scheduled later" }).first(),
+  ).toBeVisible();
+
+  await week.selectOption("3");
+  await expect(
+    summary.getByRole("heading", { name: "Upcoming week" }),
+  ).toBeVisible();
+  await expect(
+    summary.getByText("Core planned", { exact: true }),
+  ).toBeVisible();
+  await expect(summary.getByText("Core complete", { exact: true })).toHaveCount(
+    0,
+  );
+  await expect(summary.getByText("Actual", { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("cell", { name: "Planned", exact: true }).first(),
+  ).toBeVisible();
+
   await week.selectOption("1");
+  await expect(
+    summary.getByRole("heading", { name: "Completed week" }),
+  ).toBeVisible();
+  await expect(summary.getByText("Actual", { exact: true })).toBeVisible();
+  await expect(summary.getByText("Run days", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Plan", exact: true }).click();
   await expect(week).toHaveValue("1");
   await expect(
