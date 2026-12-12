@@ -131,9 +131,9 @@ async function launch() {
   const pages = contexts[0].pages();
   assert.equal(pages.length, 1);
   const [page] = pages;
-  assert.match(
-    page.url(),
+  await page.waitForURL(
     /^(https?:\/\/tauri\.localhost|tauri:\/\/localhost)(?:\/|$)/,
+    { waitUntil: "domcontentloaded", timeout: 15_000 },
   );
   assert.equal(
     await page.evaluate(() => "__TAURI_INTERNALS__" in window),

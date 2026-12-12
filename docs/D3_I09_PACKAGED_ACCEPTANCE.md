@@ -68,3 +68,7 @@ their assertions. The recovery harness then tried to rename a FIT file from
 `C:` to `D:` and received `EXDEV`. Keep moves that preserve the prior file
 on the test-profile volume. Copy verified backup bytes across volumes. See
 [the hosted smoke log](https://github.com/Rstanford1/stride-plan/actions/runs/48917751424/job/150451822892).
+
+The next run attached before WebView2 navigated away from `about:blank`.
+The harness now waits for the packaged Tauri origin and DOM readiness before
+checking its IPC marker. [Startup race log](https://github.com/Rstanford1/stride-plan/actions/runs/48918822827/job/150455344499).
