@@ -20,3 +20,28 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.rearrange-days {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.rearrange-days li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+
+.rearrange-days button[draggable="true"] {
+  cursor: grab;
+}
+
+.swap-preview {
+  padding: var(--space-4);
+}

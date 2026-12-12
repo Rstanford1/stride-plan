@@ -1,5 +1,5 @@
 import { ClipboardCheck, History, MoveRight, Pencil, Plus } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useAppData } from "../data/app-context";
 import type { PlannedSession } from "../domain/types";
 import {
@@ -14,6 +14,8 @@ import { RunEntryWorkflow } from "../components/RunEntryWorkflow";
 import { StatusBadge } from "../components/StatusBadge";
 import { PlanActivationPanel } from "../components/PlanActivationPanel";
 import { recordedMilesForSession } from "../domain/metrics";
+import { isRearrangedRest } from "../domain/schedule-move";
+import { RearrangeWeek } from "./RearrangeWeek";
 import type {
   scheduleWeekCalendar,
   ScheduleWeekSummary,
@@ -55,6 +57,8 @@ export function PlanScreen({
   const [reviewing, setReviewing] = useState<PlannedSession | null>(null);
   const [moveDate, setMoveDate] = useState("");
   const [moveError, setMoveError] = useState("");
+  const [rearranging, setRearranging] = useState(false);
+  const rearrangeButton = useRef<HTMLButtonElement>(null);
   const sourceWeek = activePlan?.source.weeks.find(
     (item) => item.number === week,
   );
@@ -74,6 +78,21 @@ export function PlanScreen({
     ]),
   ].sort();
 
+  if (rearranging) {
+    return (
+      <div className="screen">
+        <RearrangeWeek
+          week={week}
+          dates={weekDates}
+          onClose={() => {
+            setRearranging(false);
+            requestAnimationFrame(() => rearrangeButton.current?.focus());
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="screen">
       <header className="page-header">
@@ -82,9 +101,23 @@ export function PlanScreen({
           <h2>Weekly plan</h2>
           <p>Changes keep the original prescription and session identity.</p>
         </div>
-        <button className="button secondary" onClick={() => setCreating(true)}>
-          <Plus size={17} /> Add session
-        </button>
+        <div className="row-actions">
+          {bounds && (
+            <button
+              ref={rearrangeButton}
+              className="button secondary"
+              onClick={() => setRearranging(true)}
+            >
+              Rearrange week
+            </button>
+          )}
+          <button
+            className="button secondary"
+            onClick={() => setCreating(true)}
+          >
+            <Plus size={17} /> Add session
+          </button>
+        </div>
       </header>
       <PlanActivationPanel />
       <div className="toolbar">
@@ -285,24 +318,28 @@ export function PlanScreen({
                                 <ClipboardCheck size={17} />
                               </button>
                             )}
-                            <button
-                              className="icon-button"
-                              aria-label={`Edit ${session.title}`}
-                              onClick={() => setEditing(session)}
-                            >
-                              <Pencil size={17} />
-                            </button>
-                            <button
-                              className="icon-button"
-                              aria-label={`Move ${session.title}`}
-                              onClick={() => {
-                                setMoving(session);
-                                setMoveDate(session.scheduledDate);
-                                setMoveError("");
-                              }}
-                            >
-                              <MoveRight size={17} />
-                            </button>
+                            {!isRearrangedRest(session) && (
+                              <>
+                                <button
+                                  className="icon-button"
+                                  aria-label={`Edit ${session.title}`}
+                                  onClick={() => setEditing(session)}
+                                >
+                                  <Pencil size={17} />
+                                </button>
+                                <button
+                                  className="icon-button"
+                                  aria-label={`Move ${session.title}`}
+                                  onClick={() => {
+                                    setMoving(session);
+                                    setMoveDate(session.scheduledDate);
+                                    setMoveError("");
+                                  }}
+                                >
+                                  <MoveRight size={17} />
+                                </button>
+                              </>
+                            )}
                           </div>
                         </td>
                       </tr>

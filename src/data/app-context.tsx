@@ -20,7 +20,13 @@ import {
   storageError,
 } from "../domain/snapshot-validation";
 import { reviseSession, type SessionUpdate } from "../domain/rules";
-import { resolveScheduleMove } from "../domain/schedule-move";
+import {
+  applyWeekSwap,
+  previewWeekSwap,
+  resolveScheduleMove,
+  type WeekSwap,
+} from "../domain/schedule-move";
+import { dateKey } from "../domain/schedule-week";
 import { mergeFitImportBatch } from "./fit-import-commit";
 import { activationCandidate, previewActivation } from "../domain/active-plan";
 import {
@@ -68,6 +74,9 @@ interface AppContextValue {
     reason: string,
   ) => void;
   moveSession: (sessionId: string, date: string) => string | null;
+  commitWeekSwap: (
+    swap: WeekSwap,
+  ) => Promise<{ undo: WeekSwap } | { error: string }>;
   addSession: (session: PlannedSession) => void;
   saveJournal: (entry: JournalEntry) => void;
   saveRunEntry: (
@@ -501,6 +510,38 @@ export function AppProvider({
     [activePlan, setData],
   );
 
+  const commitWeekSwap = useCallback(
+    async (swap: WeekSwap) => {
+      const now = new Date();
+      const today = dateKey(now);
+      const candidate = applyWeekSwap(
+        currentData.current,
+        activePlan,
+        swap,
+        today,
+        now.toISOString(),
+      );
+      if ("error" in candidate) return candidate;
+      const undo = previewWeekSwap(
+        candidate,
+        activePlan,
+        swap.week,
+        swap.to,
+        swap.from,
+        today,
+      );
+      if ("error" in undo) return undo;
+      const next = setData(candidate);
+      if (!next)
+        return {
+          error: "The schedule cannot be saved while data is unresolved.",
+        };
+      await saveSnapshot(next);
+      return { undo };
+    },
+    [activePlan, saveSnapshot, setData],
+  );
+
   const saveJournal = useCallback((entry: JournalEntry) => {
     setData((current) => ({
       ...current,
@@ -619,6 +660,7 @@ export function AppProvider({
       correctLogicalActivity,
       saveSession,
       moveSession,
+      commitWeekSwap,
       addSession,
       saveJournal,
       saveRunEntry,
@@ -646,6 +688,7 @@ export function AppProvider({
       correctLogicalActivity,
       saveSession,
       moveSession,
+      commitWeekSwap,
       addSession,
       saveJournal,
       saveRunEntry,

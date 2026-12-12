@@ -9,9 +9,9 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
 ## Current queue
 
-| Work                   | Where to resume                | Next decision or criterion                                                                               |
-| ---------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| Training rearrangement | `codex/training-rearrangement` | Reuse source-aware move resolution to validate both days, then implement preview, durable swap and undo. |
+| Work                   | Where to resume                                 | Next decision or criterion                                                                                          |
+| ---------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Training rearrangement | `codex/training-rearrangement` and its draft PR | Verify preview, whole-day swap, durable acknowledgement, and undo. Review hosted checks and request merge approval. |
 
 The foundation [#33](https://github.com/Rstanford1/stride-plan/pull/33), dated
 Training schedule [#34](https://github.com/Rstanford1/stride-plan/pull/34),
