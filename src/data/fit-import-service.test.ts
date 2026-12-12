@@ -39,7 +39,10 @@ describe("FIT import service", () => {
     );
     const result = await service.inspect({
       fileName: "synthetic.fit",
-      bytes: createFitFixture(),
+      bytes: createFitFixture({
+        withPosition: true,
+        elapsedDurationSeconds: 1_920,
+      }),
       importedAt: "2026-11-14T17:00:00.000Z",
       existingSources: [],
     });
@@ -57,6 +60,19 @@ describe("FIT import service", () => {
     });
     expect(preview.missingSources).toEqual(["synthetic.fit"]);
     expect(preview.data.fitSources[0].preservationStatus).not.toBe("verified");
+    const activity = preview.data.fitSourceActivities[0];
+    expect(activity).toMatchObject({
+      sourceId: result.source.id,
+      durationSeconds: 1_800,
+      elapsedDurationSeconds: 1_920,
+      timerDurationSeconds: 1_800,
+    });
+    expect(activity.samples[0]).toMatchObject({
+      elapsedSeconds: 0,
+      position: { latitudeDegrees: 0, longitudeDegrees: -90 },
+    });
+    expect(activity.samples[1].elapsedSeconds).toBe(1_920);
+    expect(activity.samples[1].position).toBeUndefined();
   });
 
   it("creates immutable source facts and verified preservation metadata", async () => {

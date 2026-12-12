@@ -24,18 +24,28 @@ const u32 = (number: number, value: number) => ({
   baseType: FitBaseType.Uint32,
   value,
 });
+const i32 = (number: number, value: number) => ({
+  number,
+  size: 4,
+  baseType: FitBaseType.Sint32,
+  value,
+});
 
 export function createFitFixture(input?: {
   start?: Date;
   distanceMeters?: number;
   durationSeconds?: number;
+  elapsedDurationSeconds?: number;
+  withPosition?: boolean;
   averageHr?: number;
 }): Uint8Array {
   const start = input?.start ?? new Date("2026-11-07T14:56:00.000Z");
   const distanceMeters = input?.distanceMeters ?? 5_000;
   const durationSeconds = input?.durationSeconds ?? 1_800;
+  const elapsedDurationSeconds =
+    input?.elapsedDurationSeconds ?? durationSeconds;
   const averageHr = input?.averageHr ?? 168;
-  const end = new Date(start.getTime() + durationSeconds * 1000);
+  const end = new Date(start.getTime() + elapsedDurationSeconds * 1000);
   const startTimestamp = FitEncoder.toFitTimestamp(start);
   const endTimestamp = FitEncoder.toFitTimestamp(end);
   const encoder = new FitEncoder();
@@ -47,7 +57,12 @@ export function createFitFixture(input?: {
   ]);
   encoder.writeMessage(
     20,
-    [u32(253, startTimestamp), u8(3, averageHr - 10), u32(5, 0)],
+    [
+      u32(253, startTimestamp),
+      u8(3, averageHr - 10),
+      u32(5, 0),
+      ...(input?.withPosition ? [i32(0, 0), i32(1, -0x40000000)] : []),
+    ],
     2,
   );
   encoder.writeMessage(
@@ -56,6 +71,7 @@ export function createFitFixture(input?: {
       u32(253, endTimestamp),
       u8(3, averageHr + 10),
       u32(5, Math.round(distanceMeters * 100)),
+      ...(input?.withPosition ? [i32(0, 0x20000000), i32(1, 0x7fffffff)] : []),
     ],
     2,
   );
@@ -64,7 +80,7 @@ export function createFitFixture(input?: {
     [
       u32(253, endTimestamp),
       u32(2, startTimestamp),
-      u32(7, Math.round(durationSeconds * 1000)),
+      u32(7, Math.round(elapsedDurationSeconds * 1000)),
       u32(8, Math.round(durationSeconds * 1000)),
       u32(9, Math.round(distanceMeters * 100)),
       u8(15, averageHr),
@@ -76,7 +92,7 @@ export function createFitFixture(input?: {
     u32(2, startTimestamp),
     enumeration(5, 1),
     enumeration(6, 0),
-    u32(7, Math.round(durationSeconds * 1000)),
+    u32(7, Math.round(elapsedDurationSeconds * 1000)),
     u32(8, Math.round(durationSeconds * 1000)),
     u32(9, Math.round(distanceMeters * 100)),
     u8(16, averageHr),
