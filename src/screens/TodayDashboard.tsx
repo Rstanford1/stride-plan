@@ -4,6 +4,7 @@ import { useAppData } from "../data/app-context";
 import type { PlannedSession, JournalEntry } from "../domain/types";
 import { formatDate, formatMiles, formatPrescription } from "../utils/format";
 import { formatDuration } from "../domain/run-entry";
+import { useLocalDate } from "../utils/use-local-date";
 import { Modal } from "../components/Modal";
 import { RunEntryWorkflow } from "../components/RunEntryWorkflow";
 import { StatusBadge } from "../components/StatusBadge";
@@ -293,7 +294,7 @@ export function TodayDashboard({
 }) {
   const { data, activeProjection, moveSession } = useAppData();
   const sourceDays = activeProjection?.days ?? [];
-  const today = isoDate(new Date());
+  const today = isoDate(useLocalDate());
   const [selectedDate, setSelectedDate] = useState(today);
   const [displayedWeek, setDisplayedWeek] = useState(today);
   const [editing, setEditing] = useState<PlannedSession | null>(null);
