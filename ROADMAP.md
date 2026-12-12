@@ -62,12 +62,11 @@ foundation.
 
 ## Reuse and visual language
 
-Keep the F1 visual foundation and use the dated Training schedule as a
-representative screen for the owner-led visual language review. This early
-refinement milestone is paused at owner direction. When it resumes, evaluate
-polish through shared tokens and primitives. Record the accepted direction in
-[Design](DESIGN.md#f1-approved-shared-visual-foundation-and-application-shell)
-before applying it across screens. Independent product work can proceed.
+Apply the approved [Visual Design Standard](docs/design/visual-handoff/STRIDE_PLAN_VISUAL_SPEC.md).
+Start with shared tokens and components (V1–V2), then review representative
+Today and Training screens early (V3). Apply the later stages alongside the
+corresponding product slices. Owner visual review and installed Windows evidence
+are separate from browser verification.
 
 Reuse Recharts for charts, Lucide for icons, Ajv for plan validation, and the
 existing FIT decoder and accessible controls. No new library is needed for
@@ -79,6 +78,25 @@ route and timeline slice needs a map renderer. Any adoption depends on fit,
 license, offline behavior, and verification in Windows WebView2. Preserve local
 route data and keep paid services and externally served map layers out of the
 scope of this roadmap.
+
+**Reuse checkpoint.** CSS tokens, native form controls and dialogs, and the
+existing React components cover the initial visual work. Lucide, Recharts,
+Ajv and `fit-file-parser` are runtime dependencies. The initial slice relies
+on these existing components and packages. The cited product examples and HTML
+studies supply visual references. The development workflow has adopted
+checkpoint and learning-capture practices in
+[AGENTS.md](AGENTS.md) and [task history](docs/TASK_HISTORY.md).
+No project skill or installed Compound Engineering, GSD, or Superpowers skill
+was found in the repository or local Codex skills inventory during V0.
+
+Inter asset bundling, Radix, Base UI, shadcn/ui, TanStack Table, React Aria,
+MapLibre, uPlot, ECharts, and Lightweight Charts remain candidates. Before a
+substantial component or complex feature, compare the existing code against
+cohesive reusable implementations when they could reduce integration and
+verification effort. Record meaningful findings here or in the relevant task
+record, including product fidelity, compatibility, license, maintenance,
+offline behavior, and integration cost. Revisit Recharts maintenance and
+dense data behavior when the chart work starts.
 
 ## Historical planning
 

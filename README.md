@@ -14,15 +14,15 @@ Stride Plan is a Windows-first, local running-plan and journal application. It k
 
 ## Project references
 
-| For                                            | Start with                                                                                                                                      |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Development and resumption instructions        | [AGENTS.md](AGENTS.md) · [Active work and resumption](docs/ACTIVE_TASK.md)                                                                      |
-| Approved functionality and visual baseline     | [Design and product archive pointers](DESIGN.md) · [F1 visual foundation](DESIGN.md#f1-approved-shared-visual-foundation-and-application-shell) |
-| Implementation order and reuse                 | [Roadmap](ROADMAP.md)                                                                                                                           |
-| Accepted status and coordination               | [Project Status](docs/PROJECT_STATUS.md)                                                                                                        |
-| Architecture decisions and code navigation     | [Decisions](DECISIONS.md) · [Architecture map](docs/ARCHITECTURE_MAP.md)                                                                        |
-| Testing procedures and durable troubleshooting | [Browser QA and Windows probe](docs/I13_BROWSER_QA.md) · [Task history](docs/TASK_HISTORY.md)                                                   |
-| Historical designs and UI evidence             | [Archive pointers](DESIGN.md) · [Historical UI inventory](UI_INVENTORY.md)                                                                      |
+| For                                            | Start with                                                                                                                |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Development and resumption instructions        | [AGENTS.md](AGENTS.md) · [Active work and resumption](docs/ACTIVE_TASK.md)                                                |
+| Approved functionality and visual standard     | [Product design and archive](DESIGN.md) · [Visual Design Standard](docs/design/visual-handoff/STRIDE_PLAN_VISUAL_SPEC.md) |
+| Implementation order and reuse                 | [Roadmap](ROADMAP.md)                                                                                                     |
+| Accepted status and coordination               | [Project Status](docs/PROJECT_STATUS.md)                                                                                  |
+| Architecture decisions and code navigation     | [Decisions](DECISIONS.md) · [Architecture map](docs/ARCHITECTURE_MAP.md)                                                  |
+| Testing procedures and durable troubleshooting | [Browser QA and Windows probe](docs/I13_BROWSER_QA.md) · [Task history](docs/TASK_HISTORY.md)                             |
+| Historical designs and UI evidence             | [Archive pointers](DESIGN.md) · [Historical UI inventory](UI_INVENTORY.md)                                                |
 
 ## Run for development
 

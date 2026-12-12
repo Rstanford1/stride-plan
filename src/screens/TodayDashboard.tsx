@@ -161,7 +161,11 @@ function WorkoutCard({
           {expanded ? "Collapse" : "Expand"} {session.title}
         </button>
         {!historical && (
-          <button type="button" className="button secondary" onClick={onLog}>
+          <button
+            type="button"
+            className={journal ? "button secondary" : "button primary"}
+            onClick={onLog}
+          >
             {journal ? "Update entry" : "Log this run"}
           </button>
         )}

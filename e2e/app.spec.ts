@@ -104,7 +104,7 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(page.locator("html")).toHaveCSS("color-scheme", scheme);
     await expect(page.locator("html")).toHaveCSS(
       "background-color",
-      scheme === "light" ? "rgb(244, 245, 242)" : "rgb(17, 23, 21)",
+      scheme === "light" ? "rgb(250, 250, 250)" : "rgb(20, 20, 20)",
     );
   });
 }
