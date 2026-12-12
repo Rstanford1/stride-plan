@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   package:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'codex/d3-i09-confirmed-activity' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'codex/native-acceptance' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-latest
     timeout-minutes: 90
     env:
@@ -42,15 +42,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed.' }
           if (git status --porcelain) { throw 'Installation changed the reviewed checkout.' }
 
-      - name: Verify frontend and native code
+      # Required frontend verification and Windows Rust tests run in their own workflows.
+      - name: Build frontend for the isolated package
         run: |
-          pnpm verify
-          if ($LASTEXITCODE -ne 0) { throw 'Frontend verification failed.' }
-          cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
-          if ($LASTEXITCODE -ne 0) { throw 'Rust formatting failed.' }
-          cargo test --manifest-path src-tauri/Cargo.toml --locked -- --test-threads=1
-          if ($LASTEXITCODE -ne 0) { throw 'Native tests failed.' }
-          if (git status --porcelain) { throw 'Verification changed the reviewed checkout.' }
+          pnpm build
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed.' }
+          if (git status --porcelain) { throw 'Build changed the reviewed checkout.' }
 
       - name: Prepare isolated application identity
         run: ./scripts/d3-i09-isolated-package.ps1 -Mode Prepare
@@ -112,5 +109,5 @@ jobs:
           if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -cne $manifest.binarySha256) { throw 'Installed executable hash mismatch.' }
       - name: Probe the packaged application with the existing browser tools
         run: |
-          node scripts/d3-i09-packaged-smoke.mjs
+          node --experimental-strip-types scripts/d3-i09-packaged-smoke.mjs
           if ($LASTEXITCODE -ne 0) { throw 'Packaged UI probe failed; manual acceptance remains required.' }
