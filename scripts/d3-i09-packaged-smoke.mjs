@@ -61,9 +61,9 @@ function windows(command) {
 
 const listeners = () =>
   windows(
-    "Get-NetTCPConnection -State Listen -LocalPort " +
+    "Get-NetTCPConnection -State Listen | Where-Object LocalPort -EQ " +
       port +
-      " -ErrorAction SilentlyContinue | ForEach-Object LocalAddress",
+      " | ForEach-Object LocalAddress",
   )
     .split(/\s+/)
     .filter(Boolean);

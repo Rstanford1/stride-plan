@@ -42,15 +42,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed.' }
           if (git status --porcelain) { throw 'Installation changed the reviewed checkout.' }
 
-      - name: Verify frontend and native code
+      # Required frontend verification and Windows Rust tests run in their own workflows.
+      - name: Build frontend for the isolated package
         run: |
-          pnpm verify
-          if ($LASTEXITCODE -ne 0) { throw 'Frontend verification failed.' }
-          cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
-          if ($LASTEXITCODE -ne 0) { throw 'Rust formatting failed.' }
-          cargo test --manifest-path src-tauri/Cargo.toml --locked -- --test-threads=1
-          if ($LASTEXITCODE -ne 0) { throw 'Native tests failed.' }
-          if (git status --porcelain) { throw 'Verification changed the reviewed checkout.' }
+          pnpm build
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed.' }
+          if (git status --porcelain) { throw 'Build changed the reviewed checkout.' }
 
       - name: Prepare isolated application identity
         run: ./scripts/d3-i09-isolated-package.ps1 -Mode Prepare
