@@ -13,6 +13,7 @@ const appState = vi.hoisted(() => ({
   recoveryError: null as null | { kind: string; message: string },
   retryLoading: vi.fn(),
   data: {
+    sessions: [],
     shoes: [] as {
       id: string;
       name: string;

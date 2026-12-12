@@ -1,10 +1,10 @@
 # D3 + I09 packaged acceptance
 
-This procedure is pending until the exact PR revision can be run under the
-Windows test environment's existing security policy. Do not use the normal
-Stride Plan installation or profile. Use only the verified package named
+Use this procedure under the test runner's existing Windows security policy.
+Use only the verified isolated package named
 **Stride Plan D3 I09 Acceptance**, with application identifier
-`com.strideplan.d3i09test` and the matching CI manifest and hashes.
+`com.strideplan.d3i09test` and the matching CI manifest and hashes. Keep the normal Stride Plan
+installation and profile outside the test.
 
 The acceptance operator verifies the installation, executable hash, separate
 test data and credential locations, and that the test profile is fresh before
@@ -72,3 +72,22 @@ on the test-profile volume. Copy verified backup bytes across volumes. See
 The next run attached before WebView2 navigated away from `about:blank`.
 The harness now waits for the packaged Tauri origin and DOM readiness before
 checking its IPC marker. [Startup race log](https://github.com/Rstanford1/stride-plan/actions/runs/48918822827/job/150455344499).
+
+## Verified checkpoint and reuse
+
+[PR #35](https://github.com/Rstanford1/stride-plan/pull/35) merged as `bf628c1`.
+At `d3a5618`, the [installed smoke test](https://github.com/Rstanford1/stride-plan/actions/runs/48919846070/job/150458219841)
+passed all four launches, native confirmation and its persisted receipt,
+correction, single mileage credit, restart, and restoration of the previous
+SQLite state and exact synthetic FIT bytes. Production installation,
+normal-profile compatibility, a real Garmin account, and release acceptance
+remain separate.
+
+Use the [isolated workflow](../.github/workflows/d3-i09-isolated-package.yml)
+for changes whose correctness depends on the installed app, such as native
+import, durable writes, upgrade or recovery. Use targeted tests and browser
+checks for ordinary UI changes. Reuse the package identity, loopback guards,
+fresh-profile checks and synthetic setup. Adapt the fixture and assertions to
+the workflow under test. The CI trigger is scoped to the same-repository
+`codex/native-acceptance` PR branch. For another branch, use an explicitly
+scoped test trigger and preserve the disposable-runner restriction.

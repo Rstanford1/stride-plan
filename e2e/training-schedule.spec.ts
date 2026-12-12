@@ -58,4 +58,17 @@ test("uses the schedule table at desktop and narrow widths with keyboard access"
   await expect(page.getByText("Current week")).toBeVisible();
   await expect(page.getByText(/core complete through today/)).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Week" })).toHaveValue("2");
+
+  const week = page.getByRole("combobox", { name: "Week" });
+  await page.getByRole("button", { name: "Weekly Review" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Weekly review" }),
+  ).toBeVisible();
+  await expect(week).toHaveValue("2");
+  await week.selectOption("1");
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  await expect(week).toHaveValue("1");
+  await expect(
+    region.getByRole("table", { name: "Week 1 schedule" }),
+  ).toBeVisible();
 });

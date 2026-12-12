@@ -10,9 +10,8 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { TodayDashboard } from "./screens/TodayDashboard";
-import { PlanScreen } from "./screens/PlanScreen";
+import { TrainingScreen, type TrainingView } from "./screens/TrainingScreen";
 import { ActivityReviewScreen } from "./screens/ActivityReviewScreen";
-import { WeeklyReviewScreen } from "./screens/WeeklyReviewScreen";
 import { TrendsScreen } from "./screens/TrendsScreen";
 import { DataScreen } from "./screens/DataScreen";
 import { ShoesScreen } from "./screens/ShoesScreen";
@@ -20,7 +19,6 @@ import { useAppData } from "./data/app-context";
 
 type Screen =
   "today" | "training" | "activities" | "analytics" | "shoes" | "settings";
-type TrainingView = "plan" | "review";
 
 const nav = [
   { id: "today", label: "Today", icon: Sun },
@@ -146,31 +144,7 @@ export default function App() {
           />
         )}
         {screen === "training" && (
-          <div className="training-content">
-            <div className="training-nav screen">
-              <div>
-                <p className="eyebrow">Plan and progress</p>
-                <h1>Training</h1>
-              </div>
-              <nav aria-label="Training views">
-                <button
-                  className={trainingView === "plan" ? "active" : ""}
-                  aria-current={trainingView === "plan" ? "page" : undefined}
-                  onClick={() => setTrainingView("plan")}
-                >
-                  Plan
-                </button>
-                <button
-                  className={trainingView === "review" ? "active" : ""}
-                  aria-current={trainingView === "review" ? "page" : undefined}
-                  onClick={() => setTrainingView("review")}
-                >
-                  Weekly Review
-                </button>
-              </nav>
-            </div>
-            {trainingView === "plan" ? <PlanScreen /> : <WeeklyReviewScreen />}
-          </div>
+          <TrainingScreen view={trainingView} onViewChange={setTrainingView} />
         )}
         {screen === "activities" && <ActivityReviewScreen />}
         {screen === "analytics" && <TrendsScreen />}

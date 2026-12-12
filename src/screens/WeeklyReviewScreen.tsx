@@ -1,5 +1,5 @@
 import { AlertCircle, CheckCircle2, Info, ListTree } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, type ReactNode } from "react";
 import { useAppData } from "../data/app-context";
 import { calculateWeeklyMetrics, mileageAdherence } from "../domain/metrics";
 import { buildObservations } from "../domain/observations";
@@ -10,17 +10,18 @@ import {
 } from "../utils/format";
 import { Metric } from "../components/Metric";
 import { StatusBadge } from "../components/StatusBadge";
-import { currentPlanSessions } from "../domain/active-plan";
+import type { PlannedSession } from "../domain/types";
 
-export function WeeklyReviewScreen() {
+export function WeeklyReviewScreen({
+  week,
+  planSessions,
+  weekSelector,
+}: {
+  week: number;
+  planSessions: PlannedSession[];
+  weekSelector: ReactNode;
+}) {
   const { data, activePlan } = useAppData();
-  const [week, setWeek] = useState(1);
-  const planSessions = currentPlanSessions(
-    data,
-    activePlan?.activationId ?? null,
-    activePlan?.effectiveDate ?? null,
-  );
-  const maxWeek = Math.max(1, ...planSessions.map((session) => session.week));
   const metrics = useMemo(
     () =>
       calculateWeeklyMetrics(
@@ -60,19 +61,7 @@ export function WeeklyReviewScreen() {
             erase a missed core session.
           </p>
         </div>
-        <label className="header-select">
-          Week
-          <select
-            value={week}
-            onChange={(event) => setWeek(Number(event.target.value))}
-          >
-            {Array.from({ length: maxWeek }, (_, index) => (
-              <option value={index + 1} key={index + 1}>
-                Week {index + 1}
-              </option>
-            ))}
-          </select>
-        </label>
+        {weekSelector}
       </header>
       <section className="metrics-panel">
         <Metric
