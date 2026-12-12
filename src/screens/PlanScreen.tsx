@@ -4,9 +4,9 @@ import { useAppData } from "../data/app-context";
 import type { PlannedSession } from "../domain/types";
 import {
   formatDate,
-  formatMiles,
-  formatPlannedMiles,
+  formatMileageRange as summaryMiles,
   formatPrescription,
+  formatRecordedMiles,
 } from "../utils/format";
 import { Modal } from "../components/Modal";
 import { PlanEditForm } from "../components/PlanEditForm";
@@ -31,13 +31,6 @@ function prescription(
     parts.push(formatPrescription(miles, distance));
   if (duration) parts.push(formatPrescription(null, duration));
   return parts.join(" · ") || "—";
-}
-
-function summaryMiles(range: { min: number; max: number } | null) {
-  return formatPlannedMiles(
-    range?.min === range?.max ? (range?.min ?? null) : null,
-    range,
-  );
 }
 
 export function PlanScreen({
@@ -213,7 +206,9 @@ export function PlanScreen({
                       data.logicalActivities,
                     );
                     const actual =
-                      recordedMiles === null ? "—" : formatMiles(recordedMiles);
+                      recordedMiles === null
+                        ? "—"
+                        : formatRecordedMiles(recordedMiles);
                     return (
                       <tr key={session.id}>
                         <td>

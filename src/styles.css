@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Inter";
+  src: url("./assets/inter/InterVariable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 /* Semantic foundation. System appearance is the default; a future explicit
    override can set data-theme without changing component styles or storage. */
 :root {
@@ -15,6 +23,7 @@
   --muted: #696969;
   --line: #dedede;
   --line-strong: #c9c9c9;
+  --field-border: #868686;
   --accent: #154734;
   --accent-soft: #e5eee8;
   --action-bg: #154734;
@@ -65,6 +74,7 @@
     --muted: #a3a3a3;
     --line: #333333;
     --line-strong: #484848;
+    --field-border: #747474;
     --accent: #94bfa8;
     --accent-soft: #24372d;
     --action-bg: #94bfa8;
@@ -732,7 +742,7 @@ main {
 select,
 input,
 textarea {
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius-control);
   background: var(--paper);
   color: var(--ink);

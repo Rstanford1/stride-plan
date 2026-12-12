@@ -66,11 +66,11 @@ it("compares each completed-week long run with its own recorded distance", () =>
   ).toBeVisible();
   const ranged = within(results.getByRole("row", { name: /Distance range/ }));
   expect(ranged.getByRole("cell", { name: "8–10 mi" })).toBeVisible();
-  expect(ranged.getByRole("cell", { name: "9 mi" })).toBeVisible();
+  expect(ranged.getByRole("cell", { name: "9.00 mi" })).toBeVisible();
   expect(
     within(results.getByRole("row", { name: /Recorded zero/ })).getByRole(
       "cell",
-      { name: "0 mi" },
+      { name: "0.00 mi" },
     ),
   ).toBeVisible();
   expect(

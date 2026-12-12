@@ -102,6 +102,14 @@ for (const scheme of ["light", "dark"] as const) {
   test(`renders system ${scheme} theme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await expect(page.locator("html")).toHaveCSS("color-scheme", scheme);
+    const loadedFonts = await page.evaluate(async () => {
+      const faces = await document.fonts.load(
+        '500 13px "Inter"',
+        "Stride Plan",
+      );
+      return faces.map((face) => face.status);
+    });
+    expect(loadedFonts).toEqual(["loaded"]);
     await expect(page.locator("html")).toHaveCSS(
       "background-color",
       scheme === "light" ? "rgb(250, 250, 250)" : "rgb(20, 20, 20)",
@@ -360,7 +368,7 @@ test("confirms, retries and corrects one manual run without double-crediting sho
     .getByRole("table", { name: "Week 3 schedule" })
     .getByRole("row", { name: /Nov 18/ });
   await expect(
-    creditedRow.getByRole("cell", { name: "4.5 mi", exact: true }),
+    creditedRow.getByRole("cell", { name: "4.50 mi", exact: true }),
   ).toHaveCount(1);
   await expect(
     creditedRow.getByRole("cell", { name: "Completed", exact: true }),

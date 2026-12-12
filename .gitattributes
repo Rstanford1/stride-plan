@@ -4,3 +4,4 @@
 *.yaml text eol=lf
 # Preserve owner-supplied reference bytes.
 docs/design/visual-handoff/** -text
+public/licenses/Inter-OFL.txt -text

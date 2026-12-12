@@ -63,10 +63,12 @@ foundation.
 ## Reuse and visual language
 
 Apply the approved [Visual Design Standard](docs/design/visual-handoff/STRIDE_PLAN_VISUAL_SPEC.md).
-Start with shared tokens and components (V1–V2), then review representative
-Today and Training screens early (V3). Apply the later stages alongside the
-corresponding product slices. Owner visual review and installed Windows evidence
-are separate from browser verification.
+The shared foundation covers the locally bundled font, tokens, controls,
+tables, and numeric display conventions. After it integrates, resume the
+earliest unblocked product slice in delivery order and apply the standard as
+the corresponding functionality is developed. Schedule final visual review
+and installed Windows acceptance when the relevant workflows are substantially
+complete.
 
 Reuse Recharts for charts, Lucide for icons, Ajv for plan validation, and the
 existing FIT decoder and accessible controls. No new library is needed for
@@ -89,7 +91,10 @@ checkpoint and learning-capture practices in
 No project skill or installed Compound Engineering, GSD, or Superpowers skill
 was found in the repository or local Codex skills inventory during V0.
 
-Inter asset bundling, Radix, Base UI, shadcn/ui, TanStack Table, React Aria,
+The app bundles the upstream Inter 4.1 variable WOFF2 offline and ships its
+[SIL Open Font License](public/licenses/Inter-OFL.txt). The asset is pinned to
+[the upstream release](https://github.com/rsms/inter/releases/tag/v4.1).
+Radix, Base UI, shadcn/ui, TanStack Table, React Aria,
 MapLibre, uPlot, ECharts, and Lightweight Charts remain candidates. Before a
 substantial component or complex feature, compare the existing code against
 cohesive reusable implementations when they could reduce integration and

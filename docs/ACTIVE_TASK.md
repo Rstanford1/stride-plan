@@ -9,9 +9,9 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
 ## Current queue
 
-| Work              | Where to resume                            | Next decision or criterion                                                                             |
-| ----------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| Visual foundation | `codex/visual-foundation` and its draft PR | Review the representative Today and Training screens, then continue with the next scoped visual slice. |
+| Work              | Where to resume                                                                           | Next decision or criterion                                                                                        |
+| ----------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Visual foundation | [PR #40](https://github.com/Rstanford1/stride-plan/pull/40) and `codex/visual-foundation` | Finish verification and seek merge approval. After integration, resume the approved Training rearrangement slice. |
 
 The foundation [#33](https://github.com/Rstanford1/stride-plan/pull/33), dated
 Training schedule [#34](https://github.com/Rstanford1/stride-plan/pull/34),
@@ -28,15 +28,17 @@ The [Visual Design Standard](design/visual-handoff/STRIDE_PLAN_VISUAL_SPEC.md)
 governs appearance. [Product design](../DESIGN.md) governs behavior. V0 found
 shared theme tokens, native dialogs and form controls, semantic status, and
 schedule tables on base `889a637`. The first slice updates that foundation
-with early Today and Training styling. Shared controls use the existing
-components and system theme. The font stack can use Inter when available.
-Bundling a licensed Inter asset remains a separate dependency decision.
+with early Today and Training styling. The app uses the existing shared
+controls, system theme, locally bundled Inter, and shared mileage display
+formatters. Existing repository guidance, browser tests, and the isolated
+installed Windows harness cover subsequent development. Evaluate feature-specific
+component and library needs when those features start.
 
-Continue V2/V3 on the existing roadmap. Synthetic Chromium previews at
+Synthetic Chromium previews at
 1366×768 cover the planned Today example and the Training schedule in both
 themes. The planned Today example fits that viewport. Complete the other
 Today fixtures, owner review, and installed Windows theme and scaling checks
-before visual acceptance.
+with the corresponding feature milestones.
 
 Use the [installed Windows procedure](D3_I09_PACKAGED_ACCEPTANCE.md) for critical
 native workflows where build and browser checks cannot establish the result.

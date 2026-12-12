@@ -4,6 +4,23 @@ export function formatMiles(value: number | null): string {
   if (value === null) return "Distance not prescribed";
   return `${value.toFixed(value % 1 === 0 ? 0 : 1)} mi`;
 }
+
+export function formatRecordedMiles(value: number | null | undefined): string {
+  return value == null ? "No distance recorded" : `${value.toFixed(2)} mi`;
+}
+
+export function formatAggregateMiles(value: number): string {
+  return `${value.toFixed(1)} mi`;
+}
+
+export function formatMileageRange(
+  range: { min: number; max: number } | null,
+): string {
+  return formatPlannedMiles(
+    range?.min === range?.max ? (range?.min ?? null) : null,
+    range,
+  );
+}
 export function formatPrescription(
   miles: number | null,
   quantity?: PlanQuantity,
@@ -20,8 +37,8 @@ export function formatPlannedMiles(
   range: { min: number; max: number } | null,
 ): string {
   if (!range) return "Distance not prescribed";
-  if (value !== null) return formatMiles(value);
-  return `${Number(range.min.toFixed(1))}–${Number(range.max.toFixed(1))} mi`;
+  if (value !== null) return formatAggregateMiles(value);
+  return `${range.min.toFixed(1)}–${range.max.toFixed(1)} mi`;
 }
 
 export function formatDate(

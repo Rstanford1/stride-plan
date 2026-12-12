@@ -8,9 +8,10 @@ import {
 } from "../domain/metrics";
 import { buildObservations } from "../domain/observations";
 import {
-  formatMiles,
-  formatPlannedMiles,
+  formatAggregateMiles,
+  formatMileageRange as mileage,
   formatPrescription,
+  formatRecordedMiles,
 } from "../utils/format";
 import { Metric } from "../components/Metric";
 import { StatusBadge } from "../components/StatusBadge";
@@ -81,11 +82,6 @@ export function WeeklyReviewScreen({
       : null;
   const adherence = metrics && mileageAdherence(metrics);
   const planned = throughToday ?? weekSummary?.planned;
-  const mileage = (range: { min: number; max: number } | null) =>
-    formatPlannedMiles(
-      range?.min === range?.max ? (range?.min ?? null) : null,
-      range,
-    );
   return (
     <div className="screen">
       <header className="page-header">
@@ -140,7 +136,7 @@ export function WeeklyReviewScreen({
               <>
                 <Metric
                   label="Actual"
-                  value={formatMiles(metrics.actualMiles)}
+                  value={formatAggregateMiles(metrics.actualMiles)}
                   detail={
                     adherence === null
                       ? "Core mileage is ranged or unknown"
@@ -159,7 +155,9 @@ export function WeeklyReviewScreen({
                 <Metric
                   label="Long run"
                   value={
-                    hasRecordedLongRun ? formatMiles(metrics.longRunMiles) : "—"
+                    hasRecordedLongRun
+                      ? formatRecordedMiles(metrics.longRunMiles)
+                      : "—"
                   }
                   detail={
                     hasRecordedLongRun
@@ -221,11 +219,7 @@ export function WeeklyReviewScreen({
                     </td>
                     {recordedDistances && (
                       <td>
-                        {recordedDistances.get(session.id) == null
-                          ? "No distance recorded"
-                          : formatMiles(
-                              recordedDistances.get(session.id) ?? null,
-                            )}
+                        {formatRecordedMiles(recordedDistances.get(session.id))}
                       </td>
                     )}
                     <td>
