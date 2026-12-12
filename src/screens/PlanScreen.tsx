@@ -1,5 +1,5 @@
 import { ClipboardCheck, History, MoveRight, Pencil, Plus } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useAppData } from "../data/app-context";
 import type { PlannedSession } from "../domain/types";
 import {
@@ -18,7 +18,6 @@ import {
   scheduleCalendarDates,
   summarizeScheduleWeek,
 } from "../domain/schedule-week";
-import { currentPlanSessions } from "../domain/active-plan";
 import { useLocalDate } from "../utils/use-local-date";
 
 import "./PlanScreen.css";
@@ -42,29 +41,25 @@ function summaryMiles(range: { min: number; max: number } | null) {
   );
 }
 
-export function PlanScreen() {
+export function PlanScreen({
+  week,
+  maxWeek,
+  planSessions,
+  weekSelector,
+}: {
+  week: number;
+  maxWeek: number;
+  planSessions: PlannedSession[];
+  weekSelector: ReactNode;
+}) {
   const { data, activePlan, activeProjection, moveSession } = useAppData();
   const today = useLocalDate();
-  const [selectedWeek, setWeek] = useState(1);
   const [editing, setEditing] = useState<PlannedSession | null>(null);
   const [creating, setCreating] = useState(false);
   const [moving, setMoving] = useState<PlannedSession | null>(null);
   const [reviewing, setReviewing] = useState<PlannedSession | null>(null);
   const [moveDate, setMoveDate] = useState("");
   const [moveError, setMoveError] = useState("");
-  const planSessions = currentPlanSessions(
-    data,
-    activePlan?.activationId ?? null,
-    activePlan?.effectiveDate ?? null,
-  );
-  const weeks = [
-    ...new Set([
-      ...planSessions.map((session) => session.week),
-      ...(activePlan?.source.weeks.map((item) => item.number) ?? []),
-    ]),
-  ].sort((a, b) => a - b);
-  const week = weeks.includes(selectedWeek) ? selectedWeek : (weeks[0] ?? 1);
-  const maxWeek = weeks.at(-1) ?? 1;
   const sessions = planSessions.filter((session) => session.week === week);
   const sourceWeek = activePlan?.source.weeks.find(
     (item) => item.number === week,
@@ -116,20 +111,7 @@ export function PlanScreen() {
       </header>
       <PlanActivationPanel />
       <div className="toolbar">
-        <label>
-          Week
-          <select
-            value={week}
-            disabled={weeks.length === 0}
-            onChange={(event) => setWeek(Number(event.target.value))}
-          >
-            {(weeks.length ? weeks : [week]).map((number) => (
-              <option key={number} value={number}>
-                Week {number}
-              </option>
-            ))}
-          </select>
-        </label>
+        {weekSelector}
         <span className="phase-label">{sessions[0]?.phase}</span>
         {weekSummary && (
           <div

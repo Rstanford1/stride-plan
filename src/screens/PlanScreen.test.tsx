@@ -13,7 +13,7 @@ import { createInitialData } from "../domain/seed";
 import { validateTrainingPlan } from "../domain/training-plan";
 import fixture from "../domain/__fixtures__/training-plan/valid-1.2-40.json";
 import partialWeek from "../domain/__fixtures__/training-plan/valid-independent.json";
-import { PlanScreen } from "./PlanScreen";
+import { TrainingScreen } from "./TrainingScreen";
 import { reviseSession } from "../domain/rules";
 
 const state = vi.hoisted(
@@ -87,7 +87,7 @@ it("shows all source days and linked sessions, with scheduled and original presc
     activationId,
   );
   state.moveSession = vi.fn();
-  render(<PlanScreen />);
+  render(<TrainingScreen view="plan" onViewChange={vi.fn()} />);
 
   const table = within(screen.getByRole("table", { name: "Week 1 schedule" }));
   const groups = table.getAllByRole("rowgroup").slice(1);
@@ -126,7 +126,9 @@ it("retains a legacy session moved outside its assigned week and handles an empt
     "Synthetic move",
   );
   state.activeProjection = projectActivePlan(state.data, null);
-  const { rerender } = render(<PlanScreen />);
+  const { rerender } = render(
+    <TrainingScreen view="plan" onViewChange={vi.fn()} />,
+  );
   const table = within(screen.getByRole("table", { name: "Week 1 schedule" }));
   const moved = within(table.getByRole("row", { name: /Recovery run/ }));
   expect(moved.getByText("Originally Nov 2")).toBeInTheDocument();
@@ -148,7 +150,7 @@ it("retains a legacy session moved outside its assigned week and handles an empt
     screen.getByRole("table", { name: "Week 2 schedule" }),
   ).not.toHaveTextContent("Originally Nov 2");
   state.data = { ...state.data, sessions: [] };
-  rerender(<PlanScreen />);
+  rerender(<TrainingScreen view="plan" onViewChange={vi.fn()} />);
   expect(screen.getByRole("combobox", { name: "Week" })).toBeDisabled();
   expect(
     screen.getByText("No scheduled sessions for this week."),
@@ -179,7 +181,7 @@ it("keeps padding dates distinct from the dates of a partial coach week", () => 
   state.moveSession = vi.fn();
 
   vi.setSystemTime(new Date(2026, 10, 15, 12));
-  render(<PlanScreen />);
+  render(<TrainingScreen view="plan" onViewChange={vi.fn()} />);
   expect(screen.getByText("Upcoming week")).toBeInTheDocument();
   expect(screen.queryByText(/core complete/)).not.toBeInTheDocument();
   const table = within(screen.getByRole("table", { name: "Week 1 schedule" }));
