@@ -21,6 +21,7 @@ $product = 'Stride Plan D3 I09 Acceptance'
 $identifier = 'com.strideplan.d3i09test'
 $binaryName = 'stride-plan-d3-i09-acceptance'
 $credential = 'com.strideplan.d3i09test/garmin-personal-api/v1'
+$webviewProbe = '--remote-debugging-port=9228 --remote-debugging-address=127.0.0.1'
 $configPath = 'src-tauri/tauri.d3i09test.conf.json'
 $credentialPath = 'src-tauri/src/garmin_credentials.rs'
 $sourceRoot = (Resolve-Path -LiteralPath '.').Path
@@ -38,6 +39,8 @@ if ($Mode -eq 'Prepare') {
   $config = Get-Content -LiteralPath 'src-tauri/tauri.conf.json' -Raw | ConvertFrom-Json -AsHashtable
   Require (@($config['app']['windows']).Count -eq 1) 'Expected one application window.'
   Require (-not $config['app']['appDirectoriesOverride'] -and -not $config['app']['windows'][0]['dataDirectory']) 'Application data overrides are not allowed.'
+  Require (-not $config['app']['windows'][0]['additionalBrowserArgs']) 'Production config must have no debug flags.'
+  $config['app']['windows'][0]['additionalBrowserArgs'] = $webviewProbe
   $config['productName'] = $product
   $config['identifier'] = $identifier
   $config['mainBinaryName'] = $binaryName
@@ -63,6 +66,7 @@ Require ((FileHash $credentialPath) -ceq $env:D3_TEST_CREDENTIAL_HASH) 'Test cre
 $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json -AsHashtable
 Require ($config['productName'] -ceq $product -and $config['identifier'] -ceq $identifier -and $config['mainBinaryName'] -ceq $binaryName) 'Effective application identity is incorrect.'
 Require ($config['app']['windows'][0]['title'] -ceq $product -and -not $config['app']['windows'][0]['dataDirectory'] -and -not $config['app']['appDirectoriesOverride']) 'Unexpected window or data-directory configuration.'
+Require ($config['app']['windows'][0]['additionalBrowserArgs'] -ceq $webviewProbe) 'Unexpected test WebView arguments.'
 Require ($config['build']['beforeBuildCommand'] -ceq '' -and $config['build']['frontendDist'] -ceq '../dist') 'Unexpected frontend build configuration.'
 Require (@($config['bundle']['targets']).Count -eq 1 -and $config['bundle']['targets'][0] -ceq 'nsis') 'Only the isolated NSIS installer is allowed.'
 Require (-not $config['bundle']['windows']['nsis']['template'] -and -not $config['bundle']['windows']['nsis']['installerHooks']) 'Custom installer logic is not allowed.'
@@ -110,6 +114,7 @@ Require (-not $installedAscii.Contains('com.strideplan.desktop/garmin-personal-a
 $manifest = [ordered]@{
   sourceCommit = $commit; workflowCommit = $env:GITHUB_SHA; runId = $env:GITHUB_RUN_ID
   productName = $product; identifier = $identifier; binaryName = $binaryName; credentialTarget = $credential
+  webviewProbe = 'loopback-9228'
   installerName = $installers[0].Name; installerSha256 = $installerHash; binarySha256 = FileHash $installedBinary; buildBinarySha256 = FileHash $binary.FullName
   installation = '%LOCALAPPDATA%\Stride Plan D3 I09 Acceptance'
   configuration = '%APPDATA%\com.strideplan.d3i09test'
