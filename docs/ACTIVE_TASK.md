@@ -9,10 +9,14 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
 ## Current queue
 
-| Work                         | Where to resume                                                                                | Next decision or criterion                                                                                                                                                                          |
-| ---------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Training rearrangement       | [PR #41](https://github.com/Rstanford1/stride-plan/pull/41) and `codex/training-rearrangement` | Check the exact draft head and obtain owner merge approval. Chromium and the Windows SQLite swap/reopen regression passed on the implementation checkpoint. Installed-app interaction remains open. |
-| Activity sample preservation | `codex/activity-sample-preservation`                                                           | Resume the independent FIT decoder and snapshot slice. Use synthetic fixtures and the External Reuse Map in the roadmap.                                                                            |
+| Work                         | Where to resume                                             | Next decision or criterion                                                                          |
+| ---------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Activity sample preservation | [PR #42](https://github.com/Rstanford1/stride-plan/pull/42) | Verify the current revision against merged main and integrate under AGENTS.md.                      |
+| Activity History             | [PR #43](https://github.com/Rstanford1/stride-plan/pull/43) | Reconcile after #42 and verify the current revision. Then continue the approved Needs Review queue. |
+
+Training rearrangement [#41](https://github.com/Rstanford1/stride-plan/pull/41)
+merged as `be7d094`. Chromium and Windows SQLite swap/reopen passed.
+Installed-app interaction and owner visual acceptance remain open.
 
 The foundation [#33](https://github.com/Rstanford1/stride-plan/pull/33), dated
 Training schedule [#34](https://github.com/Rstanford1/stride-plan/pull/34),
