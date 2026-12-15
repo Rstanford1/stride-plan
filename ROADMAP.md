@@ -45,6 +45,10 @@ foundation.
 
 ## Integration checkpoints
 
+Activity Needs Review #44 is integrated. The FIT Match preview is in
+**Testing**. The next Activity Review increment carries explicit match and
+duplicate decisions through Group, Feedback, and Confirm.
+
 The foundation #33, dated Training #34, and logical activity #32 are merged.
 Follow [AGENTS.md](AGENTS.md) for integration. Preserve ordered writes,
 per-snapshot acknowledgement, retry identity, single credit, source bytes,

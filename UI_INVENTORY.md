@@ -95,6 +95,11 @@ Source: `src/screens/PlanScreen.tsx`, `PlanEditForm`, `RunEntryForm`, `StatusBad
 
 ## 5. Activity Review
 
+FIT Match preview is in **Testing**. Needs Review opens the recording's source,
+training date, nearby sessions, and possible duplicate evidence. Choices are
+provisional. Group, Feedback, confirmation, installed Windows interaction, and
+owner acceptance remain open.
+
 Source: `src/screens/ActivityReviewScreen.tsx`.
 
 | Component/group          | Purpose and current behavior                                                                                                            | Appearance / interaction                                                                            | Dependencies                             | Potential issues                                                                                       | Status          |

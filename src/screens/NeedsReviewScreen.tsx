@@ -1,9 +1,14 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { FitReviewMatch } from "../components/FitReviewMatch";
 import { Modal } from "../components/Modal";
 import { RunEntryWorkflow } from "../components/RunEntryWorkflow";
 import { useAppData } from "../data/app-context";
 import { logicalActivityCredits } from "../domain/logical-activity-accounting";
-import type { AppData, PlannedSession } from "../domain/types";
+import type {
+  AppData,
+  FitSourceActivity,
+  PlannedSession,
+} from "../domain/types";
 import {
   formatDate,
   formatDuration,
@@ -18,6 +23,7 @@ type ReviewItem = {
   reason: string;
   distanceMiles: number | null;
   durationSeconds?: number;
+  recording?: FitSourceActivity;
   manual?: { pendingId: string; session: PlannedSession };
 };
 
@@ -59,6 +65,7 @@ function reviewItems(data: AppData): ReviewItem[] {
     if (representedFit.has(activity.id)) continue;
     items.push({
       id: activity.id,
+      recording: activity,
       date: activity.localDate ?? activity.occurredAt.slice(0, 10),
       title: files.get(activity.sourceId) ?? "FIT recording",
       reason: "Awaiting association and confirmation",
@@ -73,8 +80,18 @@ export function NeedsReviewScreen() {
   const { data } = useAppData();
   const [selectedId, setSelectedId] = useState<string>();
   const [open, setOpen] = useState<ReviewItem["manual"]>();
+  const [openFitId, setOpenFitId] = useState<string>();
+  const fitReviewTrigger = useRef<HTMLButtonElement>(null);
   const items = reviewItems(data);
+  const openFit = items.find((item) => item.id === openFitId)?.recording;
   const selected = items.find((item) => item.id === selectedId) ?? items[0];
+
+  function closeFitMatch() {
+    setOpenFitId(undefined);
+    requestAnimationFrame(() =>
+      fitReviewTrigger.current?.focus({ preventScroll: true }),
+    );
+  }
 
   return (
     <div className="screen activity-history">
@@ -117,6 +134,15 @@ export function NeedsReviewScreen() {
                 <dd>{formatDuration(selected.durationSeconds)}</dd>
               </div>
             </dl>
+            {selected.recording && (
+              <button
+                className="button primary"
+                ref={fitReviewTrigger}
+                onClick={() => setOpenFitId(selected.id)}
+              >
+                Review
+              </button>
+            )}
             {selected.manual && (
               <button
                 className="button primary"
@@ -135,6 +161,15 @@ export function NeedsReviewScreen() {
           <summary>Legacy imported records</summary>
           <ActivityReviewScreen />
         </details>
+      )}
+      {openFit && (
+        <Modal title="Match FIT recording" onClose={closeFitMatch}>
+          <FitReviewMatch
+            data={data}
+            recording={openFit}
+            onClose={closeFitMatch}
+          />
+        </Modal>
       )}
       {open && (
         <Modal title="Review deferred run" onClose={() => setOpen(undefined)}>

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createInitialData } from "../src/domain/seed";
 
 const origin = "http://127.0.0.1:41739";
 
@@ -390,4 +391,100 @@ test("confirms, retries and corrects one manual run without double-crediting sho
   await expect(
     creditedRow.getByRole("cell", { name: "Completed", exact: true }),
   ).toBeVisible();
+});
+
+test("reviews FIT match evidence by keyboard and leaves the recording in the queue", async ({
+  page,
+}) => {
+  const data = createInitialData();
+  const session = data.sessions.find(({ kind }) => kind === "easy")!;
+  const sourceId = "synthetic-match-source";
+  const sourceHash = "a".repeat(64);
+  const occurredAt = `${session.scheduledDate}T07:30:00Z`;
+  data.fitSources = [
+    {
+      id: sourceId,
+      sourceHash,
+      originalFileName: "synthetic-match.fit",
+      byteLength: 100,
+      importedAt: occurredAt,
+      decoderId: "test",
+      decoderVersion: "1",
+      preservationStatus: "unavailable",
+    },
+  ];
+  data.fitSourceActivities = [
+    {
+      id: "synthetic-match-activity",
+      sourceId,
+      sourceIndex: 0,
+      occurredAt,
+      sport: "running",
+      distanceMeters: 8_000,
+      durationSeconds: 2_400,
+      recordCount: 0,
+      laps: [],
+      samples: [],
+    },
+  ];
+  data.journals = [
+    {
+      id: "synthetic-nearby-journal",
+      date: session.scheduledDate,
+      updatedAt: occurredAt,
+      actualDistanceMiles: 5,
+    },
+  ];
+  const snapshot = JSON.stringify(data);
+  await page.evaluate(
+    (value) => localStorage.setItem("stride-plan:data:v1", value),
+    snapshot,
+  );
+  await page.reload();
+  await page.getByRole("button", { name: /^Activities,/ }).click();
+  await page.getByRole("button", { name: "Needs Review" }).click();
+  const review = page.getByRole("button", { name: "Review", exact: true });
+
+  for (const width of [680, 1366]) {
+    await page.setViewportSize({ width, height: 768 });
+    await page
+      .getByRole("group", { name: "Activities needing review" })
+      .getByRole("button")
+      .focus();
+    await page.keyboard.press("Tab");
+    await expect(review).toBeFocused();
+    expect(
+      await review.evaluate((element) => element.matches(":focus-visible")),
+    ).toBe(true);
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Match FIT recording" });
+    await expect(
+      dialog.getByText("synthetic-match.fit", { exact: true }),
+    ).toBeVisible();
+    const match = dialog.getByRole("combobox", { name: "Planned session" });
+    await expect(match).toBeDisabled();
+    await expect(dialog.getByText(/Manual journal/)).toBeVisible();
+    await dialog.getByLabel("Training date").fill("2020-01-01");
+    await expect(dialog.getByText("No nearby planned sessions.")).toBeVisible();
+    await expect(match).toBeDisabled();
+    await dialog.getByLabel("Training date").fill(session.scheduledDate);
+    await expect(
+      dialog.getByText(`Suggested session: ${session.title}`, { exact: false }),
+    ).toBeVisible();
+    await expect(match).toHaveValue("");
+    await match.selectOption(session.id);
+    await expect(match).toHaveValue(session.id);
+    const box = await dialog.boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(review).toBeFocused();
+    await expect(
+      page.getByRole("heading", { name: "synthetic-match.fit" }),
+    ).toBeVisible();
+  }
+  expect(
+    await page.evaluate(() => localStorage.getItem("stride-plan:data:v1")),
+  ).toBe(snapshot);
 });
