@@ -1,0 +1,45 @@
+.activity-history .review-layout {
+  grid-template-columns: minmax(0, 35fr) minmax(0, 65fr);
+  min-height: 0;
+  border-radius: var(--radius-card);
+}
+
+.activity-history .activity-item {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.activity-history .activity-item.selected {
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+
+.history-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-3);
+}
+
+.history-facts dt {
+  color: var(--muted);
+}
+
+.history-facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-facts dd span {
+  display: block;
+}
+
+.history-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 820px) {
+  .activity-history .review-layout {
+    grid-template-columns: 1fr;
+  }
+}

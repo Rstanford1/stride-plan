@@ -1,0 +1,236 @@
+import { useState } from "react";
+import { useAppData } from "../data/app-context";
+import type { ActivityEvidence } from "../domain/logical-activity";
+import {
+  formatDate,
+  formatDuration,
+  formatRecordedMiles,
+} from "../utils/format";
+import { ActivityReviewScreen } from "./ActivityReviewScreen";
+
+import "./ActivitiesScreen.css";
+
+export type ActivitiesView = "history" | "review";
+
+const sourceLabel: Record<ActivityEvidence["kind"], string> = {
+  manual: "Manual",
+  fit: "FIT",
+  garmin: "Garmin",
+};
+
+export function ActivitiesScreen({
+  view,
+  onViewChange,
+}: {
+  view: ActivitiesView;
+  onViewChange: (view: ActivitiesView) => void;
+}) {
+  const [selectedId, setSelectedId] = useState<string>();
+  return (
+    <>
+      <div className="training-nav screen">
+        <h1>Activities</h1>
+        <nav aria-label="Activity views">
+          <button
+            className={view === "history" ? "active" : ""}
+            aria-current={view === "history" ? "page" : undefined}
+            onClick={() => onViewChange("history")}
+          >
+            History
+          </button>
+          <button
+            className={view === "review" ? "active" : ""}
+            aria-current={view === "review" ? "page" : undefined}
+            onClick={() => onViewChange("review")}
+          >
+            Needs Review
+          </button>
+        </nav>
+      </div>
+      {view === "history" ? (
+        <ActivityHistory selectedId={selectedId} select={setSelectedId} />
+      ) : (
+        <ActivityReviewScreen />
+      )}
+    </>
+  );
+}
+
+function ActivityHistory({
+  selectedId,
+  select,
+}: {
+  selectedId?: string;
+  select: (id: string) => void;
+}) {
+  const { data } = useAppData();
+  const sessions = new Map(
+    data.sessions.map((session) => [session.id, session]),
+  );
+  const records = (data.logicalActivities?.activities ?? [])
+    .flatMap((activity) => {
+      const version = activity.versions.at(-1);
+      if (!version) return [];
+      const sourceTimes = [
+        ...new Set(
+          version.sources.flatMap((source) =>
+            source.occurredAt ? [source.occurredAt] : [],
+          ),
+        ),
+      ];
+      return [
+        {
+          id: activity.id,
+          confirmedAt: activity.confirmed.confirmedAt,
+          startedAt: sourceTimes.length === 1 ? sourceTimes[0] : undefined,
+          title: sessions.get(version.plannedSessionId ?? "")?.title ?? "Run",
+          match: sessions.get(version.plannedSessionId ?? "")?.title,
+          version,
+          sources: [
+            ...new Set(
+              version.sources.map((source) => sourceLabel[source.kind]),
+            ),
+          ].join(", "),
+          versions: activity.versions,
+        },
+      ];
+    })
+    .sort(
+      (a, b) =>
+        b.version.assignedDate.localeCompare(a.version.assignedDate) ||
+        (b.startedAt ?? "").localeCompare(a.startedAt ?? "") ||
+        b.confirmedAt.localeCompare(a.confirmedAt),
+    );
+  const selected =
+    records.find((record) => record.id === selectedId) ?? records[0];
+  if (!selected) {
+    return (
+      <div className="screen activity-history">
+        <h2>Activity history</h2>
+        <p>No confirmed activities yet.</p>
+      </div>
+    );
+  }
+  const { recorded } = selected.version;
+  return (
+    <div className="screen activity-history">
+      <div className="review-layout">
+        <div
+          className="activity-list"
+          role="group"
+          aria-label="Confirmed activities"
+        >
+          {records.map((record) => (
+            <button
+              key={record.id}
+              className={
+                record.id === selected.id
+                  ? "activity-item selected"
+                  : "activity-item"
+              }
+              aria-pressed={record.id === selected.id}
+              onClick={() => select(record.id)}
+            >
+              <strong>{record.title}</strong>
+              <small>
+                {formatDate(record.version.assignedDate, { year: "numeric" })}
+                {record.startedAt &&
+                  ` · ${new Date(record.startedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`}
+              </small>
+              <small>
+                {formatRecordedMiles(record.version.recorded.distanceMiles)} ·{" "}
+                {formatDuration(
+                  record.version.recorded.durationSeconds ?? undefined,
+                )}
+              </small>
+              <small>
+                {record.sources} ·{" "}
+                {record.version.revision > 1 ? "Corrected" : "Confirmed"}
+              </small>
+            </button>
+          ))}
+        </div>
+        <section className="activity-detail" aria-labelledby="history-preview">
+          <h2 id="history-preview">{selected.title}</h2>
+          <dl className="history-facts">
+            <div>
+              <dt>Training date</dt>
+              <dd>
+                {formatDate(selected.version.assignedDate, { year: "numeric" })}
+              </dd>
+            </div>
+            <div>
+              <dt>Distance</dt>
+              <dd>{formatRecordedMiles(recorded.distanceMiles)}</dd>
+            </div>
+            <div>
+              <dt>Duration</dt>
+              <dd>{formatDuration(recorded.durationSeconds ?? undefined)}</dd>
+            </div>
+            <div>
+              <dt>Average heart rate</dt>
+              <dd>
+                {recorded.averageHr === null
+                  ? "—"
+                  : `${recorded.averageHr} bpm`}
+              </dd>
+            </div>
+            <div>
+              <dt>Plan match</dt>
+              <dd>
+                {selected.match ??
+                  (selected.version.plannedSessionId
+                    ? "Historical session"
+                    : "Unplanned")}
+              </dd>
+            </div>
+            <div>
+              <dt>Outcome</dt>
+              <dd>
+                {recorded.outcome === "completed"
+                  ? "Completed"
+                  : recorded.outcome === "modified"
+                    ? "Modified"
+                    : "Unplanned"}
+              </dd>
+            </div>
+            <div>
+              <dt>Source</dt>
+              <dd>{selected.sources || "Unavailable"}</dd>
+            </div>
+            {recorded.shoeAllocations.length > 0 && (
+              <div>
+                <dt>Shoes</dt>
+                <dd>
+                  {recorded.shoeAllocations.map((part) => (
+                    <span key={part.shoeId}>
+                      {data.shoes.find((shoe) => shoe.id === part.shoeId)
+                        ?.name ?? "Historical shoe"}{" "}
+                      · {formatRecordedMiles(part.distanceMiles)}
+                    </span>
+                  ))}
+                </dd>
+              </div>
+            )}
+          </dl>
+          {recorded.note && <p className="history-note">{recorded.note}</p>}
+          {selected.versions.length > 1 && (
+            <details>
+              <summary>Correction history</summary>
+              <ol>
+                {selected.versions.slice(1).map((version) => (
+                  <li key={version.revision}>
+                    {formatDate(version.changedAt.slice(0, 10), {
+                      year: "numeric",
+                    })}{" "}
+                    · {version.reason}
+                  </li>
+                ))}
+              </ol>
+            </details>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

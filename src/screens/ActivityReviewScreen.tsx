@@ -34,7 +34,7 @@ export function ActivityReviewScreen() {
       <header className="page-header">
         <div>
           <p className="eyebrow">Imported activities</p>
-          <h1>Activity review</h1>
+          <h2>Activity review</h2>
           <p>Confirm the bundle, primary activity, role, and lap labels.</p>
         </div>
         <button className="button primary" disabled={!data.activities.length}>
