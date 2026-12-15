@@ -11,7 +11,7 @@ export interface LegacyCandidate {
 /** Existing records remain separate evidence until the owner chooses a relationship. */
 export function legacyCandidates(
   data: AppData,
-  command: ConfirmationCommand,
+  command: Pick<ConfirmationCommand, "sources" | "plannedSessionId">,
 ): LegacyCandidate[] {
   const credits = logicalActivityCredits(data.logicalActivities);
   const ownedManual = new Set(

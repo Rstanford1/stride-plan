@@ -1010,6 +1010,19 @@ Status: **Approved**. This specification reconciles the previously approved time
 - Missing optional FIT fields produce omissions or warnings rather than failed decoding. Non-FIT, corrupt/truncated, failed-integrity, unsupported, and ambiguous multi-session sources return typed user-readable errors.
 - Browser development may exercise decoding/review but must label durable preservation unavailable. Packaged preservation uses content-addressed app-data storage and never claims success until the copied bytes are verified.
 
+#### FIT Match preview in Needs Review
+
+The Definitive Frontend Product Design Handoff, section 6, approves Match as
+the first review stage. The Needs Review action opens a source-specific
+preview of FIT identity, training date, nearby scheduled sessions and possible
+duplicates. Date and session choices are provisional. Show the device's local
+date when present and label the UTC timestamp separately. Nearby dates expose
+cross-date candidates. Keep an already credited session visible and distinguish
+it from an available suggestion. Leave tied suggestions unresolved.
+
+This increment provides a read-only review boundary. Group, Feedback,
+confirmation, and durable decisions require their respective workflow steps.
+
 #### Validation and confirmation
 
 - Confirmation explains and blocks duplicate decisions that remain unresolved, multiple or missing primaries, missing roles, required shoes not assigned, overlapping/invalid/unallocated segments, implausible-date matches, incoherent bundle associations, and material differences from the original prescription.

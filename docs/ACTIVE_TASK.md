@@ -9,9 +9,13 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
 ## Current queue
 
-| Work                  | Where to resume                                | Next decision or criterion                                                                                               |
-| --------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Activity Needs Review | `codex/activity-needs-review` and its draft PR | Verify the unresolved queue and deferred manual review. Continue with the approved FIT Match stage and reuse assessment. |
+| Work      | Where to resume                     | Next decision or criterion                                                                                                       |
+| --------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| FIT Match | `codex/fit-review-match` and its PR | Integrate the verified Match preview, then connect explicit association and duplicate decisions to Group, Feedback, and Confirm. |
+
+Activity Needs Review [#44](https://github.com/Rstanford1/stride-plan/pull/44)
+merged as `3d41078`. Browser and Windows Rust CI passed on the PR head.
+Installed Windows interaction and owner visual acceptance remain open.
 
 Training rearrangement [#41](https://github.com/Rstanford1/stride-plan/pull/41)
 merged as `be7d094`. Chromium and Windows SQLite swap/reopen passed.
