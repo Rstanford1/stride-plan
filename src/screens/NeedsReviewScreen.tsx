@@ -163,10 +163,13 @@ export function NeedsReviewScreen() {
         </details>
       )}
       {openFit && (
-        <Modal title="Match FIT recording" onClose={closeFitMatch}>
+        <Modal title="Review FIT recording" onClose={closeFitMatch}>
           <FitReviewMatch
             data={data}
             recording={openFit}
+            availableRecordings={items.flatMap(({ recording }) =>
+              recording ? [recording] : [],
+            )}
             onClose={closeFitMatch}
           />
         </Modal>
