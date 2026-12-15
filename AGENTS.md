@@ -88,12 +88,13 @@ effort. Add shared foundations when they materially reduce rework or risk.
   `origin/main` before starting a new task and branch from it in a dedicated
   worktree. Follow [parallel development](docs/PARALLEL_DEVELOPMENT.md) for
   overlapping changes. Review staged paths and use draft PRs.
-- Autonomously merge routine approved implementation after reviewing the
-  final diff for correctness, regressions, scope, and security. Require all
-  applicable checks to pass on the exact current revision, risk-proportionate
-  verification, mergeability against current main, reconciled overlaps, and
-  resolution of material defects and decisions. Recheck before merging and
-  retain outstanding visual, installed Windows, and release acceptance in the
+- The owner authorizes agents to merge routine work autonomously within
+  approved product scope. Before merging, review the final diff for correctness,
+  regressions, scope, and security. Require all applicable checks to pass on the
+  exact current PR revision, complete risk-proportionate verification, confirm
+  mergeability against current main, and reconcile overlaps. Resolve material
+  defects and consequential decisions before integration. Recheck before merging.
+  Record outstanding visual, installed Windows, and release acceptance in the
   task record. Integration and final owner acceptance are separate.
   Follow branch protection and verification requirements. Never change GitHub
   security settings to enable a merge.

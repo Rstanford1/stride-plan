@@ -1,10 +1,9 @@
 # Parallel development and merge coordination
 
-This policy governs simultaneous Stride Plan work. It lets an agent complete an
-owner-approved task through a review-ready draft PR without changing merge,
-release, product, safety, or data authority. It supplements `AGENTS.md`; when
-there is a conflict, preserve product and data-safety boundaries and ask the
-repository owner or Project Coordination to resolve it.
+This policy governs simultaneous Stride Plan work from an isolated checkout
+through integration. [AGENTS.md](../AGENTS.md) governs integration authority,
+verification and owner approval boundaries. Ask the owner or Project
+Coordination to resolve conflicting product or data-safety requirements.
 
 ## Roles and ownership
 
@@ -14,9 +13,6 @@ repository owner or Project Coordination to resolve it.
 - **Milestone agents** own only their task branch, worktree, task-specific
   specification, implementation, tests, and evidence. They preserve approved
   decisions and verification there; they do not routinely edit master trackers.
-- The repository owner alone authorizes a merge. A maintainer may carry out an
-  authorized merge but must record that authorization in the PR or acceptance
-  evidence. No agent changes GitHub settings or merges automatically.
 - Keep current IDs in new work while retaining legacy B/T and I/A IDs unchanged
   in historical branches, commits, PRs, test reports, and acceptance records.
 
