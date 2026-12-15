@@ -89,8 +89,8 @@ code, and released application.
 Every draft PR or task handoff records task ID and scope; branch; source SHA;
 exact tested SHA and acceptance SHA when relevant; changed files; active-PR
 overlaps and dependencies; conflicts and resolution; local and hosted results;
-packaged Windows status; remaining risks/work; and the exact owner action
-needed. Preserve legacy B/T and I/A identifiers in historical and acceptance
+packaged Windows status; remaining risks/work; and any owner action needed under
+[AGENTS.md](../AGENTS.md). Preserve legacy B/T and I/A identifiers in historical and acceptance
 records.
 
 ## Integration sequence
