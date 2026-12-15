@@ -135,6 +135,7 @@ export interface FitSourceSample {
   sourceIndex: number;
   timestamp?: string;
   elapsedSeconds?: number;
+  position?: { latitudeDegrees: number; longitudeDegrees: number };
   distanceMeters?: number;
   speedMetersPerSecond?: number;
   heartRate?: number;
@@ -153,6 +154,8 @@ export interface FitSourceActivity {
   subSport?: string;
   distanceMeters: number;
   durationSeconds?: number;
+  elapsedDurationSeconds?: number;
+  timerDurationSeconds?: number;
   averageHr?: number;
   totalAscentMeters?: number;
   recordCount: number;
