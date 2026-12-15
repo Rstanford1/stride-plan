@@ -362,6 +362,23 @@ test("confirms, retries and corrects one manual run without double-crediting sho
   await expect(daily).toContainText("0 mi");
   await expect(workout).toContainText("4.5 mi");
 
+  await navigation.getByRole("button", { name: /^Activities,/ }).click();
+  const history = page.getByRole("group", { name: "Confirmed activities" });
+  const record = history.getByRole("button");
+  await expect(record).toHaveCount(1);
+  await expect(record).toContainText("4.50 mi");
+  await expect(record).toContainText("Corrected");
+  await expect(record).toHaveAttribute("aria-pressed", "true");
+  const activityViews = page.getByRole("navigation", {
+    name: "Activity views",
+  });
+  await activityViews.getByRole("button", { name: "Needs Review" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Activity review" }),
+  ).toBeVisible();
+  await activityViews.getByRole("button", { name: "History" }).click();
+  await expect(record).toHaveAttribute("aria-pressed", "true");
+
   await navigation.getByRole("button", { name: /^Training,/ }).click();
   await page.getByRole("combobox", { name: "Week" }).selectOption("3");
   const creditedRow = page

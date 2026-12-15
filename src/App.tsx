@@ -11,7 +11,10 @@ import {
 import { useEffect, useState } from "react";
 import { TodayDashboard } from "./screens/TodayDashboard";
 import { TrainingScreen, type TrainingView } from "./screens/TrainingScreen";
-import { ActivityReviewScreen } from "./screens/ActivityReviewScreen";
+import {
+  ActivitiesScreen,
+  type ActivitiesView,
+} from "./screens/ActivitiesScreen";
 import { TrendsScreen } from "./screens/TrendsScreen";
 import { DataScreen } from "./screens/DataScreen";
 import { ShoesScreen } from "./screens/ShoesScreen";
@@ -33,6 +36,8 @@ export default function App() {
   const { ready, recoveryError, retryLoading } = useAppData();
   const [screen, setScreen] = useState<Screen>("today");
   const [trainingView, setTrainingView] = useState<TrainingView>("plan");
+  const [activitiesView, setActivitiesView] =
+    useState<ActivitiesView>("history");
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
@@ -136,7 +141,10 @@ export default function App() {
       <main id="main-content" tabIndex={-1}>
         {screen === "today" && (
           <TodayDashboard
-            openActivityReview={() => setScreen("activities")}
+            openActivityReview={() => {
+              setActivitiesView("review");
+              setScreen("activities");
+            }}
             openPlan={() => {
               setTrainingView("plan");
               setScreen("training");
@@ -146,7 +154,12 @@ export default function App() {
         {screen === "training" && (
           <TrainingScreen view={trainingView} onViewChange={setTrainingView} />
         )}
-        {screen === "activities" && <ActivityReviewScreen />}
+        {screen === "activities" && (
+          <ActivitiesScreen
+            view={activitiesView}
+            onViewChange={setActivitiesView}
+          />
+        )}
         {screen === "analytics" && <TrendsScreen />}
         {screen === "shoes" && <ShoesScreen />}
         {screen === "settings" && <DataScreen />}
