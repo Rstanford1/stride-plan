@@ -393,7 +393,7 @@ test("confirms, retries and corrects one manual run without double-crediting sho
   ).toBeVisible();
 });
 
-test("reviews FIT match evidence by keyboard and leaves the recording in the queue", async ({
+test("carries FIT Match choices into Group without changing the queue", async ({
   page,
 }) => {
   const data = createInitialData();
@@ -427,6 +427,18 @@ test("reviews FIT match evidence by keyboard and leaves the recording in the que
       samples: [],
     },
   ];
+  data.fitSources.push({
+    ...data.fitSources[0],
+    id: "synthetic-warmup-source",
+    sourceHash: "b".repeat(64),
+    originalFileName: "synthetic-warmup.fit",
+  });
+  data.fitSourceActivities.push({
+    ...data.fitSourceActivities[0],
+    id: "synthetic-warmup-activity",
+    sourceId: "synthetic-warmup-source",
+    distanceMeters: 1500,
+  });
   data.journals = [
     {
       id: "synthetic-nearby-journal",
@@ -450,6 +462,7 @@ test("reviews FIT match evidence by keyboard and leaves the recording in the que
     await page
       .getByRole("group", { name: "Activities needing review" })
       .getByRole("button")
+      .last()
       .focus();
     await page.keyboard.press("Tab");
     await expect(review).toBeFocused();
@@ -457,16 +470,21 @@ test("reviews FIT match evidence by keyboard and leaves the recording in the que
       await review.evaluate((element) => element.matches(":focus-visible")),
     ).toBe(true);
     await page.keyboard.press("Enter");
-    const dialog = page.getByRole("dialog", { name: "Match FIT recording" });
+    const dialog = page.getByRole("dialog", { name: "Review FIT recording" });
     await expect(
-      dialog.getByText("synthetic-match.fit", { exact: true }),
+      dialog.getByRole("definition").filter({ hasText: "synthetic-match.fit" }),
     ).toBeVisible();
     const match = dialog.getByRole("combobox", { name: "Planned session" });
     await expect(match).toBeDisabled();
-    await expect(dialog.getByText(/Manual journal/)).toBeVisible();
+    await expect(
+      dialog.getByRole("group", { name: /^Manual journal/ }),
+    ).toBeVisible();
     await dialog.getByLabel("Training date").fill("2020-01-01");
     await expect(dialog.getByText("No nearby planned sessions.")).toBeVisible();
-    await expect(match).toBeDisabled();
+    await expect(match).toBeEnabled();
+    await expect(
+      dialog.getByRole("button", { name: "Continue to Group" }),
+    ).toBeDisabled();
     await dialog.getByLabel("Training date").fill(session.scheduledDate);
     await expect(
       dialog.getByText(`Suggested session: ${session.title}`, { exact: false }),
@@ -474,10 +492,43 @@ test("reviews FIT match evidence by keyboard and leaves the recording in the que
     await expect(match).toHaveValue("");
     await match.selectOption(session.id);
     await expect(match).toHaveValue(session.id);
+    const next = dialog.getByRole("button", { name: "Continue to Group" });
+    const keep = dialog.getByRole("radio", { name: /^Keep Both/ });
+    const merge = dialog.getByRole("radio", { name: /^Merge/ });
+    await expect(keep).not.toBeChecked();
+    await expect(merge).not.toBeChecked();
+    await expect(next).toBeDisabled();
+    const choice = width === 680 ? keep : merge;
+    await choice.check();
+    await next.press("Enter");
+    await expect(
+      dialog.getByRole("heading", { name: "Group", exact: true }),
+    ).toBeFocused();
+    const roles = dialog.getByRole("group", { name: "Recording roles" });
+    const warmup = roles.getByRole("combobox", { name: /synthetic-warmup/ });
+    const work = roles.getByRole("combobox", { name: /synthetic-match/ });
+    await expect(warmup).toHaveValue("");
+    await expect(work).toHaveValue("");
+    await warmup.selectOption("Warm-up");
+    await work.selectOption("Work");
+    await dialog.getByRole("button", { name: "Back to Match" }).click();
+    await expect(match).toHaveValue(session.id);
+    await expect(choice).toBeChecked();
+    await next.press("Enter");
+    await expect(
+      roles.getByRole("combobox", { name: /synthetic-warmup/ }),
+    ).toHaveValue("Warm-up");
     const box = await dialog.boundingBox();
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(width);
-    await page.keyboard.press("Escape");
+    if (width === 680) {
+      await page.keyboard.press("Escape");
+    } else {
+      await dialog.getByRole("button", { name: "Back to Match" }).click();
+      await dialog.getByRole("radio", { name: /^Review Later/ }).check();
+      await expect(next).toBeHidden();
+      await dialog.getByRole("button", { name: "Leave for later" }).click();
+    }
     await expect(dialog).toBeHidden();
     await expect(review).toBeFocused();
     await expect(

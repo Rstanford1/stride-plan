@@ -1023,6 +1023,24 @@ it from an available suggestion. Leave tied suggestions unresolved.
 This increment provides a read-only review boundary. Group, Feedback,
 confirmation, and durable decisions require their respective workflow steps.
 
+#### FIT Match to Group
+
+The approved handoff, section 6, places Group after Match. Require an explicit
+training date and planned-session or unplanned choice. Compare possible
+duplicate evidence with the selected recording and require an explicit decision
+before grouping. A manual duplicate can be marked for merge, keeping recorded
+FIT metrics and manual feedback. Keep Both previews separate credit. Review
+Later returns to Needs Review without changing the recording or existing entry.
+Deferred entries remain available for separate review.
+
+Group retains the selected recording and presents separately selectable queued
+running recordings from the chosen date. Show date basis when using UTC.
+Recording roles are explicit (warm-up, work, cooldown or strides). Excluding
+another recording from the group leaves it available for independent review,
+including doubles. Keep Match and Group choices as one draft while moving
+between these two stages. Feedback and Confirm will supply durable decisions and
+accounting. Leaving the dialog clears the draft.
+
 #### Validation and confirmation
 
 - Confirmation explains and blocks duplicate decisions that remain unresolved, multiple or missing primaries, missing roles, required shoes not assigned, overlapping/invalid/unallocated segments, implausible-date matches, incoherent bundle associations, and material differences from the original prescription.
