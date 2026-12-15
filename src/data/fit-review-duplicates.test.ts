@@ -39,6 +39,8 @@ it("keeps deferred matches separate and exposes legacy manual evidence for an ex
       updatedAt: occurredAt,
       durationSeconds: 1800,
       actualDistanceMiles: 4,
+      rpe: 6,
+      note: "Original feedback",
     },
   ];
   data.logicalActivities = {
@@ -85,6 +87,7 @@ it("keeps deferred matches separate and exposes legacy manual evidence for an ex
       canMerge: true,
       distance: 4,
       duration: 1800,
+      manualFeedback: { rpe: 6, notes: "Original feedback" },
     },
   ]);
   expect(data).toEqual(original);

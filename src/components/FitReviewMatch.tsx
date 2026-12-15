@@ -5,8 +5,22 @@ import { formatDate, formatPrescription } from "../utils/format";
 import { FitDuplicateChoices } from "./FitDuplicateChoices";
 import { fitReviewDuplicates } from "../data/fit-review-duplicates";
 import type { FitDuplicateDecisions } from "../data/fit-review-duplicates";
-import { FitReviewGroup } from "./FitReviewGroup";
+import { FitReviewGroup, nearbyFitReviewRecordings } from "./FitReviewGroup";
+import {
+  FitReviewConfirmationPreview,
+  FitReviewFeedback,
+} from "./FitReviewFeedback";
+import type { FitFeedbackDraft } from "./FitReviewFeedback";
 import type { FitGroupRoles } from "./FitReviewGroup";
+
+const emptyFeedback: FitFeedbackDraft = {
+  rpe: null,
+  notes: "",
+  outcome: "",
+  modification: "",
+  shoes: {},
+  excluded: {},
+};
 
 export function FitReviewMatch({
   data,
@@ -23,7 +37,10 @@ export function FitReviewMatch({
   const [association, setAssociation] = useState("");
   const [decisions, setDecisions] = useState<FitDuplicateDecisions>({});
   const [groupRoles, setGroupRoles] = useState<FitGroupRoles>({});
-  const [stage, setStage] = useState<"Match" | "Group">("Match");
+  const [stage, setStage] = useState<
+    "Match" | "Group" | "Feedback" | "Confirm preview"
+  >("Match");
+  const [feedback, setFeedback] = useState(emptyFeedback);
   const heading = useRef<HTMLHeadingElement>(null);
   const source = data.fitSources.find((item) => item.id === recording.sourceId);
   const { candidates, suggestion } = fitReviewMatches(
@@ -50,12 +67,34 @@ export function FitReviewMatch({
       ({ id }) => decisions[id] === "merge" || decisions[id] === "keep-both",
     );
 
-  const activeStage = stage === "Group" && matched ? "Group" : "Match";
+  const groupReady = !!groupRoles[recording.id];
+  let activeStage = stage;
+  if (!matched) activeStage = "Match";
+  else if (!groupReady && stage !== "Match") activeStage = "Group";
+
+  const nearby = nearbyFitReviewRecordings(
+    availableRecordings,
+    recording,
+    trainingDate,
+  );
+  const feedbackRecordings = [recording, ...nearby].flatMap((item) => {
+    const role = groupRoles[item.id];
+    if (!role) return [];
+    const title =
+      data.fitSources.find(({ id }) => id === item.sourceId)
+        ?.originalFileName ?? "FIT recording";
+    return [{ recording: item, role, title }];
+  });
+  const manualFeedback = possibleDuplicates.find(
+    ({ id }) => decisions[id] === "merge",
+  )?.manualFeedback;
+  const sessionTitle = session?.title ?? "Unplanned activity";
   useEffect(() => heading.current?.focus(), [activeStage]);
 
   function resetDecisions() {
     setDecisions({});
     setGroupRoles({});
+    setFeedback(emptyFeedback);
   }
 
   return (
@@ -63,18 +102,48 @@ export function FitReviewMatch({
       <h3 className="full" ref={heading} tabIndex={-1}>
         {activeStage}
       </h3>
-      {activeStage === "Group" ? (
+      {activeStage === "Confirm preview" ? (
+        <FitReviewConfirmationPreview
+          duplicateDecisions={possibleDuplicates.map(({ id, label, date }) => ({
+            id,
+            label: `${label} · ${formatDate(date)}`,
+            choice: decisions[id] === "merge" ? "Merge" : "Keep both",
+          }))}
+          draft={feedback}
+          manualFeedback={manualFeedback}
+          onBack={() => setStage("Feedback")}
+          onClose={onClose}
+          planned={!!session}
+          recordings={feedbackRecordings}
+          sessionTitle={sessionTitle}
+          shoes={data.shoes}
+          trainingDateLabel={formatDate(trainingDate, { year: "numeric" })}
+        />
+      ) : activeStage === "Feedback" ? (
+        <FitReviewFeedback
+          draft={feedback}
+          manualFeedback={manualFeedback}
+          onChange={setFeedback}
+          onBack={() => setStage("Group")}
+          onPreview={() => setStage("Confirm preview")}
+          onClose={onClose}
+          planned={!!session}
+          recordings={feedbackRecordings}
+          shoes={data.shoes}
+        />
+      ) : activeStage === "Group" ? (
         <FitReviewGroup
           data={data}
           recording={recording}
-          availableRecordings={availableRecordings}
+          nearby={nearby}
           trainingDate={trainingDate}
-          sessionTitle={session?.title ?? "Unplanned activity"}
+          sessionTitle={sessionTitle}
           groupRoles={groupRoles}
           onRoleChange={(id, role) =>
             setGroupRoles((current) => ({ ...current, [id]: role }))
           }
           onBack={() => setStage("Match")}
+          onFeedback={() => setStage("Feedback")}
           onClose={onClose}
         />
       ) : (
