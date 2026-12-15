@@ -6,7 +6,7 @@ import {
   formatDuration,
   formatRecordedMiles,
 } from "../utils/format";
-import { ActivityReviewScreen } from "./ActivityReviewScreen";
+import { NeedsReviewScreen } from "./NeedsReviewScreen";
 
 import "./ActivitiesScreen.css";
 
@@ -50,7 +50,7 @@ export function ActivitiesScreen({
       {view === "history" ? (
         <ActivityHistory selectedId={selectedId} select={setSelectedId} />
       ) : (
-        <ActivityReviewScreen />
+        <NeedsReviewScreen />
       )}
     </>
   );

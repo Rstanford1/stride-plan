@@ -9,14 +9,19 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
 ## Current queue
 
-| Work                         | Where to resume                                             | Next decision or criterion                                                                          |
-| ---------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Activity sample preservation | [PR #42](https://github.com/Rstanford1/stride-plan/pull/42) | Verify the current revision against merged main and integrate under AGENTS.md.                      |
-| Activity History             | [PR #43](https://github.com/Rstanford1/stride-plan/pull/43) | Reconcile after #42 and verify the current revision. Then continue the approved Needs Review queue. |
+| Work                  | Where to resume                                | Next decision or criterion                                                                                               |
+| --------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Activity Needs Review | `codex/activity-needs-review` and its draft PR | Verify the unresolved queue and deferred manual review. Continue with the approved FIT Match stage and reuse assessment. |
 
 Training rearrangement [#41](https://github.com/Rstanford1/stride-plan/pull/41)
 merged as `be7d094`. Chromium and Windows SQLite swap/reopen passed.
 Installed-app interaction and owner visual acceptance remain open.
+
+FIT sample preservation [#42](https://github.com/Rstanford1/stride-plan/pull/42)
+merged as `38da702`. It preserves GPS and separate device timing for new
+imports. Activity History [#43](https://github.com/Rstanford1/stride-plan/pull/43)
+provides the confirmed list and preview. Full review and analysis remain
+separate roadmap slices.
 
 The foundation [#33](https://github.com/Rstanford1/stride-plan/pull/33), dated
 Training schedule [#34](https://github.com/Rstanford1/stride-plan/pull/34),
