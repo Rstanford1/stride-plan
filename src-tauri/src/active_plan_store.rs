@@ -1202,6 +1202,94 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn rest_swap_and_undo_survive_native_snapshot_reopen() {
+        let profile = Profile::new().await;
+        let store = profile.store();
+        let (activation, initial) = input("synthetic-swap", Profile::before()).await;
+        let original_source = activation.source_bytes.clone();
+        store.activate(activation).await.unwrap();
+        let mut snapshot = value(&initial).unwrap();
+        let days = snapshot["days"].as_array().unwrap();
+        let rest_date = days
+            .iter()
+            .find(|day| day["id"] == "active:synthetic-swap:day:day-2")
+            .unwrap()["originalDate"]
+            .clone();
+        let sessions = snapshot["sessions"].as_array_mut().unwrap();
+        let workout_index = sessions
+            .iter()
+            .position(|session| session["id"] == "active:synthetic-swap:session:session-1")
+            .unwrap();
+        let original_date = sessions[workout_index]["originalDate"].clone();
+        sessions.push(json!({
+            "id":"rest:synthetic-swap:day-2","sourceKey":"rest:synthetic-swap:day-2",
+            "week":1,"originalDate":rest_date,"scheduledDate":rest_date,
+            "originalDistanceMiles":null,"plannedDistanceMiles":null,"title":"Rest",
+            "kind":"rest","instructions":"Synthetic rest","guidance":"","flexible":false,
+            "phase":"","status":"planned","revisions":[]
+        }));
+        let rest_index = sessions.len() - 1;
+        let move_to = |payload: &mut Value, index: usize, date: &Value, status: &str| {
+            let item = &mut payload["sessions"][index];
+            let revisions = json!([
+                {"field":"scheduledDate","from":item["scheduledDate"],"to":date,"reason":"Rearrange week"},
+                {"field":"status","from":item["status"],"to":status,"reason":"Rearrange week"}
+            ]);
+            item["scheduledDate"] = date.clone();
+            item["status"] = json!(status);
+            item["revisions"]
+                .as_array_mut()
+                .unwrap()
+                .extend(revisions.as_array().unwrap().iter().cloned());
+        };
+        move_to(&mut snapshot, workout_index, &rest_date, "moved");
+        move_to(&mut snapshot, rest_index, &original_date, "moved");
+        let swapped = snapshot.to_string();
+        let save = |before: &str, after: &str| SaveRequest {
+            contract_version: 1,
+            before: before.into(),
+            after: after.into(),
+        };
+        store.save_active(save(&initial, &swapped)).await.unwrap();
+        assert_eq!(
+            store
+                .save_active(save(&initial, &swapped))
+                .await
+                .unwrap_err()
+                .code,
+            "conflict"
+        );
+        let reopened = profile.store();
+        let mut db = reopened.connect(true).await.unwrap();
+        let durable: String = sqlx::query_scalar("SELECT payload FROM app_state WHERE id=1")
+            .fetch_one(&mut db)
+            .await
+            .unwrap();
+        assert_eq!(durable, swapped);
+        db.close().await.unwrap();
+        move_to(&mut snapshot, workout_index, &original_date, "planned");
+        move_to(&mut snapshot, rest_index, &rest_date, "planned");
+        let undone = snapshot.to_string();
+        reopened.save_active(save(&swapped, &undone)).await.unwrap();
+        let mut db = profile.store().connect(true).await.unwrap();
+        let durable: String = sqlx::query_scalar("SELECT payload FROM app_state WHERE id=1")
+            .fetch_one(&mut db)
+            .await
+            .unwrap();
+        assert_eq!(durable, undone);
+        db.close().await.unwrap();
+        assert_eq!(
+            reopened
+                .inspect_active()
+                .await
+                .unwrap()
+                .source_bytes
+                .unwrap(),
+            original_source
+        );
+    }
+
+    #[tokio::test]
     async fn failed_backup_or_interrupted_migration_does_not_publish_authority() {
         for fault in ["active_backup_corrupt", "active_after_record"] {
             let profile = Profile::new().await;

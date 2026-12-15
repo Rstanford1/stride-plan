@@ -1,5 +1,70 @@
 import { expect, test } from "@playwright/test";
 
+test("previews keyboard and pointer swaps, saves whole days, and undoes the swap", async ({
+  page,
+  context,
+}) => {
+  await context.route("**/*", (route) =>
+    new URL(route.request().url()).origin === "http://127.0.0.1:41739"
+      ? route.continue()
+      : route.abort(),
+  );
+  await context.routeWebSocket("**/*", (socket) => {
+    if (new URL(socket.url()).host === "127.0.0.1:41739")
+      socket.connectToServer();
+    else socket.close();
+  });
+  await page.clock.setFixedTime(new Date(2026, 10, 3, 12));
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Training,/ }).click();
+  await page.getByRole("button", { name: "Rearrange week" }).click();
+  await expect(
+    page.getByRole("button", { name: "Move Monday, Nov 2" }),
+  ).toBeDisabled();
+  const rows = page.locator(".rearrange-days > li");
+  const friday = rows.filter({ hasText: "Friday, Nov 6" });
+  const tuesday = rows.filter({ hasText: "Tuesday, Nov 3" });
+  const move = tuesday.getByRole("button", { name: "Move Tuesday, Nov 3" });
+  await move.focus();
+  await page.keyboard.press("Enter");
+  await friday
+    .getByRole("button", { name: "Swap with Friday, Nov 6" })
+    .press("Enter");
+  const preview = page.getByRole("dialog", { name: "Preview week swap" });
+  await expect(preview.getByText(/Rest.*Friday.*Tuesday/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(preview).toBeHidden();
+  await expect(friday).toContainText("Rest");
+  await tuesday.getByRole("button", { name: "Cancel selection" }).click();
+
+  await move.dragTo(friday);
+  await expect(preview).toBeVisible();
+  await preview.getByRole("button", { name: "Confirm swap" }).click();
+  await expect(page.getByRole("status")).toHaveText("Schedule swap saved.");
+  await expect(tuesday).toContainText("Rest");
+  await expect(friday).toContainText("Easy + strides");
+  const savedDates = await page.evaluate(() => {
+    const snapshot = JSON.parse(localStorage.getItem("stride-plan:data:v1")!);
+    return snapshot.sessions
+      .filter((session: { originalDate: string }) =>
+        ["2026-11-03", "2026-11-06"].includes(session.originalDate),
+      )
+      .map((session: { scheduledDate: string }) => session.scheduledDate);
+  });
+  expect(savedDates).toEqual(["2026-11-06", "2026-11-03"]);
+  await page.getByRole("button", { name: "Undo last swap" }).click();
+  await expect(page.getByRole("status")).toHaveText("Swap undone.");
+  await page.reload();
+  await page.getByRole("button", { name: /^Training,/ }).click();
+  const schedule = page.getByRole("table", { name: "Week 1 schedule" });
+  await expect(
+    schedule.getByRole("row", { name: /Tue, Nov 3.*Easy/ }),
+  ).toBeVisible();
+  await expect(
+    schedule.getByRole("row", { name: /Fri, Nov 6.*Rest/ }),
+  ).toBeVisible();
+});
+
 test("uses the schedule table at desktop and narrow widths with keyboard access", async ({
   page,
   context,

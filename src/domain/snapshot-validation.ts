@@ -202,6 +202,8 @@ const sourceActivity = z
     subSport: text.optional(),
     distanceMeters: positive,
     durationSeconds: positive.optional(),
+    elapsedDurationSeconds: positive.optional(),
+    timerDurationSeconds: positive.optional(),
     averageHr: hr,
     totalAscentMeters: positive.optional(),
     recordCount: integer,
@@ -224,6 +226,13 @@ const sourceActivity = z
           sourceIndex: integer,
           timestamp: time.optional(),
           elapsedSeconds: positive.optional(),
+          position: z
+            .object({
+              latitudeDegrees: number.min(-90).max(90),
+              longitudeDegrees: number.min(-180).max(180),
+            })
+            .strict()
+            .optional(),
           distanceMeters: positive.optional(),
           speedMetersPerSecond: positive.optional(),
           heartRate: hr,

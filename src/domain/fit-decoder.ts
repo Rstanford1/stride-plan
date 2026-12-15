@@ -1,4 +1,5 @@
 import FitParser, { type ParsedFit } from "fit-file-parser";
+import type { FitSourceSample } from "./types";
 
 type ParsedLap = NonNullable<ParsedFit["laps"]>[number];
 type ParsedSession = NonNullable<ParsedFit["sessions"]>[number];
@@ -36,6 +37,8 @@ export interface DecodedFitActivity {
   subSport?: string;
   distanceMeters: number;
   durationSeconds?: number;
+  elapsedDurationSeconds?: number;
+  timerDurationSeconds?: number;
   averageHr?: number;
   totalAscentMeters?: number;
   recordCount: number;
@@ -43,17 +46,7 @@ export interface DecodedFitActivity {
   samples: DecodedFitSample[];
 }
 
-export interface DecodedFitSample {
-  sourceIndex: number;
-  timestamp?: string;
-  elapsedSeconds?: number;
-  distanceMeters?: number;
-  speedMetersPerSecond?: number;
-  heartRate?: number;
-  altitudeMeters?: number;
-  cadence?: number;
-  powerWatts?: number;
-}
+export type DecodedFitSample = Omit<FitSourceSample, "id">;
 
 export interface FitDecodeResult {
   decoderId: string;
@@ -87,17 +80,26 @@ function normalizeSample(
   sourceIndex: number,
   activityStartMilliseconds: number,
 ): DecodedFitSample {
-  const timestampMilliseconds = record.timestamp?.getTime();
+  const timestamp = optionalIso(record.timestamp);
+  const elapsed =
+    timestamp === undefined
+      ? undefined
+      : (Date.parse(timestamp) - activityStartMilliseconds) / 1000;
+  // fit-file-parser converts FIT semicircles to degrees.
+  const latitudeDegrees = record.position_lat;
+  const longitudeDegrees = record.position_long;
+  const position =
+    latitudeDegrees !== undefined &&
+    longitudeDegrees !== undefined &&
+    Math.abs(latitudeDegrees) <= 90 &&
+    Math.abs(longitudeDegrees) <= 180
+      ? { latitudeDegrees, longitudeDegrees }
+      : undefined;
   return {
     sourceIndex,
-    timestamp: optionalIso(record.timestamp),
-    elapsedSeconds:
-      timestampMilliseconds === undefined
-        ? undefined
-        : Math.max(
-            0,
-            (timestampMilliseconds - activityStartMilliseconds) / 1000,
-          ),
+    timestamp,
+    elapsedSeconds: elapsed !== undefined && elapsed >= 0 ? elapsed : undefined,
+    position,
     distanceMeters: record.distance,
     speedMetersPerSecond: record.enhanced_speed ?? record.speed,
     heartRate: record.heart_rate,
@@ -149,6 +151,8 @@ function normalizeDocument(
         session.sub_sport === undefined ? undefined : String(session.sub_sport),
       distanceMeters: session.total_distance ?? 0,
       durationSeconds: session.total_timer_time ?? session.total_elapsed_time,
+      elapsedDurationSeconds: session.total_elapsed_time,
+      timerDurationSeconds: session.total_timer_time,
       averageHr: session.avg_heart_rate,
       totalAscentMeters: session.total_ascent,
       recordCount: records.length,
