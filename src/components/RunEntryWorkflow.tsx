@@ -64,41 +64,49 @@ export function RunEntryWorkflow({
   onSaved,
   onCancel,
   initialMethod = "fit",
+  pendingId,
 }: {
   session: PlannedSession;
   onSaved: () => void;
   onCancel?: () => void;
   initialMethod?: "fit" | "manual";
+  pendingId?: string;
 }) {
   const { data, saveRunEntry, confirmLogicalActivity, correctLogicalActivity } =
     useAppData();
   const deferred = data.logicalActivities?.pending?.find(
     (item) =>
       item.command.plannedSessionId === session.id &&
+      (pendingId === undefined || item.id === pendingId) &&
       item.command.sources.some((source) => source.kind === "manual"),
   );
   const existing =
     deferred?.command.recorded.manualEntry ??
     journalForSession(data, session.id);
-  const existingLogical = data.logicalActivities?.activities.find(
-    (activity) => {
-      const version = activity.versions.at(-1);
-      return (
-        version?.plannedSessionId === session.id &&
-        version.sources.some(
-          (source) =>
-            source.kind === "manual" && source.sourceId === existing?.id,
-        )
-      );
-    },
-  );
+  const existingLogical =
+    pendingId === undefined
+      ? data.logicalActivities?.activities.find((activity) => {
+          const version = activity.versions.at(-1);
+          return (
+            version?.plannedSessionId === session.id &&
+            version.sources.some(
+              (source) =>
+                source.kind === "manual" && source.sourceId === existing?.id,
+            )
+          );
+        })
+      : undefined;
   const [method, setMethod] = useState<"fit" | "manual">(initialMethod);
   const [files, setFiles] = useState<string[]>([]);
   const [step, setStep] = useState<"entry" | "review">("entry");
   const [status, setStatus] = useState<"completed" | "modified" | "skipped">(
-    session.status === "modified" || session.status === "skipped"
-      ? session.status
-      : "completed",
+    pendingId !== undefined
+      ? deferred?.command.recorded.outcome === "modified"
+        ? "modified"
+        : "completed"
+      : session.status === "modified" || session.status === "skipped"
+        ? session.status
+        : "completed",
   );
   const [modification, setModification] = useState(
     existingLogical?.versions.at(-1)?.recorded.replacementDescription ??
@@ -254,6 +262,12 @@ export function RunEntryWorkflow({
 
   async function confirm() {
     if (savingRef.current) return;
+    if (pendingId !== undefined && !deferred) {
+      setSaveError(
+        "This draft is no longer waiting for review. Reopen the queue.",
+      );
+      return;
+    }
     const now = new Date().toISOString();
     const entry: JournalEntry = {
       id: existing?.id ?? `journal-${session.id}`,
@@ -797,7 +811,9 @@ export function RunEntryWorkflow({
             options={[
               { value: "completed", label: "Completed" },
               { value: "modified", label: "Modified" },
-              { value: "skipped", label: "Skipped" },
+              ...(pendingId === undefined
+                ? [{ value: "skipped", label: "Skipped" } as const]
+                : []),
             ]}
           />
         </section>
