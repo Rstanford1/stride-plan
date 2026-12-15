@@ -34,9 +34,11 @@ independent approved work while a separate decision is pending.
   instructions, and save a draft for separate explicit activation.
 - Implement approved behavior autonomously in small, coherent increments. Record
   the governing approval and evidence in the existing task record or draft PR.
-  Ask the owner about unresolved product decisions, conflicting approvals,
-  new dependencies, major architecture changes, broad refactors, production migrations, protected
-  data access, consequential host changes, paid services, releases or merges.
+  Obtain explicit owner approval for unresolved product decisions, changes to
+  approved functionality, conflicting approvals, consequential dependencies,
+  major architecture changes, broad refactors, protected data access, security
+  changes, consequential host changes, production migrations, paid services,
+  and releases.
 
 ## Architecture and reuse
 
@@ -85,8 +87,16 @@ effort. Add shared foundations when they materially reduce rework or risk.
 - Inspect worktrees, status and overlapping PRs before edits. Fetch
   `origin/main` before starting a new task and branch from it in a dedicated
   worktree. Follow [parallel development](docs/PARALLEL_DEVELOPMENT.md) for
-  overlapping changes. Review staged paths and use draft PRs. Owner approval
-  is required before merging. Never change GitHub settings without approval.
+  overlapping changes. Review staged paths and use draft PRs.
+- Autonomously merge routine approved implementation after reviewing the
+  final diff for correctness, regressions, scope, and security. Require all
+  applicable checks to pass on the exact current revision, risk-proportionate
+  verification, mergeability against current main, reconciled overlaps, and
+  resolution of material defects and decisions. Recheck before merging and
+  retain outstanding visual, installed Windows, and release acceptance in the
+  task record. Integration and final owner acceptance are separate.
+  Follow branch protection and verification requirements. Never change GitHub
+  security settings to enable a merge.
 - Project Coordination owns [PROJECT_STATUS.md](docs/PROJECT_STATUS.md),
   `ROADMAP.md` and `UI_INVENTORY.md` unless it expressly assigns an update.
 - Protect other worktrees and archives. Never reset, clean, stash, switch,

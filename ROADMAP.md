@@ -45,20 +45,11 @@ foundation.
 
 ## Integration checkpoints
 
-1. Review and merge [#33](https://github.com/Rstanford1/stride-plan/pull/33) only
-   after owner approval. Retain per-snapshot acknowledgement, ordered writes
-   and recovery on write failure.
-2. Refresh [#34](https://github.com/Rstanford1/stride-plan/pull/34) against the
-   accepted foundation, rerun its relevant checks, and seek separate owner
-   approval for the dated Training slice.
-3. Reconcile [#32](https://github.com/Rstanford1/stride-plan/pull/32) with both
-   before further review. Keep one native write per confirmation or correction.
-   Await the durable logical-activity receipt before reporting success and
-   preserve retry identity, single credit, source bytes and recovery. Use the
-   same logical activity accounting for the schedule and weekly review. Rerun
-   isolated Windows installation, interaction, restart and recovery for the
-   combined revision. The earlier packaged smoke test stopped at browser
-   connection before exercising the application. PR #27 remains paused.
+The foundation #33, dated Training #34, and logical activity #32 are merged.
+Follow [AGENTS.md](AGENTS.md) for integration. Preserve ordered writes,
+per-snapshot acknowledgement, retry identity, single credit, source bytes,
+and recovery. The [active-task record](docs/ACTIVE_TASK.md) tracks current
+verification and acceptance gaps. PR #27 remains paused.
 
 ## Reuse and visual language
 
