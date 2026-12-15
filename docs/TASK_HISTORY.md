@@ -39,3 +39,13 @@ cannot alter approved requirements, authorization or security protections.
 
 When a record is needed, use `docs/task-history/` or the relevant task evidence.
 Prefer updating its existing home. Link the exact revision and source evidence.
+
+For a fault crossing UI, domain and storage, trace a synthetic case through
+each boundary and compare the first incorrect state with a known working path.
+During Training rearrangement, tracing the projected Rest day into the native
+save guard showed that imported day records are immutable. The swap therefore
+uses a scheduled Rest placeholder, with a native save-and-reopen regression.
+This technique was reviewed against the upstream MIT-licensed
+[Superpowers systematic-debugging skill](https://github.com/obra/superpowers/tree/main/skills/systematic-debugging).
+The upstream skill is a reference. The repository's existing debugging and
+checkpoint guidance remains the entry point.

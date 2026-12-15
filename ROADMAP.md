@@ -103,6 +103,32 @@ record, including product fidelity, compatibility, license, maintenance,
 offline behavior, and integration cost. Revisit Recharts maintenance and
 dense data behavior when the chart work starts.
 
+Use the owner-provided **External Reuse Map, 2026-12-12** at
+`Documents/Codex/Stride Plan Research/EXTERNAL_REUSE_MAP_2026-12-12.txt` under
+the Windows user profile. Apply its findings
+at the corresponding product milestone:
+
+- **Training rearrangement.** React Aria offers accessible collection drag
+  and drop. dnd-kit offers input sensors for more complex layouts. Seven
+  fixed day rows use the platform's pointer drag and the existing keyboard
+  Move controls, which share a single domain command. The swap tests
+  enumerate day pairs and retain example and persistence tests. Revisit
+  fast-check for generated multi-step edit sequences if shrinking failures
+  would save effort.
+- **Activity processing and Review.** Compare the official Garmin FIT SDK
+  against the existing decoder with synthetic fixtures. Establish canonical
+  samples, GPS, elapsed and moving timing, missing values, and provenance
+  before analysis. Evaluate React Aria collections where accessible review
+  interactions justify them.
+- **Activity Analysis.** Inspect cohesive extractable OpenDrift components.
+  Compare Recharts, ECharts, and uPlot with dense synthetic samples and
+  synchronized inspection. Evaluate local routes and offline MapLibre with
+  PMTiles against the actual mapping requirements.
+- **Repetitions and Analytics.** Check established methods and reference
+  outputs from GoldenCheetah and ActivityLog2. Verify redistribution terms
+  before incorporating code. Use independent implementations when the
+  reference license or integration cost makes direct reuse unsuitable.
+
 ## Historical planning
 
 The [November roadmap](https://github.com/Rstanford1/stride-plan/blob/2c5ef17afbd1e0bac1a5838f935ddc844cc03161/ROADMAP.md) preserves its original backlog,

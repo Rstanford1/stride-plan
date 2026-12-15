@@ -18,7 +18,10 @@ export function Modal({
     <dialog
       ref={dialog}
       className="modal"
-      onCancel={onClose}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
       aria-labelledby={titleId}
     >
       <div className="modal-header">
