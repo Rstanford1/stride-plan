@@ -20,6 +20,13 @@ import {
   storageError,
 } from "../domain/snapshot-validation";
 import { reviseSession, type SessionUpdate } from "../domain/rules";
+import {
+  applyWeekSwap,
+  previewWeekSwap,
+  resolveScheduleMove,
+  type WeekSwap,
+} from "../domain/schedule-move";
+import { dateKey } from "../domain/schedule-week";
 import { mergeFitImportBatch } from "./fit-import-commit";
 import { activationCandidate, previewActivation } from "../domain/active-plan";
 import {
@@ -67,6 +74,9 @@ interface AppContextValue {
     reason: string,
   ) => void;
   moveSession: (sessionId: string, date: string) => string | null;
+  commitWeekSwap: (
+    swap: WeekSwap,
+  ) => Promise<{ undo: WeekSwap } | { error: string }>;
   addSession: (session: PlannedSession) => void;
   saveJournal: (entry: JournalEntry) => void;
   saveRunEntry: (
@@ -477,74 +487,59 @@ export function AppProvider({
       );
       if (!selected)
         return "The selected session is unavailable. Reload the plan.";
-      if (!selected.sourceSessionId) {
-        saveSession(sessionId, { scheduledDate: date }, "Session moved");
-        return null;
-      }
-      if (
-        !activePlan ||
-        !selected.id.startsWith(`active:${activePlan.activationId}:session:`) ||
-        selected.sourcePlanId !== activePlan.source.manifest.planId ||
-        selected.sourceVersionId !== activePlan.source.manifest.versionId
-      )
-        return "This session belongs to an earlier source plan and cannot be moved from the current plan.";
-      const week = activePlan.source.weeks.find((item) =>
-        item.days.some((day) => day.id === selected.sourceDayId),
+      const move = resolveScheduleMove(
+        current.sessions,
+        activePlan,
+        selected,
+        date,
       );
-      const day = week?.days.find((item) => item.id === selected.sourceDayId);
-      const source = day?.sessions.find(
-        (item) => item.id === selected.sourceSessionId,
-      );
-      if (!week || !day || !source)
-        return "The plan source mapping is incomplete. No session was moved.";
-      const mainId =
-        source.role === "double"
-          ? source.primarySessionId
-          : source.role === "main"
-            ? source.id
-            : undefined;
-      const members = mainId
-        ? day.sessions.filter(
-            (item) =>
-              item.id === mainId ||
-              (item.role === "double" && item.primarySessionId === mainId),
-          )
-        : [source];
-      for (const member of members) {
-        if (activePlan.source.schemaVersion === "1.2") {
-          if (member.schedulingPolicy === "fixed-date" && date !== day.date)
-            return `The source fixes ${member.title} to ${day.date}.`;
-          if (
-            member.schedulingPolicy !== "fixed-date" &&
-            (date < week.startDate || date > week.endDate)
-          )
-            return `The source permits ${member.title} only within ${week.startDate}–${week.endDate}.`;
-        }
-      }
-      if (date < activePlan.effectiveDate)
-        return "Active-plan sessions cannot move before the activation date.";
-      const ids = new Set(members.map((member) => member.id));
+      if ("error" in move) return move.error;
+      const reason = selected.sourceSessionId
+        ? "Source-aware move"
+        : "Session moved";
       setData((data) => ({
         ...data,
         sessions: data.sessions.map((session) =>
-          session.id.startsWith(`active:${activePlan.activationId}:session:`) &&
-          session.sourceDayId === day.id &&
-          session.sourcePlanId === selected.sourcePlanId &&
-          session.sourceVersionId === selected.sourceVersionId &&
-          session.sourceSessionId &&
-          ids.has(session.sourceSessionId) &&
-          !session.retiredAt
-            ? reviseSession(
-                session,
-                { scheduledDate: date },
-                "Source-aware move",
-              )
+          move.sessionIds.has(session.id)
+            ? reviseSession(session, { scheduledDate: date }, reason)
             : session,
         ),
       }));
       return null;
     },
-    [activePlan, saveSession, setData],
+    [activePlan, setData],
+  );
+
+  const commitWeekSwap = useCallback(
+    async (swap: WeekSwap) => {
+      const now = new Date();
+      const today = dateKey(now);
+      const candidate = applyWeekSwap(
+        currentData.current,
+        activePlan,
+        swap,
+        today,
+        now.toISOString(),
+      );
+      if ("error" in candidate) return candidate;
+      const undo = previewWeekSwap(
+        candidate,
+        activePlan,
+        swap.week,
+        swap.to,
+        swap.from,
+        today,
+      );
+      if ("error" in undo) return undo;
+      const next = setData(candidate);
+      if (!next)
+        return {
+          error: "The schedule cannot be saved while data is unresolved.",
+        };
+      await saveSnapshot(next);
+      return { undo };
+    },
+    [activePlan, saveSnapshot, setData],
   );
 
   const saveJournal = useCallback((entry: JournalEntry) => {
@@ -665,6 +660,7 @@ export function AppProvider({
       correctLogicalActivity,
       saveSession,
       moveSession,
+      commitWeekSwap,
       addSession,
       saveJournal,
       saveRunEntry,
@@ -692,6 +688,7 @@ export function AppProvider({
       correctLogicalActivity,
       saveSession,
       moveSession,
+      commitWeekSwap,
       addSession,
       saveJournal,
       saveRunEntry,
