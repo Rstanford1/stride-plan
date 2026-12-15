@@ -26,7 +26,11 @@ function ReadyGate({ children }: { children: React.ReactNode }) {
   return useAppData().ready ? children : null;
 }
 
-function renderWorkflow(onSaved = vi.fn(), repository?: AppRepository) {
+function renderWorkflow(
+  onSaved = vi.fn(),
+  repository?: AppRepository,
+  pendingId?: string,
+) {
   render(
     <AppProvider repository={repository}>
       <ReadyGate>
@@ -34,6 +38,7 @@ function renderWorkflow(onSaved = vi.fn(), repository?: AppRepository) {
           session={session}
           onSaved={onSaved}
           onCancel={vi.fn()}
+          pendingId={pendingId}
         />
       </ReadyGate>
     </AppProvider>,
@@ -402,7 +407,11 @@ describe("manual run entry workflow", () => {
     expect(stored.logicalActivities.activities).toHaveLength(0);
     expect(stored.logicalActivities.pending).toHaveLength(1);
     cleanup();
-    const confirmed = renderWorkflow();
+    const confirmed = renderWorkflow(
+      vi.fn(),
+      undefined,
+      stored.logicalActivities.pending[0].id,
+    );
     fireEvent.click(await screen.findByRole("tab", { name: "Enter manually" }));
     expect(screen.getByRole("textbox", { name: /^Note/ })).toHaveValue(
       "Keep this draft",
