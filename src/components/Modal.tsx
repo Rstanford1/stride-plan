@@ -6,7 +6,12 @@ export function Modal({
   title,
   onClose,
   children,
-}: PropsWithChildren<{ title: string; onClose: () => void }>) {
+  closeDisabled = false,
+}: PropsWithChildren<{
+  title: string;
+  onClose: () => void;
+  closeDisabled?: boolean;
+}>) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => {
@@ -20,13 +25,18 @@ export function Modal({
       className="modal"
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        if (!closeDisabled) onClose();
       }}
       aria-labelledby={titleId}
     >
       <div className="modal-header">
         <h2 id={titleId}>{title}</h2>
-        <button className="icon-button" onClick={onClose} aria-label="Close">
+        <button
+          className="icon-button"
+          onClick={onClose}
+          disabled={closeDisabled}
+          aria-label="Close"
+        >
           <X size={20} />
         </button>
       </div>

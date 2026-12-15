@@ -95,11 +95,10 @@ Source: `src/screens/PlanScreen.tsx`, `PlanEditForm`, `RunEntryForm`, `StatusBad
 
 ## 5. Activity Review
 
-FIT Activity Review is in **Testing**. Match and Group capture an association,
-duplicate decisions and recording roles. Feedback adds effort, notes, shoes,
-modified outcomes and reversible recording exclusions. Confirm previews the
-proposed outcome and per-recording mileage and shoes. Durable confirmation,
-installed Windows interaction and owner acceptance remain open.
+FIT Activity Review is in **Testing**. Confirm supports one verified
+recording with retained feedback, shoe attribution and explicit Keep Both
+decisions. The queue advances after acknowledgement. Group confirmation,
+duplicate merges, installed Windows interaction and owner acceptance remain open.
 
 Source: `src/screens/ActivityReviewScreen.tsx`.
 

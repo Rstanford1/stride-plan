@@ -77,25 +77,50 @@ function reviewItems(data: AppData): ReviewItem[] {
 }
 
 export function NeedsReviewScreen() {
-  const { data } = useAppData();
+  const { data, confirmLogicalActivity } = useAppData();
   const [selectedId, setSelectedId] = useState<string>();
   const [open, setOpen] = useState<ReviewItem["manual"]>();
   const [openFitId, setOpenFitId] = useState<string>();
   const fitReviewTrigger = useRef<HTMLButtonElement>(null);
+  const queueRow = useRef<HTMLButtonElement>(null);
+  const queueHeading = useRef<HTMLHeadingElement>(null);
+  const fitBusy = useRef(false);
+  const [fitSaving, setFitSaving] = useState(false);
+  const [notice, setNotice] = useState("");
   const items = reviewItems(data);
-  const openFit = items.find((item) => item.id === openFitId)?.recording;
+  const openFit = data.fitSourceActivities.find(
+    (item) => item.id === openFitId,
+  );
   const selected = items.find((item) => item.id === selectedId) ?? items[0];
 
   function closeFitMatch() {
+    if (fitBusy.current) return;
     setOpenFitId(undefined);
     requestAnimationFrame(() =>
       fitReviewTrigger.current?.focus({ preventScroll: true }),
     );
   }
 
+  function finishFitMatch() {
+    const index = items.findIndex((item) => item.id === openFitId);
+    const next =
+      items[index + 1] ?? items.find((item) => item.id !== openFitId);
+    setSelectedId(next?.id);
+    setOpenFitId(undefined);
+    setNotice("Activity confirmed.");
+    requestAnimationFrame(() =>
+      (queueRow.current ?? queueHeading.current)?.focus({
+        preventScroll: true,
+      }),
+    );
+  }
+
   return (
     <div className="screen activity-history">
-      <h2>Activity review</h2>
+      <h2 ref={queueHeading} tabIndex={-1}>
+        Activity review
+      </h2>
+      {notice && <p role="status">{notice}</p>}
       {selected ? (
         <div className="review-layout">
           <div
@@ -106,6 +131,7 @@ export function NeedsReviewScreen() {
             {items.map((item) => (
               <button
                 key={item.id}
+                ref={item.id === selected.id ? queueRow : undefined}
                 className={
                   item.id === selected.id
                     ? "activity-item selected"
@@ -138,7 +164,10 @@ export function NeedsReviewScreen() {
               <button
                 className="button primary"
                 ref={fitReviewTrigger}
-                onClick={() => setOpenFitId(selected.id)}
+                onClick={() => {
+                  setNotice("");
+                  setOpenFitId(selected.id);
+                }}
               >
                 Review
               </button>
@@ -163,7 +192,11 @@ export function NeedsReviewScreen() {
         </details>
       )}
       {openFit && (
-        <Modal title="Review FIT recording" onClose={closeFitMatch}>
+        <Modal
+          title="Review FIT recording"
+          onClose={closeFitMatch}
+          closeDisabled={fitSaving}
+        >
           <FitReviewMatch
             data={data}
             recording={openFit}
@@ -171,6 +204,12 @@ export function NeedsReviewScreen() {
               recording ? [recording] : [],
             )}
             onClose={closeFitMatch}
+            confirm={confirmLogicalActivity}
+            onBusyChange={(busy) => {
+              fitBusy.current = busy;
+              setFitSaving(busy);
+            }}
+            onConfirmed={finishFitMatch}
           />
         </Modal>
       )}

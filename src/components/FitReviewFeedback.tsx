@@ -210,6 +210,11 @@ export function FitReviewConfirmationPreview({
   manualFeedback,
   onBack,
   onClose,
+  onConfirm,
+  confirmationIssue,
+  saving,
+  retry,
+  notice,
 }: {
   sessionTitle: string;
   trainingDateLabel: string;
@@ -221,6 +226,11 @@ export function FitReviewConfirmationPreview({
   manualFeedback?: FitManualFeedback;
   onBack: () => void;
   onClose: () => void;
+  onConfirm: () => void;
+  confirmationIssue?: string;
+  saving: boolean;
+  retry: boolean;
+  notice: string;
 }) {
   const rpe = draft.rpe ?? manualFeedback?.rpe;
   const notes = draft.notes.trim() || manualFeedback?.notes;
@@ -296,15 +306,32 @@ export function FitReviewConfirmationPreview({
           );
         })}
       </fieldset>
-      <p className="full">
-        Preview only. Returning to the queue clears this review draft.
-      </p>
+      {notice && (
+        <p className="full" role="alert">
+          {notice}
+        </p>
+      )}
+      {!retry && confirmationIssue && (
+        <p className="full">{confirmationIssue}</p>
+      )}
+      {saving && (
+        <p className="full" role="status">
+          Confirming activity…
+        </p>
+      )}
       <div className="button-row full">
-        <button className="button" onClick={onBack}>
+        <button className="button" onClick={onBack} disabled={saving || retry}>
           Back to Feedback
         </button>
-        <button className="button" onClick={onClose}>
+        <button className="button" onClick={onClose} disabled={saving}>
           Back to queue
+        </button>
+        <button
+          className="button primary"
+          onClick={onConfirm}
+          disabled={saving || (!!confirmationIssue && !retry)}
+        >
+          {retry ? "Retry confirmation" : "Confirm activity"}
         </button>
       </div>
     </>

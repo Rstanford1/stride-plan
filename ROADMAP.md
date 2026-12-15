@@ -45,10 +45,10 @@ foundation.
 
 ## Integration checkpoints
 
-Activity Needs Review #44, the FIT Match preview #46, and Match and Group #47
-are integrated. FIT Feedback and a read-only Confirm preview are in
-**Testing**. The next increment connects confirmed review decisions to
-verified-source persistence, retry and activity projections.
+Activity Needs Review #44, FIT Match #46, Group #47, and Feedback #48 are
+integrated. Durable confirmation of one verified FIT recording is in
+**Testing**. Continue with group and duplicate merge confirmation, correction,
+and portable recovery.
 
 The foundation #33, dated Training #34, and logical activity #32 are merged.
 Follow [AGENTS.md](AGENTS.md) for integration. Preserve ordered writes,
