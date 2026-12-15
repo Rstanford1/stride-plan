@@ -133,7 +133,7 @@ it("previews each deferred entry and opens only the draft selected for review", 
   fireEvent.click(rows[1]);
   expect(screen.getByText("4.00 mi")).toBeVisible();
   expect(screen.queryByRole("dialog")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Review", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: /^Review$/ }));
   expect(
     within(screen.getByRole("dialog")).getByText("Draft second"),
   ).toBeVisible();
