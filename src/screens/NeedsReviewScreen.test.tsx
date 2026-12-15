@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { createInitialData } from "../domain/seed";
+import { applyConfirmation } from "../domain/logical-activity";
 import { NeedsReviewScreen } from "./NeedsReviewScreen";
 
 const context = vi.hoisted(() => ({ data: {} }));
@@ -22,6 +23,63 @@ vi.mock("../components/RunEntryWorkflow", () => ({
   ),
 }));
 afterEach(cleanup);
+
+it("keeps unclaimed FIT recordings in the queue and excludes confirmed evidence", () => {
+  const data = createInitialData();
+  const occurredAt = "2026-11-04T12:00:00Z";
+  data.fitSourceActivities = ["claimed", "unclaimed"].map((id, index) => ({
+    id,
+    sourceId: "synthetic-fit",
+    sourceIndex: index,
+    occurredAt,
+    sport: "running",
+    distanceMeters: 1609.344 * (index + 1),
+    recordCount: 0,
+    laps: [],
+    samples: [],
+  }));
+  const result = applyConfirmation(
+    { activities: [], commands: [] },
+    {
+      commandId: "claim-fit",
+      activityId: "confirmed-fit",
+      eventId: "confirmed-fit-event",
+      expectedRevision: null,
+      assignedDate: "2026-11-04",
+      plannedSessionId: null,
+      sources: [
+        {
+          kind: "fit",
+          activityId: "claimed",
+          sourceId: "synthetic-fit",
+          sourceHash: "a".repeat(64),
+          occurredAt,
+          localDate: null,
+          timezone: null,
+        },
+      ],
+      recorded: {
+        distanceMiles: 1,
+        durationSeconds: null,
+        averageHr: null,
+        outcome: "unplanned",
+        note: null,
+        shoeAllocations: [],
+      },
+      duplicateDecisions: [],
+    },
+    occurredAt,
+  );
+  if (result.status !== "confirmed") throw new Error("Expected confirmation");
+  data.logicalActivities = result.state;
+  context.data = data;
+  render(<NeedsReviewScreen />);
+  const rows = within(
+    screen.getByRole("group", { name: "Activities needing review" }),
+  ).getAllByRole("button");
+  expect(rows).toHaveLength(1);
+  expect(screen.getByText("2.00 mi")).toBeVisible();
+});
 
 it("previews each deferred entry and opens only the draft selected for review", () => {
   const data = createInitialData();
