@@ -188,7 +188,7 @@ it("returns to the next preview only after confirming and retries the original c
     return { status: "confirmed", receipt: saved.receipt };
   });
   render(<NeedsReviewScreen />);
-  fireEvent.click(screen.getByRole("button", { name: "Review", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: /^Review$/ }));
   fireEvent.change(screen.getByRole("combobox", { name: "Planned session" }), {
     target: { value: "unplanned" },
   });
