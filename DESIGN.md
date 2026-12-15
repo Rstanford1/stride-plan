@@ -1041,6 +1041,21 @@ including doubles. Keep Match and Group choices as one draft while moving
 between these two stages. Feedback and Confirm will supply durable decisions and
 accounting. Leaving the dialog clears the draft.
 
+#### FIT Feedback and confirmation preview
+
+Section 6 of the approved handoff places Feedback after Group. Record optional
+1–10 RPE and notes for the reviewed activity and optional shoe choices per
+included recording. Show original FIT facts alongside the draft. For a linked
+session, the user may describe a modified outcome before previewing it.
+Supporting recordings can return to independent review through an explicit
+exclusion, reversible in the draft. Keep shoe choices empty until selected.
+Carry the draft back through Group and forward to a read-only Confirm preview
+of the association, outcome, feedback and per-source mileage and shoes.
+
+This increment previews proposed changes. Durable confirmation, treadmill
+corrections, phase-level review, and the unresolved RPE recency rule are tracked
+separately.
+
 #### Validation and confirmation
 
 - Confirmation explains and blocks duplicate decisions that remain unresolved, multiple or missing primaries, missing roles, required shoes not assigned, overlapping/invalid/unallocated segments, implausible-date matches, incoherent bundle associations, and material differences from the original prescription.

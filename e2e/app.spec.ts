@@ -393,7 +393,7 @@ test("confirms, retries and corrects one manual run without double-crediting sho
   ).toBeVisible();
 });
 
-test("carries FIT Match choices into Group without changing the queue", async ({
+test("carries FIT review through Feedback and safely previews confirmation", async ({
   page,
 }) => {
   const data = createInitialData();
@@ -445,6 +445,8 @@ test("carries FIT Match choices into Group without changing the queue", async ({
       date: session.scheduledDate,
       updatedAt: occurredAt,
       actualDistanceMiles: 5,
+      rpe: 4,
+      note: "Original manual feedback",
     },
   ];
   const snapshot = JSON.stringify(data);
@@ -509,12 +511,80 @@ test("carries FIT Match choices into Group without changing the queue", async ({
     const work = roles.getByRole("combobox", { name: /synthetic-match/ });
     await expect(warmup).toHaveValue("");
     await expect(work).toHaveValue("");
+    const feedback = dialog.getByRole("button", {
+      name: "Continue to Feedback",
+    });
+    await expect(feedback).toBeDisabled();
     await warmup.selectOption("Warm-up");
     await work.selectOption("Work");
     await dialog.getByRole("button", { name: "Back to Match" }).click();
     await expect(match).toHaveValue(session.id);
     await expect(choice).toBeChecked();
     await next.press("Enter");
+    await expect(
+      roles.getByRole("combobox", { name: /synthetic-warmup/ }),
+    ).toHaveValue("Warm-up");
+    await feedback.press("Enter");
+    await expect(
+      dialog.getByRole("heading", { name: "Feedback", exact: true }),
+    ).toBeFocused();
+    if (width === 1366) {
+      await expect(dialog.getByText("Original manual feedback")).toBeVisible();
+    }
+    const preview = dialog.getByRole("button", {
+      name: "Preview confirmation",
+    });
+    await expect(preview).toBeDisabled();
+    await dialog
+      .getByRole("combobox", { name: "Plan outcome" })
+      .selectOption("modified");
+    await expect(preview).toBeDisabled();
+    await dialog
+      .getByRole("textbox", { name: "What changed?" })
+      .fill("Shortened the final interval");
+    const effort = dialog.getByRole("combobox", { name: /^Effort/ });
+    await expect(effort).toHaveValue("");
+    await effort.selectOption("6");
+    await dialog
+      .getByRole("textbox", { name: /^Notes/ })
+      .fill("Felt steady throughout");
+    const mainShoe = dialog.getByRole("combobox", {
+      name: /^Shoes for synthetic-match/,
+    });
+    const warmupShoe = dialog.getByRole("combobox", {
+      name: /^Shoes for synthetic-warmup/,
+    });
+    await expect(mainShoe).toHaveValue("");
+    await mainShoe.selectOption("shoe-daily-trainer");
+    const include = dialog.getByRole("checkbox", {
+      name: /Include synthetic-warmup/,
+    });
+    await include.uncheck();
+    await expect(warmupShoe).toBeDisabled();
+    await include.check();
+    await expect(warmupShoe).toBeEnabled();
+    await include.uncheck();
+    await preview.press("Enter");
+    await expect(
+      dialog.getByRole("heading", { name: "Confirm preview" }),
+    ).toBeFocused();
+    await expect(dialog.getByText("Felt steady throughout")).toBeVisible();
+    await expect(
+      dialog.getByText("Shortened the final interval"),
+    ).toBeVisible();
+    await expect(dialog.getByText(/Daily trainer/)).toBeVisible();
+    const resolutions = dialog.getByRole("group", {
+      name: "Duplicate decisions",
+    });
+    await expect(resolutions).toContainText(
+      width === 680 ? "Keep both" : "Merge",
+    );
+    await expect(dialog.getByText("Review separately")).toBeVisible();
+    await dialog.getByRole("button", { name: "Back to Feedback" }).click();
+    await expect(effort).toHaveValue("6");
+    await expect(mainShoe).toHaveValue("shoe-daily-trainer");
+    await expect(include).not.toBeChecked();
+    await dialog.getByRole("button", { name: "Back to Group" }).click();
     await expect(
       roles.getByRole("combobox", { name: /synthetic-warmup/ }),
     ).toHaveValue("Warm-up");

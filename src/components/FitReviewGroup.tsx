@@ -9,34 +9,42 @@ const roles = ["Warm-up", "Work", "Cooldown", "Strides"] as const;
 export type FitGroupRole = (typeof roles)[number];
 export type FitGroupRoles = Partial<Record<string, FitGroupRole>>;
 
-export function FitReviewGroup({
-  data,
-  recording,
-  availableRecordings,
-  trainingDate,
-  sessionTitle,
-  groupRoles,
-  onRoleChange,
-  onBack,
-  onClose,
-}: {
-  data: AppData;
-  recording: FitSourceActivity;
-  availableRecordings: FitSourceActivity[];
-  trainingDate: string;
-  sessionTitle: string;
-  groupRoles: FitGroupRoles;
-  onRoleChange: (id: string, role: FitGroupRole | undefined) => void;
-  onBack: () => void;
-  onClose: () => void;
-}) {
-  const nearby = availableRecordings.filter(
+export function nearbyFitReviewRecordings(
+  availableRecordings: FitSourceActivity[],
+  recording: FitSourceActivity,
+  trainingDate: string,
+) {
+  return availableRecordings.filter(
     (item) =>
       item.id !== recording.id &&
       item.sport === "running" &&
       (item.localDate ?? item.occurredAt.slice(0, 10)) === trainingDate,
   );
+}
 
+export function FitReviewGroup({
+  data,
+  recording,
+  nearby,
+  trainingDate,
+  sessionTitle,
+  groupRoles,
+  onRoleChange,
+  onBack,
+  onFeedback,
+  onClose,
+}: {
+  data: AppData;
+  recording: FitSourceActivity;
+  nearby: FitSourceActivity[];
+  trainingDate: string;
+  sessionTitle: string;
+  groupRoles: FitGroupRoles;
+  onRoleChange: (id: string, role: FitGroupRole | undefined) => void;
+  onBack: () => void;
+  onFeedback: () => void;
+  onClose: () => void;
+}) {
   return (
     <>
       <p className="full">
@@ -94,6 +102,13 @@ export function FitReviewGroup({
         </button>
         <button className="button" onClick={onClose}>
           Back to queue
+        </button>
+        <button
+          className="button primary"
+          disabled={!groupRoles[recording.id]}
+          onClick={onFeedback}
+        >
+          Continue to Feedback
         </button>
       </div>
       <p className="full">Returning to the queue clears this review draft.</p>

@@ -45,10 +45,10 @@ foundation.
 
 ## Integration checkpoints
 
-Activity Needs Review #44 and the FIT Match preview #46 are integrated.
-Explicit association and duplicate choices with provisional Group roles are in
-**Testing**. The next increment adds Feedback and carries the decisions through
-durable Confirm.
+Activity Needs Review #44, the FIT Match preview #46, and Match and Group #47
+are integrated. FIT Feedback and a read-only Confirm preview are in
+**Testing**. The next increment connects confirmed review decisions to
+verified-source persistence, retry and activity projections.
 
 The foundation #33, dated Training #34, and logical activity #32 are merged.
 Follow [AGENTS.md](AGENTS.md) for integration. Preserve ordered writes,

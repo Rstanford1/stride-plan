@@ -30,6 +30,8 @@ export function fitReviewDuplicates(
     ...(data.logicalActivities?.activities ?? []).flatMap((activity) => {
       const version = activity.versions.at(-1);
       if (!version || !related(version.sources)) return [];
+      const manual = version.sources.find((source) => source.kind === "manual");
+      const manualDetails = version.recorded.manualEntry ?? manual?.original;
       return [
         {
           id: `confirmed:${activity.id}`,
@@ -40,6 +42,12 @@ export function fitReviewDuplicates(
           distance: version.recorded.distanceMiles,
           duration: version.recorded.durationSeconds,
           pending: false,
+          manualFeedback: manualDetails
+            ? {
+                rpe: manualDetails.rpe,
+                notes: version.recorded.note ?? manualDetails.note,
+              }
+            : undefined,
           canMerge: version.sources.every(({ kind }) => kind === "manual"),
         },
       ];
@@ -54,6 +62,7 @@ export function fitReviewDuplicates(
               distance: command.recorded.distanceMiles,
               duration: command.recorded.durationSeconds,
               pending: true,
+              manualFeedback: undefined,
               canMerge: false,
             },
           ]
@@ -75,6 +84,9 @@ export function fitReviewDuplicates(
           journal?.actualDistanceMiles ?? activity?.distanceMiles ?? null,
         duration: journal?.durationSeconds ?? activity?.durationSeconds ?? null,
         pending: false,
+        manualFeedback: journal
+          ? { rpe: journal.rpe, notes: journal.note }
+          : undefined,
         canMerge: journal !== undefined,
       };
     }),

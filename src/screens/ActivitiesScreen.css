@@ -80,3 +80,16 @@
 .fit-group-recordings label {
   overflow-wrap: anywhere;
 }
+
+.fit-feedback-recording {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fit-feedback-inclusion {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
