@@ -12,14 +12,12 @@ import {
 
 export function FitDuplicateChoices({
   candidates,
-  recording,
-  fileName,
+  recordings,
   decisions,
   onDecision,
 }: {
   candidates: ReturnType<typeof fitReviewDuplicates>;
-  recording: FitSourceActivity;
-  fileName: string;
+  recordings: { recording: FitSourceActivity; title: string }[];
   decisions: FitDuplicateDecisions;
   onDecision: (id: string, decision: FitDuplicateDecision) => void;
 }) {
@@ -49,15 +47,20 @@ export function FitDuplicateChoices({
                   </div>
                 </div>
                 <div>
-                  <strong>{fileName}</strong>
-                  <div>
-                    {formatRecordedMiles(
-                      recording.distanceMeters > 0
-                        ? recording.distanceMeters / 1609.344
-                        : null,
-                    )}{" "}
-                    · {formatDuration(recording.durationSeconds)}
-                  </div>
+                  {recordings.map(({ recording, title }) => (
+                    <div key={recording.id}>
+                      <strong>{title}</strong>
+                      <div>
+                        {formatRecordedMiles(
+                          recording.distanceMeters > 0
+                            ? recording.distanceMeters / 1609.344
+                            : null,
+                        )}
+                        {" · "}
+                        {formatDuration(recording.durationSeconds)}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
               {pending && (

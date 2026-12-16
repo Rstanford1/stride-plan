@@ -78,7 +78,7 @@ it("keeps deferred matches separate and exposes legacy manual evidence for an ex
     ],
   };
   const original = structuredClone(data);
-  const candidates = fitReviewDuplicates(data, recording, null);
+  const candidates = fitReviewDuplicates(data, [recording], null);
   expect(candidates).toMatchObject([
     { id: "pending:deferred", pending: true, canMerge: false, distance: 6 },
     {

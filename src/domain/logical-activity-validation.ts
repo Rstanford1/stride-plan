@@ -1,4 +1,7 @@
-import { fitReviewRoles } from "./logical-activity";
+import {
+  fitReviewRoles,
+  shoeAllocationMatchesDistance,
+} from "./logical-activity";
 import { z } from "zod";
 import type { LogicalActivityState } from "./logical-activity";
 import { journalSchema } from "./journal-schema";
@@ -83,7 +86,13 @@ const recorded = z
       .object({
         recordings: z
           .array(
-            z.object({ activityId: id, role: z.enum(fitReviewRoles) }).strict(),
+            z
+              .object({
+                activityId: id,
+                role: z.enum(fitReviewRoles),
+                shoeId: id.optional(),
+              })
+              .strict(),
           )
           .min(1),
         rpe: z.number().int().min(1).max(10).nullable(),
@@ -95,15 +104,7 @@ const recorded = z
   .refine((value) => {
     const ids = value.shoeAllocations.map((entry) => entry.shoeId);
     return (
-      new Set(ids).size === ids.length &&
-      (!ids.length ||
-        (value.distanceMiles !== null &&
-          Math.abs(
-            value.shoeAllocations.reduce(
-              (sum, entry) => sum + entry.distanceMiles,
-              0,
-            ) - value.distanceMiles,
-          ) < 1e-6))
+      new Set(ids).size === ids.length && shoeAllocationMatchesDistance(value)
     );
   });
 const receipt = z

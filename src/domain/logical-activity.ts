@@ -49,10 +49,39 @@ export interface RecordedValues {
   shoeAllocations: { shoeId: string; distanceMiles: number }[];
   manualEntry?: JournalEntry;
   fitReview?: {
-    recordings: { activityId: string; role: FitReviewRole }[];
+    recordings: { activityId: string; role: FitReviewRole; shoeId?: string }[];
     rpe: number | null;
   };
 }
+export function shoeAllocationMatchesDistance(
+  values: Pick<
+    RecordedValues,
+    "distanceMiles" | "shoeAllocations" | "fitReview"
+  >,
+): boolean {
+  const group = values.fitReview?.recordings;
+  if (group && group.length > 1) {
+    const assignedShoes = new Set(
+      group.flatMap(({ shoeId }) => (shoeId ? [shoeId] : [])),
+    );
+    if (
+      assignedShoes.size !== values.shoeAllocations.length ||
+      values.shoeAllocations.some(({ shoeId }) => !assignedShoes.has(shoeId))
+    )
+      return false;
+  }
+  if (!values.shoeAllocations.length) return true;
+  if (values.distanceMiles === null) return false;
+  const allocated = values.shoeAllocations.reduce(
+    (sum, item) => sum + item.distanceMiles,
+    0,
+  );
+  const difference = allocated - values.distanceMiles;
+  return (values.fitReview?.recordings.length ?? 0) > 1
+    ? difference <= 1e-6
+    : Math.abs(difference) <= 1e-6;
+}
+
 export interface ActivityVersion {
   revision: number;
   assignedDate: string;
@@ -305,17 +334,8 @@ function validate(command: ConfirmationCommand) {
     )
   )
     throw new Error("Invalid shoe allocations.");
-  if (
-    values.shoeAllocations.length &&
-    (values.distanceMiles === null ||
-      Math.abs(
-        values.shoeAllocations.reduce(
-          (sum, item) => sum + item.distanceMiles,
-          0,
-        ) - values.distanceMiles,
-      ) > 1e-6)
-  )
-    throw new Error("Shoe allocations must equal the recorded distance.");
+  if (!shoeAllocationMatchesDistance(values))
+    throw new Error("Shoe allocations do not match the recorded distance.");
 }
 /** Conservative duplicate candidates. Evidence with unknown start times is never ruled out. */
 export function prepareConfirmation(
