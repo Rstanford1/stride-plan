@@ -1,3 +1,4 @@
+import { fitReviewRoles } from "./logical-activity";
 import { z } from "zod";
 import type { LogicalActivityState } from "./logical-activity";
 import { journalSchema } from "./journal-schema";
@@ -78,6 +79,17 @@ const recorded = z
         .strict(),
     ),
     manualEntry: journalSchema.optional(),
+    fitReview: z
+      .object({
+        recordings: z
+          .array(
+            z.object({ activityId: id, role: z.enum(fitReviewRoles) }).strict(),
+          )
+          .min(1),
+        rpe: z.number().int().min(1).max(10).nullable(),
+      })
+      .strict()
+      .optional(),
   })
   .strict()
   .refine((value) => {
@@ -241,6 +253,20 @@ export function validateLogicalActivityState(
         )
       )
         throw new Error("Missing manual source evidence.");
+      const reviewedFit = item.recorded.fitReview?.recordings;
+      if (
+        reviewedFit &&
+        (new Set(reviewedFit.map(({ activityId }) => activityId)).size !==
+          reviewedFit.length ||
+          reviewedFit.some(
+            ({ activityId }) =>
+              !item.sources.some(
+                (source) =>
+                  source.kind === "fit" && source.activityId === activityId,
+              ),
+          ))
+      )
+        throw new Error("Invalid FIT review source association.");
       if (
         current.size !== item.sources.length ||
         [...previous].some(

@@ -31,6 +31,14 @@ export type ActivityEvidence =
       timezone: string | null;
     };
 
+export const fitReviewRoles = [
+  "warm-up",
+  "work",
+  "cooldown",
+  "strides",
+] as const;
+export type FitReviewRole = (typeof fitReviewRoles)[number];
+
 export interface RecordedValues {
   distanceMiles: number | null;
   durationSeconds: number | null;
@@ -40,6 +48,10 @@ export interface RecordedValues {
   replacementDescription?: string;
   shoeAllocations: { shoeId: string; distanceMiles: number }[];
   manualEntry?: JournalEntry;
+  fitReview?: {
+    recordings: { activityId: string; role: FitReviewRole }[];
+    rpe: number | null;
+  };
 }
 export interface ActivityVersion {
   revision: number;
@@ -259,6 +271,20 @@ function validate(command: ConfirmationCommand) {
       ))
   )
     throw new Error("Manual entry does not match its original source.");
+  if (
+    values.fitReview &&
+    (!values.fitReview.recordings.length ||
+      new Set(values.fitReview.recordings.map(({ activityId }) => activityId))
+        .size !== values.fitReview.recordings.length ||
+      values.fitReview.recordings.some(
+        ({ activityId, role }) => !activityId || !fitReviewRoles.includes(role),
+      ) ||
+      (values.fitReview.rpe !== null &&
+        (!Number.isInteger(values.fitReview.rpe) ||
+          values.fitReview.rpe < 1 ||
+          values.fitReview.rpe > 10)))
+  )
+    throw new Error("Invalid FIT review feedback.");
   for (const number of [
     values.distanceMiles,
     values.durationSeconds,

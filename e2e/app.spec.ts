@@ -568,6 +568,12 @@ test("carries FIT review through Feedback and safely previews confirmation", asy
     await expect(
       dialog.getByRole("heading", { name: "Confirm preview" }),
     ).toBeFocused();
+    await expect(
+      dialog.getByRole("button", { name: "Confirm activity" }),
+    ).toBeDisabled();
+    await expect(
+      dialog.getByText(/original FIT file must be verified/),
+    ).toBeVisible();
     await expect(dialog.getByText("Felt steady throughout")).toBeVisible();
     await expect(
       dialog.getByText("Shortened the final interval"),

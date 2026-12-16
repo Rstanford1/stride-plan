@@ -1056,6 +1056,17 @@ This increment previews proposed changes. Durable confirmation, treadmill
 corrections, phase-level review, and the unresolved RPE recency rule are tracked
 separately.
 
+#### Durable single-recording FIT confirmation
+
+The approved Confirm stage uses the verified FIT source and the existing atomic
+logical activity command. This increment confirms one included FIT recording,
+including explicit Keep Both decisions. Linked outcomes require a work
+recording and the session's scheduled date. Persist the source role, optional
+RPE, notes, and any supported shoe distance. Acknowledge only after the
+repository confirms the saved snapshot. Retry an uncertain save with the
+original command. Return to Needs Review and focus the next unresolved
+preview. Group confirmation and duplicate merges remain previewable.
+
 #### Validation and confirmation
 
 - Confirmation explains and blocks duplicate decisions that remain unresolved, multiple or missing primaries, missing roles, required shoes not assigned, overlapping/invalid/unallocated segments, implausible-date matches, incoherent bundle associations, and material differences from the original prescription.

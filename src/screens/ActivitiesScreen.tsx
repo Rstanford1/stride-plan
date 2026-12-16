@@ -198,6 +198,16 @@ function ActivityHistory({
               <dt>Source</dt>
               <dd>{selected.sources || "Unavailable"}</dd>
             </div>
+            {recorded.fitReview && (
+              <div>
+                <dt>Effort (RPE)</dt>
+                <dd>
+                  {recorded.fitReview.rpe == null
+                    ? "Not recorded"
+                    : `${recorded.fitReview.rpe}/10`}
+                </dd>
+              </div>
+            )}
             {recorded.shoeAllocations.length > 0 && (
               <div>
                 <dt>Shoes</dt>

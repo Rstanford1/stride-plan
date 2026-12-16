@@ -9,9 +9,12 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
 ## Current queue
 
-| Work                             | Where to resume                        | Next decision or criterion                                                                                                               |
-| -------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| FIT Feedback and Confirm preview | `codex/fit-review-feedback` and its PR | Verify draft feedback and preview. Continue with verified-source confirmation, retries, and durable projections for each supported case. |
+| Work                     | Where to resume                       | Next decision or criterion                                                                                                                  |
+| ------------------------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Durable FIT confirmation | `codex/fit-review-confirm` and its PR | Verify a single recording, explicit Keep Both decisions, and replay of an uncertain reply. Continue with safe group and merge confirmation. |
+
+FIT Feedback and Confirm preview [#48](https://github.com/Rstanford1/stride-plan/pull/48)
+merged as `93120fd`. Chromium and Windows Rust CI passed on the PR head.
 
 FIT Match and Group [#47](https://github.com/Rstanford1/stride-plan/pull/47)
 merged as `a4776ec`. Chromium and Windows Rust CI passed on the PR head.

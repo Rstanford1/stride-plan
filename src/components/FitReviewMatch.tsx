@@ -1,4 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { prepareFitReviewConfirmation } from "../data/fit-review-confirmation";
+import type { DurableConfirmationResult } from "../data/logical-activity-service";
+import type {
+  ConfirmationCommand,
+  FitReviewRole,
+} from "../domain/logical-activity";
 import { fitReviewMatches } from "../domain/fit-review-match";
 import type { AppData, FitSourceActivity } from "../domain/types";
 import { formatDate, formatPrescription } from "../utils/format";
@@ -11,7 +17,14 @@ import {
   FitReviewFeedback,
 } from "./FitReviewFeedback";
 import type { FitFeedbackDraft } from "./FitReviewFeedback";
-import type { FitGroupRoles } from "./FitReviewGroup";
+import type { FitGroupRole, FitGroupRoles } from "./FitReviewGroup";
+
+const savedRoles: Record<FitGroupRole, FitReviewRole> = {
+  "Warm-up": "warm-up",
+  Work: "work",
+  Cooldown: "cooldown",
+  Strides: "strides",
+};
 
 const emptyFeedback: FitFeedbackDraft = {
   rpe: null,
@@ -27,11 +40,17 @@ export function FitReviewMatch({
   recording,
   availableRecordings,
   onClose,
+  confirm,
+  onBusyChange,
+  onConfirmed,
 }: {
   data: AppData;
   recording: FitSourceActivity;
   availableRecordings: FitSourceActivity[];
   onClose: () => void;
+  confirm: (command: ConfirmationCommand) => Promise<DurableConfirmationResult>;
+  onBusyChange: (busy: boolean) => void;
+  onConfirmed: () => void;
 }) {
   const [trainingDate, setTrainingDate] = useState(recording.localDate ?? "");
   const [association, setAssociation] = useState("");
@@ -41,6 +60,11 @@ export function FitReviewMatch({
     "Match" | "Group" | "Feedback" | "Confirm preview"
   >("Match");
   const [feedback, setFeedback] = useState(emptyFeedback);
+  const pendingConfirmation = useRef<ConfirmationCommand | null>(null);
+  const savingRef = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [retry, setRetry] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const source = data.fitSources.find((item) => item.id === recording.sourceId);
   const { candidates, suggestion } = fitReviewMatches(
@@ -89,6 +113,63 @@ export function FitReviewMatch({
     ({ id }) => decisions[id] === "merge",
   )?.manualFeedback;
   const sessionTitle = session?.title ?? "Unplanned activity";
+  if (saving || retry) activeStage = "Confirm preview";
+  const role = groupRoles[recording.id];
+  const prepared =
+    activeStage === "Confirm preview" && role
+      ? prepareFitReviewConfirmation(data, recording, {
+          ...feedback,
+          assignedDate: trainingDate,
+          plannedSessionId: session?.id ?? null,
+          role: savedRoles[role],
+          includedCount: feedbackRecordings.filter(
+            ({ recording }) => !feedback.excluded[recording.id],
+          ).length,
+          decisions,
+          shoeId: feedback.shoes[recording.id],
+        })
+      : undefined;
+
+  async function saveReview() {
+    if (savingRef.current) return;
+    const existing = pendingConfirmation.current;
+    if (!existing && (!prepared || "issue" in prepared)) return;
+    savingRef.current = true;
+    onBusyChange(true);
+    setSaving(true);
+    setNotice("");
+    let saved = false;
+    try {
+      const command =
+        existing ??
+        (prepared && "command" in prepared ? prepared.command() : undefined);
+      if (!command) return;
+      pendingConfirmation.current = command;
+      const result = await confirm(command);
+      pendingConfirmation.current = null;
+      setRetry(false);
+      saved = result.status === "confirmed";
+      if (!saved)
+        setNotice(
+          result.status === "exact-duplicate"
+            ? "This recording already belongs to a confirmed activity."
+            : "The review needs updated duplicate decisions. Return to Match to check the available evidence.",
+        );
+    } catch (error) {
+      setRetry(pendingConfirmation.current !== null);
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : "The activity could not be confirmed. Retry to verify the save.",
+      );
+    } finally {
+      savingRef.current = false;
+      onBusyChange(false);
+      setSaving(false);
+    }
+    if (saved) onConfirmed();
+  }
+
   useEffect(() => heading.current?.focus(), [activeStage]);
 
   function resetDecisions() {
@@ -111,13 +192,23 @@ export function FitReviewMatch({
           }))}
           draft={feedback}
           manualFeedback={manualFeedback}
-          onBack={() => setStage("Feedback")}
+          onBack={() => {
+            setNotice("");
+            setStage("Feedback");
+          }}
           onClose={onClose}
           planned={!!session}
           recordings={feedbackRecordings}
           sessionTitle={sessionTitle}
           shoes={data.shoes}
           trainingDateLabel={formatDate(trainingDate, { year: "numeric" })}
+          onConfirm={() => void saveReview()}
+          confirmationIssue={
+            prepared && "issue" in prepared ? prepared.issue : undefined
+          }
+          saving={saving}
+          retry={retry}
+          notice={notice}
         />
       ) : activeStage === "Feedback" ? (
         <FitReviewFeedback

@@ -1,8 +1,10 @@
+import type { ConfirmationCommand } from "../domain/logical-activity";
 import {
   cleanup,
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -10,7 +12,11 @@ import { createInitialData } from "../domain/seed";
 import { applyConfirmation } from "../domain/logical-activity";
 import { NeedsReviewScreen } from "./NeedsReviewScreen";
 
-const context = vi.hoisted(() => ({ data: {} }));
+const context = vi.hoisted(() => ({
+  data: {},
+  confirmLogicalActivity:
+    vi.fn<(request: ConfirmationCommand) => Promise<unknown>>(),
+}));
 vi.mock("../data/app-context", () => ({ useAppData: () => context }));
 vi.mock("../components/Modal", () => ({
   Modal: ({ children }: { children: React.ReactNode }) => (
@@ -137,4 +143,94 @@ it("previews each deferred entry and opens only the draft selected for review", 
   expect(
     within(screen.getByRole("dialog")).getByText("Draft second"),
   ).toBeVisible();
+});
+
+it("returns to the next preview only after confirming and retries the original command", async () => {
+  const data = createInitialData();
+  const date = "2026-11-04";
+  const time = `${date}T12:00:00Z`;
+  data.fitSources = ["first", "second"].map((id, index) => ({
+    id,
+    sourceHash: String(index + 1).repeat(64),
+    originalFileName: `${id}.fit`,
+    byteLength: 100,
+    importedAt: time,
+    decoderId: "test",
+    decoderVersion: "1",
+    preservationStatus: "verified",
+  }));
+  data.fitSourceActivities = data.fitSources.map(({ id }) => ({
+    id: `${id}-run`,
+    sourceId: id,
+    sourceIndex: 0,
+    occurredAt: time,
+    localDate: date,
+    sport: "running",
+    distanceMeters: 8046.72,
+    durationSeconds: 2400,
+    recordCount: 0,
+    laps: [],
+    samples: [],
+  }));
+  context.data = data;
+  context.confirmLogicalActivity.mockReset();
+  context.confirmLogicalActivity.mockRejectedValueOnce(
+    new Error("Receipt unavailable"),
+  );
+  context.confirmLogicalActivity.mockImplementationOnce(async (request) => {
+    const saved = applyConfirmation(
+      { activities: [], commands: [] },
+      request,
+      time,
+    );
+    if (saved.status !== "confirmed") throw new Error("Expected confirmation");
+    data.logicalActivities = saved.state;
+    return { status: "confirmed", receipt: saved.receipt };
+  });
+  render(<NeedsReviewScreen />);
+  fireEvent.click(screen.getByRole("button", { name: /^Review$/ }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Planned session" }), {
+    target: { value: "unplanned" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Continue to Group" }));
+  fireEvent.change(screen.getByRole("combobox", { name: /first\.fit/ }), {
+    target: { value: "Work" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Continue to Feedback" }));
+  fireEvent.change(screen.getByRole("combobox", { name: /^Effort/ }), {
+    target: { value: "6" },
+  });
+  fireEvent.change(screen.getByRole("combobox", { name: /^Shoes for first/ }), {
+    target: { value: "shoe-daily-trainer" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Preview confirmation" }));
+  fireEvent.click(screen.getByRole("button", { name: "Confirm activity" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Receipt unavailable",
+  );
+  expect(screen.getByRole("button", { name: /first\.fit/ })).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Back to Feedback" }),
+  ).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Retry confirmation" }));
+
+  expect(await screen.findByText("Activity confirmed.")).toHaveAttribute(
+    "role",
+    "status",
+  );
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByRole("button", { name: /first\.fit/ })).toBeNull();
+  const next = screen.getByRole("button", { name: /second\.fit/ });
+  expect(next).toHaveAttribute("aria-pressed", "true");
+  await waitFor(() => expect(next).toHaveFocus());
+  const [first, retry] = context.confirmLogicalActivity.mock.calls;
+  expect(retry[0]).toBe(first[0]);
+  expect(first[0].recorded).toMatchObject({
+    fitReview: {
+      recordings: [{ activityId: "first-run", role: "work" }],
+      rpe: 6,
+    },
+    shoeAllocations: [{ shoeId: "shoe-daily-trainer", distanceMiles: 5 }],
+  });
 });
