@@ -26,11 +26,13 @@ const sourceLabel: Record<ActivityEvidence["kind"], string> = {
 export function ActivitiesScreen({
   view,
   onViewChange,
+  initialActivityId,
 }: {
   view: ActivitiesView;
   onViewChange: (view: ActivitiesView) => void;
+  initialActivityId?: string;
 }) {
-  const [selectedId, setSelectedId] = useState<string>();
+  const [selectedId, setSelectedId] = useState(initialActivityId);
   return (
     <>
       <div className="training-nav screen">
