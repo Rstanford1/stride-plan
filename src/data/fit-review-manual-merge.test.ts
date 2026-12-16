@@ -6,12 +6,15 @@ import {
 } from "../domain/logical-activity-accounting";
 import { createInitialData } from "../domain/seed";
 import { createFitFixture } from "../test/fit-fixture";
-import { prepareFitReviewConfirmation } from "./fit-review-confirmation";
+import {
+  clearFitShoe,
+  prepareFitReviewConfirmation,
+} from "./fit-review-confirmation";
 import { MemoryFitSourceStore } from "./fit-source-store";
 import { manualEvidence } from "./logical-activity-evidence";
 import { BrowserRepository, STORAGE_KEY } from "./repository";
 
-it("merges into the confirmed manual revision with one plan and shoe credit", async () => {
+async function mergeFixture(legacy = false) {
   const data = createInitialData();
   const date = "2026-11-24";
   const occurredAt = `${date}T12:00:00Z`;
@@ -55,6 +58,21 @@ it("merges into the confirmed manual revision with one plan and shoe credit", as
     samples: [],
   };
   data.fitSourceActivities = [recording];
+  const manual = {
+    id: "original-manual",
+    sessionId: session.id,
+    date,
+    updatedAt: occurredAt,
+    actualDistanceMiles: 4,
+    durationSeconds: 2400,
+    shoeId,
+    rpe: 6,
+    note: "Felt steady",
+  };
+  if (legacy) {
+    data.journals = [manual];
+    data.shoes.find(({ id }) => id === shoeId)!.mileageMiles = 8;
+  }
   const values = new Map([[STORAGE_KEY, JSON.stringify(data)]]);
   const storage = {
     getItem: (key: string) => values.get(key) ?? null,
@@ -67,17 +85,35 @@ it("merges into the confirmed manual revision with one plan and shoe credit", as
   };
   const repository = new BrowserRepository(storage, sources);
   await repository.load();
-  const manual = {
-    id: "original-manual",
-    sessionId: session.id,
+  return {
+    data,
     date,
-    updatedAt: occurredAt,
-    actualDistanceMiles: 4,
-    durationSeconds: 2400,
+    session,
     shoeId,
-    rpe: 6,
-    note: "Felt steady",
+    bytes,
+    sourceHash,
+    sources,
+    recording,
+    storage,
+    repository,
+    manual,
   };
+}
+
+it("merges into the confirmed manual revision with one plan and shoe credit", async () => {
+  const {
+    data,
+    date,
+    session,
+    shoeId,
+    bytes,
+    sourceHash,
+    sources,
+    recording,
+    storage,
+    repository,
+    manual,
+  } = await mergeFixture();
   const first = await repository.confirmLogicalActivity({
     commandId: "manual-confirmation",
     activityId: "existing-run",
@@ -160,3 +196,84 @@ it("merges into the confirmed manual revision with one plan and shoe credit", as
   expect(reopened.sessions).toEqual(data.sessions);
   expect(await sources.read(sourceHash)).toEqual(bytes);
 });
+
+it.each([
+  ["included", 9],
+  ["excluded", 13],
+] as const)(
+  "merges a legacy journal with previous shoe mileage %s",
+  async (choice, expectedMileage) => {
+    const {
+      data,
+      date,
+      session,
+      shoeId,
+      bytes,
+      sourceHash,
+      sources,
+      recording,
+      storage,
+      repository,
+      manual,
+    } = await mergeFixture(true);
+    const candidateId = `journal:${manual.id}`;
+    const draft = {
+      recordings: [{ recording, role: "work" as const }],
+      assignedDate: date,
+      plannedSessionId: session.id,
+      decisions: { [candidateId]: "merge" as const },
+      rpe: null,
+      notes: "",
+      outcome: "completed" as const,
+      modification: "",
+    };
+    expect(prepareFitReviewConfirmation(data, draft)).toMatchObject({
+      issue: expect.stringContaining("already in the shoe total"),
+    });
+    const reviewed = {
+      ...draft,
+      legacyShoeDecisions: { [candidateId]: choice },
+    };
+    if (choice === "included") {
+      const insufficient = structuredClone(data);
+      insufficient.shoes.find(({ id }) => id === shoeId)!.mileageMiles = 3;
+      expect(
+        prepareFitReviewConfirmation(insufficient, reviewed),
+      ).toMatchObject({
+        issue: expect.stringContaining("available shoe balance"),
+      });
+      expect(
+        prepareFitReviewConfirmation(data, {
+          ...reviewed,
+          recordings: [{ ...draft.recordings[0], shoeId: clearFitShoe }],
+        }),
+      ).toMatchObject({
+        historicalCredit: { shoeId, distanceMiles: 4 },
+        preview: { shoeAllocations: [] },
+      });
+    }
+    const prepared = prepareFitReviewConfirmation(data, reviewed);
+    if ("issue" in prepared) throw new Error(prepared.issue);
+    expect(prepared.historicalCredit).toEqual(
+      choice === "included" ? { shoeId, distanceMiles: 4 } : undefined,
+    );
+    const request = prepared.command();
+    expect(request.legacyDuplicateDecisions).toEqual([
+      { candidateId, decision: "merge" },
+    ]);
+    const saved = await repository.confirmLogicalActivity(request);
+    expect(saved.result.status).toBe("confirmed");
+    expect((await repository.confirmLogicalActivity(request)).result).toEqual(
+      saved.result,
+    );
+    const reopened = await new BrowserRepository(storage, sources).load();
+    expect(logicalActivityCredits(reopened.logicalActivities)).toHaveLength(1);
+    expect(projectShoeMileage(reopened)).toMatchObject({ unresolved: [] });
+    expect(projectShoeMileage(reopened).totals.get(shoeId)).toBe(
+      expectedMileage,
+    );
+    expect(reopened.journals).toEqual([manual]);
+    expect(reopened.sessions).toEqual(data.sessions);
+    expect(await sources.read(sourceHash)).toEqual(bytes);
+  },
+);

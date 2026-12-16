@@ -1089,6 +1089,17 @@ blank. Replace the previous credit through the existing revision command
 and acknowledge only after the updated activity is durable. Legacy manual
 journals use the separate historical attribution review increment.
 
+#### Merge a verified FIT recording with a legacy manual journal
+
+An explicit legacy Merge retains the original journal as source evidence
+and uses the FIT recording for the logical activity’s recorded metrics.
+Retain the journal date and association. For a journal with shoes, require
+an explicit choice about whether the older mileage is already in the saved
+shoe total. The confirmation preview shows the previously credited mileage
+to remove and the replacement FIT shoe distance. Bound the historical
+deduction by the remaining saved balance and acknowledge only after the
+existing atomic confirmation completes.
+
 #### Validation and confirmation
 
 - Confirmation explains and blocks duplicate decisions that remain unresolved, multiple or missing primaries, missing roles, required shoes not assigned, overlapping/invalid/unallocated segments, implausible-date matches, incoherent bundle associations, and material differences from the original prescription.

@@ -445,6 +445,7 @@ test("carries FIT review through Feedback and safely previews confirmation", asy
       date: session.scheduledDate,
       updatedAt: occurredAt,
       actualDistanceMiles: 5,
+      shoeId: "shoe-daily-trainer",
       rpe: 4,
       note: "Original manual feedback",
     },
@@ -502,6 +503,17 @@ test("carries FIT review through Feedback and safely previews confirmation", asy
     await expect(next).toBeDisabled();
     const choice = width === 680 ? keep : merge;
     await choice.check();
+    if (width === 1366) {
+      const oldCredit = dialog.getByRole("group", {
+        name: "Previous shoe mileage",
+      });
+      await expect(next).toBeDisabled();
+      await expect(oldCredit.getByRole("radio", { checked: true })).toHaveCount(
+        0,
+      );
+      await oldCredit.getByRole("radio", { name: /Never added/ }).check();
+    }
+
     await next.press("Enter");
     await expect(
       dialog.getByRole("heading", { name: "Group", exact: true }),

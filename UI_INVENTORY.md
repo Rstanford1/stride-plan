@@ -97,9 +97,9 @@ Source: `src/screens/PlanScreen.tsx`, `PlanEditForm`, `RunEntryForm`, `StatusBad
 
 FIT Activity Review is in **Testing**. Confirm supports verified single
 recordings and non-overlapping groups. Explicit Keep Both preserves separate
-credit. A verified FIT recording can also merge into a confirmed manual
-activity and retain manual feedback. Legacy merges, installed Windows
-interaction and owner acceptance remain open.
+credit. Merge supports one FIT recording and manual source, with an explicit
+historical shoe decision for legacy journals. FIT correction, installed
+Windows interaction and owner acceptance remain open.
 
 Source: `src/screens/ActivityReviewScreen.tsx`.
 

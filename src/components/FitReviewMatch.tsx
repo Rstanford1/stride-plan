@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { manualEvidence } from "../data/logical-activity-evidence";
 import { prepareFitReviewConfirmation } from "../data/fit-review-confirmation";
 import type { DurableConfirmationResult } from "../data/logical-activity-service";
 import type {
@@ -12,8 +13,12 @@ import { FitDuplicateChoices } from "./FitDuplicateChoices";
 import {
   confirmedManualFitMerge,
   fitReviewDuplicates,
+  legacyManualFitMerge,
 } from "../data/fit-review-duplicates";
-import type { FitDuplicateDecisions } from "../data/fit-review-duplicates";
+import type {
+  FitDuplicateDecisions,
+  LegacyShoeDecisions,
+} from "../data/fit-review-duplicates";
 import { FitReviewGroup, nearbyFitReviewRecordings } from "./FitReviewGroup";
 import {
   FitReviewConfirmationPreview,
@@ -58,6 +63,8 @@ export function FitReviewMatch({
   const [trainingDate, setTrainingDate] = useState(recording.localDate ?? "");
   const [association, setAssociation] = useState("");
   const [decisions, setDecisions] = useState<FitDuplicateDecisions>({});
+  const [legacyShoeDecisions, setLegacyShoeDecisions] =
+    useState<LegacyShoeDecisions>({});
   const [groupRoles, setGroupRoles] = useState<FitGroupRoles>({});
   const [stage, setStage] = useState<
     "Match" | "Group" | "Feedback" | "Confirm preview"
@@ -100,20 +107,34 @@ export function FitReviewMatch({
   )
     ? included
     : [{ recording, title: fileName }, ...included];
-  const possibleDuplicates = fitReviewDuplicates(
+  const initialDuplicates = fitReviewDuplicates(
     data,
     duplicateSources.map(({ recording }) => recording),
     associationCandidate?.session.id ?? null,
   );
-  const mergeId = possibleDuplicates.find(
+  const mergeId = initialDuplicates.find(
     ({ id }) => decisions[id] === "merge",
   )?.id;
   const confirmedMerge = mergeId
     ? confirmedManualFitMerge(data, mergeId)
     : undefined;
+  const legacyMerge = mergeId ? legacyManualFitMerge(data, mergeId) : undefined;
+  const manualSources =
+    confirmedMerge?.version.sources ??
+    (legacyMerge ? [manualEvidence(legacyMerge)] : []);
+  const possibleDuplicates = manualSources.length
+    ? fitReviewDuplicates(
+        data,
+        duplicateSources.map(({ recording }) => recording),
+        associationCandidate?.session.id ?? null,
+        manualSources,
+      )
+    : initialDuplicates;
+  const retainedShoe = confirmedMerge?.shoeId ?? legacyMerge?.shoeId;
   const canRetainSession = (id: string) =>
-    confirmedMerge?.version.plannedSessionId === id &&
-    confirmedMerge.version.assignedDate === trainingDate;
+    (confirmedMerge?.version.plannedSessionId === id &&
+      confirmedMerge.version.assignedDate === trainingDate) ||
+    (legacyMerge?.sessionId === id && legacyMerge.date === trainingDate);
   const session =
     associationCandidate &&
     (!associationCandidate.claimed ||
@@ -126,6 +147,7 @@ export function FitReviewMatch({
   const associated = trainingDate && (association === "unplanned" || session);
   const matched =
     associated &&
+    (!legacyMerge?.shoeId || (mergeId && legacyShoeDecisions[mergeId])) &&
     possibleDuplicates.every(
       ({ id }) => decisions[id] === "merge" || decisions[id] === "keep-both",
     );
@@ -151,6 +173,7 @@ export function FitReviewMatch({
           assignedDate: trainingDate,
           plannedSessionId: session?.id ?? null,
           decisions,
+          legacyShoeDecisions,
         })
       : undefined;
 
@@ -201,6 +224,7 @@ export function FitReviewMatch({
 
   function resetDecisions() {
     setDecisions({});
+    setLegacyShoeDecisions({});
     setGroupRoles({});
     setFeedback(emptyFeedback);
   }
@@ -247,6 +271,11 @@ export function FitReviewMatch({
             setNotice("");
             setStage("Match");
           }}
+          historicalCredit={
+            prepared && "preview" in prepared
+              ? prepared.historicalCredit
+              : undefined
+          }
           saving={saving}
           retry={retry}
           notice={notice}
@@ -267,9 +296,7 @@ export function FitReviewMatch({
           planned={!!session}
           recordings={feedbackRecordings}
           shoes={data.shoes}
-          retainedShoe={
-            data.shoes.find(({ id }) => id === confirmedMerge?.shoeId)?.name
-          }
+          retainedShoe={data.shoes.find(({ id }) => id === retainedShoe)?.name}
         />
       ) : activeStage === "Group" ? (
         <FitReviewGroup
@@ -337,8 +364,12 @@ export function FitReviewMatch({
                 const selected = event.target.value;
                 setAssociation(selected);
                 resetDecisions();
-                if (mergeId && canRetainSession(selected))
+                if (mergeId && canRetainSession(selected)) {
                   setDecisions({ [mergeId]: "merge" });
+                  setLegacyShoeDecisions({
+                    [mergeId]: legacyShoeDecisions[mergeId],
+                  });
+                }
               }}
               disabled={!trainingDate}
             >
@@ -365,6 +396,14 @@ export function FitReviewMatch({
           )}
           {source && (
             <FitDuplicateChoices
+              legacyShoeDecisions={legacyShoeDecisions}
+              shoes={data.shoes}
+              onLegacyShoeDecision={(id, choice) =>
+                setLegacyShoeDecisions((current) => ({
+                  ...current,
+                  [id]: choice,
+                }))
+              }
               candidates={possibleDuplicates}
               recordings={duplicateSources}
               decisions={decisions}

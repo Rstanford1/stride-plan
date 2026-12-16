@@ -1,9 +1,17 @@
-import { fitConfirmation, fitEvidence } from "./logical-activity-evidence";
+import {
+  fitConfirmation,
+  fitEvidence,
+  manualEvidence,
+} from "./logical-activity-evidence";
 import {
   confirmedManualFitMerge,
   fitReviewDuplicates,
+  legacyManualFitMerge,
 } from "./fit-review-duplicates";
-import type { FitDuplicateDecisions } from "./fit-review-duplicates";
+import type {
+  FitDuplicateDecisions,
+  LegacyShoeDecisions,
+} from "./fit-review-duplicates";
 import { fitReviewMatches } from "../domain/fit-review-match";
 import type {
   ConfirmationCommand,
@@ -11,6 +19,8 @@ import type {
   RecordedValues,
 } from "../domain/logical-activity";
 import type { AppData, FitSourceActivity } from "../domain/types";
+
+export const clearFitShoe = "@no-shoe";
 
 type FitReviewRecording = {
   recording: FitSourceActivity;
@@ -52,6 +62,7 @@ export function prepareFitReviewConfirmation(
     assignedDate: string;
     plannedSessionId: string | null;
     decisions: FitDuplicateDecisions;
+    legacyShoeDecisions?: LegacyShoeDecisions;
     rpe: number | null;
     notes: string;
     outcome: "" | "completed" | "modified";
@@ -59,7 +70,11 @@ export function prepareFitReviewConfirmation(
   },
 ):
   | { issue: string }
-  | { preview: RecordedValues; command: () => ConfirmationCommand } {
+  | {
+      preview: RecordedValues;
+      historicalCredit?: { shoeId: string; distanceMiles: number };
+      command: () => ConfirmationCommand;
+    } {
   const recordings = review.recordings.map(({ recording }) => recording);
   const [first, ...supporting] = recordings;
   if (!first) return { issue: "Choose at least one recording." };
@@ -80,45 +95,101 @@ export function prepareFitReviewConfirmation(
         "The recording times overlap or are incomplete. Leave recordings in the queue for separate review to confirm the rest.",
     };
 
-  const duplicates = fitReviewDuplicates(
+  const initialDuplicates = fitReviewDuplicates(
     data,
     recordings,
     review.plannedSessionId,
   );
-  if (duplicates.some(({ id }) => !review.decisions[id]))
-    return {
-      issue:
-        "Return to Match to decide the possible duplicates for these recordings.",
-    };
-  const mergeChoices = duplicates.filter(
+  const mergeChoices = initialDuplicates.filter(
     ({ id }) => review.decisions[id] === "merge",
   );
-  const merge =
-    mergeChoices.length === 1
-      ? confirmedManualFitMerge(data, mergeChoices[0].id)
-      : undefined;
+  const mergeId = mergeChoices.length === 1 ? mergeChoices[0].id : undefined;
+  const merge = mergeId ? confirmedManualFitMerge(data, mergeId) : undefined;
+  const legacy = mergeId ? legacyManualFitMerge(data, mergeId) : undefined;
+  if (mergeChoices.length && ((!merge && !legacy) || supporting.length))
+    return { issue: "This duplicate decision is available for preview only." };
+
+  const existingDate = merge?.version.assignedDate ?? legacy?.date;
+  const existingSession = merge
+    ? merge.version.plannedSessionId
+    : (legacy?.sessionId ?? null);
   if (
-    duplicates.some(({ pending }) => pending) ||
-    duplicates.some(({ id }) => review.decisions[id] === "review-later") ||
-    (mergeChoices.length && (!merge || supporting.length))
-  )
-    return {
-      issue: "This duplicate decision is available for preview only.",
-    };
-  if (
-    merge &&
-    (merge.version.assignedDate !== review.assignedDate ||
-      merge.version.plannedSessionId !== review.plannedSessionId)
+    (merge || legacy) &&
+    (existingDate !== review.assignedDate ||
+      existingSession !== review.plannedSessionId)
   )
     return {
       issue:
-        "Use the confirmed manual activity’s training date and plan association before merging.",
+        "Use the manual activity’s training date and plan association before merging.",
     };
   if (merge && merge.version.recorded.shoeAllocations.length > 1)
     return {
       issue:
         "The manual activity has split shoe credit. Review that credit before merging.",
     };
+
+  let historicalCredit:
+    { shoeId: string; distanceMiles: number } | null | undefined;
+  if (legacy?.shoeId && mergeId) {
+    const choice = review.legacyShoeDecisions?.[mergeId];
+    if (!choice)
+      return {
+        issue:
+          "Choose whether the older run’s mileage is already in the shoe total.",
+      };
+    if (choice === "included") {
+      const shoeId = legacy.shoeId;
+      const balance =
+        data.shoes.find(({ id }) => id === shoeId)?.mileageMiles ?? 0;
+      const claimed = (data.logicalActivities?.activities ?? [])
+        .flatMap((activity) => activity.versions.at(-1)?.sources ?? [])
+        .reduce(
+          (miles, source) =>
+            source.kind === "manual" &&
+            source.legacyShoeCredit?.shoeId === shoeId
+              ? miles + source.legacyShoeCredit.distanceMiles
+              : miles,
+          0,
+        );
+      if (
+        legacy.actualDistanceMiles === undefined ||
+        legacy.actualDistanceMiles > balance - claimed
+      )
+        return {
+          issue:
+            "The older mileage cannot be verified against the available shoe balance.",
+        };
+      historicalCredit = { shoeId, distanceMiles: legacy.actualDistanceMiles };
+    } else historicalCredit = null;
+  }
+  const manualSources =
+    merge?.version.sources ??
+    (legacy ? [manualEvidence(legacy, historicalCredit)] : []);
+  const duplicates = manualSources.length
+    ? fitReviewDuplicates(
+        data,
+        recordings,
+        review.plannedSessionId,
+        manualSources,
+      )
+    : initialDuplicates;
+  if (duplicates.some(({ id }) => !review.decisions[id]))
+    return {
+      issue:
+        "Return to Match to decide the possible duplicates for these recordings.",
+    };
+  if (
+    duplicates.some(
+      ({ id, pending }) => pending || review.decisions[id] === "review-later",
+    )
+  )
+    return { issue: "This duplicate decision is available for preview only." };
+  if (
+    duplicates.some(
+      ({ id }) => id !== mergeId && review.decisions[id] === "merge",
+    )
+  )
+    return { issue: "Confirm one duplicate merge at a time." };
 
   const planned = review.plannedSessionId !== null;
   const modification = review.modification.trim();
@@ -127,7 +198,7 @@ export function prepareFitReviewConfirmation(
     const available = candidates.some(
       ({ session, claimed }) =>
         session.id === review.plannedSessionId &&
-        (!claimed || !!merge) &&
+        (!claimed || !!merge || !!legacy) &&
         session.scheduledDate === review.assignedDate,
     );
     if (!available)
@@ -152,9 +223,11 @@ export function prepareFitReviewConfirmation(
     item.distanceMeters > 0 ? item.distanceMeters / 1609.344 : null,
   );
   const distance = completeSum(distances);
+  const retainedShoe = merge?.shoeId ?? legacy?.shoeId;
   const attributedRecordings = review.recordings.map((item) => ({
     ...item,
-    shoeId: item.shoeId || merge?.shoeId,
+    shoeId:
+      item.shoeId === clearFitShoe ? undefined : item.shoeId || retainedShoe,
   }));
   const shoeMiles = new Map<string, number>();
   for (const [index, { shoeId }] of attributedRecordings.entries()) {
@@ -165,7 +238,7 @@ export function prepareFitReviewConfirmation(
       miles === null ||
       !data.shoes.some(
         ({ id, retired }) =>
-          id === shoeId && (!retired || shoeId === merge?.shoeId),
+          id === shoeId && (!retired || shoeId === retainedShoe),
       )
     )
       return {
@@ -179,12 +252,13 @@ export function prepareFitReviewConfirmation(
     recordings.map(({ durationSeconds }) => durationSeconds),
   );
   const averageHr = supporting.length ? null : (first.averageHr ?? null);
+  const manualEntry = merge?.manualEntry ?? legacy;
   const note =
     review.notes.trim() ||
     merge?.version.recorded.note ||
-    merge?.manualEntry.note ||
+    manualEntry?.note ||
     null;
-  const rpe = review.rpe ?? merge?.manualEntry.rpe ?? null;
+  const rpe = review.rpe ?? manualEntry?.rpe ?? null;
   const recorded: RecordedValues = {
     distanceMiles: distance,
     durationSeconds: duration,
@@ -196,9 +270,9 @@ export function prepareFitReviewConfirmation(
           ? "completed"
           : "unplanned",
     note,
-    ...(merge && {
+    ...(manualEntry && {
       manualEntry: {
-        ...merge.manualEntry,
+        ...manualEntry,
         actualDistanceMiles: distance ?? undefined,
         durationSeconds: duration ?? undefined,
         averageHr: averageHr ?? undefined,
@@ -228,6 +302,7 @@ export function prepareFitReviewConfirmation(
   };
   return {
     preview: recorded,
+    ...(historicalCredit && { historicalCredit }),
     command() {
       const command = fitConfirmation(data, first.id, {
         commandId: crypto.randomUUID(),
@@ -241,10 +316,10 @@ export function prepareFitReviewConfirmation(
         ...supporting.map(({ id }) => fitEvidence(data, id)),
       );
       if (merge) {
-        command.sources.push(...structuredClone(merge.version.sources));
         command.expectedRevision = merge.version.revision;
         command.mergeRecordedChoice = "use-incoming";
       }
+      command.sources.push(...structuredClone(manualSources));
       command.duplicateDecisions = duplicates.flatMap(({ id }) =>
         id.startsWith("confirmed:")
           ? [
@@ -261,7 +336,13 @@ export function prepareFitReviewConfirmation(
       command.legacyDuplicateDecisions = duplicates.flatMap(({ id }) =>
         id.startsWith("confirmed:")
           ? []
-          : [{ candidateId: id, decision: "keep-both" as const }],
+          : [
+              {
+                candidateId: id,
+                decision:
+                  id === mergeId ? ("merge" as const) : ("keep-both" as const),
+              },
+            ],
       );
       return command;
     },

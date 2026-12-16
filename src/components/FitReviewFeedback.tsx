@@ -1,3 +1,4 @@
+import { clearFitShoe } from "../data/fit-review-confirmation";
 import type { FitSourceActivity, Shoe } from "../domain/types";
 import { formatDuration, formatRecordedMiles } from "../utils/format";
 import { AutoGrowTextarea, FormField } from "./FormControls";
@@ -174,6 +175,9 @@ export function FitReviewFeedback({
                       ? `Keep ${retainedShoe}`
                       : "No shoe selected"}
                   </option>
+                  {index === 0 && retainedShoe && (
+                    <option value={clearFitShoe}>No shoe</option>
+                  )}
                   {activeShoes.map((shoe) => (
                     <option key={shoe.id} value={shoe.id}>
                       {shoe.name}
@@ -223,6 +227,7 @@ export function FitReviewConfirmationPreview({
   notice,
   groupTotals,
   confirmedShoeIds,
+  historicalCredit,
   onMatch,
 }: {
   sessionTitle: string;
@@ -245,6 +250,7 @@ export function FitReviewConfirmationPreview({
     durationSeconds: number | null;
   };
   onMatch: () => void;
+  historicalCredit?: { shoeId: string; distanceMiles: number };
   confirmedShoeIds?: { activityId: string; shoeId?: string }[];
 }) {
   const rpe = draft.rpe ?? manualFeedback?.rpe;
@@ -310,6 +316,15 @@ export function FitReviewConfirmationPreview({
             </p>
           ))}
         </fieldset>
+      )}
+      {historicalCredit && (
+        <p className="full">
+          Remove {formatRecordedMiles(historicalCredit.distanceMiles)} of prior
+          credit from{" "}
+          {shoes.find(({ id }) => id === historicalCredit.shoeId)?.name ??
+            "historical shoe"}
+          .
+        </p>
       )}
       <fieldset className="full fit-group-recordings">
         <legend>Recording and shoe mileage preview</legend>
