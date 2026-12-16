@@ -1119,7 +1119,8 @@ with the snapshot and verify any referenced original plan files needed by
 those records. Credentials stay in Windows Credential Manager. Use the
 existing locked ZIP dependency and a native Save As action. Verify the copied
 SQLite database, every source, and the staged archive before publishing.
-A missing or damaged original prevents a complete export.
+Include preserved FIT originals and receipts even when retrieval has not yet
+created a journal entry. A missing or damaged original prevents a complete export.
 
 Clean-profile restore is a subsequent step of the approved contract. Validate
 the version, member paths, manifest and bytes, and show the recovery preview

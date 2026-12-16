@@ -243,8 +243,13 @@ impl PreparedBackup {
         )?;
 
         let fit = FitSourceStorage::new(self.root.clone());
+        let mut hashes = self.fit;
+        hashes.extend(
+            fit.portable_fit_hashes()
+                .map_err(|_| error("portable_source"))?,
+        );
         let mut receipts = BTreeSet::new();
-        for hash in &self.fit {
+        for hash in &hashes {
             let bytes = fit.read(hash).map_err(|_| error("portable_source"))?;
             add_member(
                 &mut zip,

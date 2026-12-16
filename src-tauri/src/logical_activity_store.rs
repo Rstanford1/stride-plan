@@ -917,6 +917,15 @@ mod tests {
                 .await
                 .is_ok());
 
+            // A Garmin retrieval can preserve source evidence without ever
+            // creating a journal row.
+            let unreviewed = b"\x0c\x20\x00\x00\x00\x00\x00\x00.FITunreviewed\x00\xff";
+            let unreviewed_hash = crate::plan_draft_store::hash(unreviewed);
+            storage.store(&unreviewed_hash, unreviewed).unwrap();
+            storage
+                .store_garmin_receipt("345", &unreviewed_hash)
+                .unwrap();
+
             let archive_path = profile.0.join("synthetic-backup.zip");
             let mut archive = fs::OpenOptions::new()
                 .read(true)
@@ -952,6 +961,18 @@ mod tests {
             let recovered = profile.0.join("complete-recovered");
             fs::create_dir(&recovered).unwrap();
             let mut archive = zip::ZipArchive::new(fs::File::open(archive_path).unwrap()).unwrap();
+            let source_base = format!("fit-sources/{}/{unreviewed_hash}", &unreviewed_hash[..2]);
+            for (path, expected) in [
+                (format!("{source_base}.fit"), unreviewed.to_vec()),
+                (
+                    format!("{source_base}.garmin-345.json"),
+                    crate::fit_source_store::garmin_receipt_bytes("345", &unreviewed_hash),
+                ),
+            ] {
+                let mut actual = Vec::new();
+                std::io::copy(&mut archive.by_name(&path).unwrap(), &mut actual).unwrap();
+                assert_eq!(actual, expected);
+            }
             let mut archived_db = archive.by_name("stride-plan.sqlite").unwrap();
             std::io::copy(
                 &mut archived_db,

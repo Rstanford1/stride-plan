@@ -254,6 +254,10 @@ pub(crate) fn garmin_receipt_bytes(activity_id: &str, source_hash: &str) -> Vec<
 }
 
 impl FitSourceStorage {
+    pub(crate) fn portable_fit_hashes(&self) -> Result<Vec<String>> {
+        self.portable_fit_hashes_inner()
+    }
+
     pub(crate) fn portable_receipt_ids(&self, source_hash: &str) -> Result<Vec<String>> {
         validate_request(CONTRACT_VERSION, source_hash)?;
         self.portable_receipt_ids_inner(source_hash)
@@ -262,6 +266,9 @@ impl FitSourceStorage {
 
 #[cfg(not(windows))]
 impl FitSourceStorage {
+    fn portable_fit_hashes_inner(&self) -> Result<Vec<String>> {
+        Err(SourceError::new(ErrorCode::StorageUnavailable))
+    }
     fn portable_receipt_ids_inner(&self, _: &str) -> Result<Vec<String>> {
         Err(SourceError::new(ErrorCode::StorageUnavailable))
     }
@@ -519,6 +526,37 @@ mod windows {
             hashes.dedup();
             Ok(hashes)
         }
+        // A retrieval may have a verified FIT and receipt before any database
+        // row references it. Include canonical files and detect orphan receipts.
+        pub(super) fn portable_fit_hashes_inner(&self) -> Result<Vec<String>> {
+            let mut hashes = Vec::new();
+            for shard in 0..=255u8 {
+                let prefix = format!("{shard:02x}");
+                let probe = format!("{prefix}{}", "0".repeat(62));
+                let directory = match Directory::open(&self.app_local_data, &probe, false) {
+                    Ok(directory) => directory,
+                    Err(error) if error.code == ErrorCode::Missing => continue,
+                    Err(error) => return Err(error),
+                };
+                for entry in fs::read_dir(&directory.path).map_err(|e| io_error(e, false))? {
+                    let entry = entry.map_err(|e| io_error(e, false))?;
+                    let name = entry.file_name();
+                    let Some(name) = name.to_str() else { continue };
+                    let hash = name.strip_suffix(".fit").or_else(|| {
+                        let (hash, _) = name.strip_suffix(".json")?.split_once(".garmin-")?;
+                        Some(hash)
+                    });
+                    if let Some(hash) = hash.filter(|hash| {
+                        hash.starts_with(&prefix)
+                            && validate_request(CONTRACT_VERSION, hash).is_ok()
+                    }) {
+                        hashes.push(hash.to_owned());
+                    }
+                }
+            }
+            Ok(hashes)
+        }
+
         pub(super) fn portable_receipt_ids_inner(&self, source_hash: &str) -> Result<Vec<String>> {
             let directory = Directory::open(&self.app_local_data, source_hash, false)?;
             let prefix = format!("{source_hash}.garmin-");
