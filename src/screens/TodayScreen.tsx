@@ -245,6 +245,7 @@ export function TodayScreen({
           onClose={() => setEditing(null)}
         >
           <RunEntryWorkflow
+            onReviewImported={openActivityReview}
             session={editing}
             onSaved={() => setEditing(null)}
             onCancel={() => setEditing(null)}

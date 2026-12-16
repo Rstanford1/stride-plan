@@ -42,6 +42,7 @@ export function PlanScreen({
   calendar,
   weekSummary,
   weekSelector,
+  onReviewImported,
 }: {
   week: number;
   maxWeek: number;
@@ -49,6 +50,7 @@ export function PlanScreen({
   calendar: ReturnType<typeof scheduleWeekCalendar>;
   weekSummary: ScheduleWeekSummary | null;
   weekSelector: ReactNode;
+  onReviewImported?: (activityId: string) => void;
 }) {
   const { data, activePlan, activeProjection, moveSession } = useAppData();
   const [editing, setEditing] = useState<PlannedSession | null>(null);
@@ -414,6 +416,7 @@ export function PlanScreen({
             onSaved={() => setReviewing(null)}
             onCancel={() => setReviewing(null)}
             initialMethod="manual"
+            onReviewImported={onReviewImported}
           />
         </Modal>
       )}

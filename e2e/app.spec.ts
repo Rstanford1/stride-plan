@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { applyConfirmation } from "../src/domain/logical-activity";
 import { createInitialData } from "../src/domain/seed";
+import { createFitFixture } from "../src/test/fit-fixture";
 
 const origin = "http://127.0.0.1:41739";
 
@@ -186,6 +187,71 @@ test("reports invalid FIT and browser preservation limitation", async ({
   });
   await expect(
     page.getByRole("status").filter({ hasText: "1 failed" }),
+  ).toBeVisible();
+});
+
+test("imports FIT from run entry through the shared Settings workflow", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-11-18T12:00:00"));
+  await page.setViewportSize({ width: 680, height: 768 });
+  await page.reload();
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  const file = (name: string, start: string) => ({
+    name,
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from(createFitFixture({ start: new Date(start) })),
+  });
+  const existing = file("settings-existing.fit", "2026-11-20T12:00:00Z");
+  const newRun = file("from-run-entry.fit", "2026-11-18T12:00:00Z");
+  await nav.getByRole("button", { name: /^Settings,/ }).click();
+  await page.locator('input[accept=".fit"]').setInputFiles(existing);
+  await expect(
+    page.getByRole("status").filter({ hasText: "1 ready to review" }),
+  ).toBeVisible();
+
+  await nav.getByRole("button", { name: /^Today,/ }).click();
+  await page.getByRole("button", { name: "Log this run" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("tab", { name: "Import FIT files" }).press("Enter");
+  const choose = dialog.getByRole("button", { name: "Choose FIT files" });
+  await choose.focus();
+  await expect(choose).toBeFocused();
+  expect(
+    await choose.evaluate((button) => button.matches(":focus-visible")),
+  ).toBe(true);
+  const chooserPending = page.waitForEvent("filechooser");
+  await choose.press("Enter");
+  const chooser = await chooserPending;
+  await chooser.setFiles([
+    existing,
+    newRun,
+    {
+      ...newRun,
+      name: "invalid.fit",
+      buffer: Buffer.from("invalid synthetic FIT"),
+    },
+  ]);
+  await expect(dialog.getByRole("status")).toHaveText(
+    "1 ready to review · 1 exact duplicate(s) skipped · 1 failed",
+  );
+  await expect(dialog.getByText(/^invalid.fit:/)).toBeVisible();
+  await dialog
+    .getByRole("button", { name: "Review imported activities" })
+    .press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: "Needs Review" }),
+  ).toHaveAttribute("aria-current", "page");
+  const queue = page.getByRole("group", { name: "Activities needing review" });
+  await expect(queue.getByRole("button")).toHaveCount(2);
+  await expect(
+    queue.getByRole("button", { name: /^from-run-entry.fit/ }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await nav.getByRole("button", { name: /^Today,/ }).click();
+  await expect(
+    page.getByRole("button", { name: "Log this run" }).first(),
   ).toBeVisible();
 });
 

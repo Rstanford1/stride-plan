@@ -1,4 +1,4 @@
-import { ChevronDown, FileUp } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppData } from "../data/app-context";
 import { fitEvidence, manualEvidence } from "../data/logical-activity-evidence";
@@ -31,6 +31,7 @@ import type {
   SorenessChoice,
   TimeEntryMode,
 } from "../domain/types";
+import { FitImportPicker } from "./FitImportPicker";
 import { AutoGrowTextarea, FormField, SegmentedControl } from "./FormControls";
 
 const rpeChoices = [
@@ -65,12 +66,14 @@ export function RunEntryWorkflow({
   onCancel,
   initialMethod = "fit",
   pendingId,
+  onReviewImported,
 }: {
   session: PlannedSession;
   onSaved: () => void;
   onCancel?: () => void;
   initialMethod?: "fit" | "manual";
   pendingId?: string;
+  onReviewImported?: (activityId: string) => void;
 }) {
   const { data, saveRunEntry, confirmLogicalActivity, correctLogicalActivity } =
     useAppData();
@@ -97,7 +100,6 @@ export function RunEntryWorkflow({
         })
       : undefined;
   const [method, setMethod] = useState<"fit" | "manual">(initialMethod);
-  const [files, setFiles] = useState<string[]>([]);
   const [step, setStep] = useState<"entry" | "review">("entry");
   const [status, setStatus] = useState<"completed" | "modified" | "skipped">(
     pendingId !== undefined
@@ -556,33 +558,9 @@ export function RunEntryWorkflow({
     return (
       <div className="run-entry-shell">
         {methodTabs}
-        <div className="fit-entry-placeholder">
-          <FileUp size={25} aria-hidden="true" />
-          <label className="button secondary file-choice">
-            Choose FIT files
-            <input
-              type="file"
-              accept=".fit"
-              multiple
-              onChange={(event) =>
-                setFiles(
-                  Array.from(event.target.files ?? []).map((file) => file.name),
-                )
-              }
-            />
-          </label>
-          <p>
-            {files.length
-              ? `${files.length} file${files.length === 1 ? "" : "s"} selected. Decoding and source-preserving review are completed in the next slice.`
-              : "Warm-up, workout, cooldown, strides, and doubles can be selected together."}
-          </p>
-          {files.length > 0 && (
-            <ul>
-              {files.map((file) => (
-                <li key={file}>{file}</li>
-              ))}
-            </ul>
-          )}
+        <div className="fit-entry">
+          <FitImportPicker onReview={onReviewImported} />
+          <p>Choose the recordings you want to review for this workout.</p>
           <button
             type="button"
             className="text-button"
