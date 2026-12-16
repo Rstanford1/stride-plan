@@ -7,6 +7,17 @@ export type FitDuplicateDecisions = Partial<
   Record<string, FitDuplicateDecision>
 >;
 
+export type LegacyShoeDecision = "included" | "excluded";
+export type LegacyShoeDecisions = Partial<Record<string, LegacyShoeDecision>>;
+
+export function legacyManualFitMerge(data: AppData, candidateId: string) {
+  return candidateId.startsWith("journal:")
+    ? data.journals.find(
+        ({ id }) => id === candidateId.slice("journal:".length),
+      )
+    : undefined;
+}
+
 export function confirmedManualFitMerge(data: AppData, candidateId: string) {
   if (!candidateId.startsWith("confirmed:")) return undefined;
   const activityId = candidateId.slice("confirmed:".length);
@@ -33,6 +44,7 @@ export function fitReviewDuplicates(
   data: AppData,
   recordings: FitSourceActivity[],
   sessionId: string | null,
+  manualSources: ActivityEvidence[] = [],
 ) {
   const evidence = recordings.flatMap((recording): ActivityEvidence[] => {
     const source = data.fitSources.find(({ id }) => id === recording.sourceId);
@@ -50,6 +62,7 @@ export function fitReviewDuplicates(
     ];
   });
   if (!evidence.length) return [];
+  evidence.push(...manualSources);
   const related = (sources: ActivityEvidence[]) =>
     sources.some((item) =>
       evidence.some((incoming) => possiblyRelatedEvidence(item, incoming)),
@@ -71,6 +84,7 @@ export function fitReviewDuplicates(
           distance: version.recorded.distanceMiles,
           duration: version.recorded.durationSeconds,
           pending: false,
+          legacyShoeId: undefined,
           manualFeedback: manualDetails
             ? {
                 rpe: manualDetails.rpe,
@@ -91,6 +105,7 @@ export function fitReviewDuplicates(
               distance: command.recorded.distanceMiles,
               duration: command.recorded.durationSeconds,
               pending: true,
+              legacyShoeId: undefined,
               manualFeedback: undefined,
               canMerge: false,
             },
@@ -113,6 +128,7 @@ export function fitReviewDuplicates(
           journal?.actualDistanceMiles ?? activity?.distanceMiles ?? null,
         duration: journal?.durationSeconds ?? activity?.durationSeconds ?? null,
         pending: false,
+        legacyShoeId: journal?.shoeId,
         manualFeedback: journal
           ? { rpe: journal.rpe, notes: journal.note }
           : undefined,

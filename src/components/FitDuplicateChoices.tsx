@@ -1,7 +1,9 @@
-import type { FitSourceActivity } from "../domain/types";
+import type { FitSourceActivity, Shoe } from "../domain/types";
 import type {
   FitDuplicateDecision,
   FitDuplicateDecisions,
+  LegacyShoeDecision,
+  LegacyShoeDecisions,
   fitReviewDuplicates,
 } from "../data/fit-review-duplicates";
 import {
@@ -15,11 +17,17 @@ export function FitDuplicateChoices({
   recordings,
   decisions,
   onDecision,
+  legacyShoeDecisions,
+  onLegacyShoeDecision,
+  shoes,
 }: {
   candidates: ReturnType<typeof fitReviewDuplicates>;
   recordings: { recording: FitSourceActivity; title: string }[];
   decisions: FitDuplicateDecisions;
   onDecision: (id: string, decision: FitDuplicateDecision) => void;
+  legacyShoeDecisions: LegacyShoeDecisions;
+  onLegacyShoeDecision: (id: string, decision: LegacyShoeDecision) => void;
+  shoes: Shoe[];
 }) {
   return (
     <>
@@ -28,7 +36,16 @@ export function FitDuplicateChoices({
         <p className="full">No possible duplicates found.</p>
       )}
       {candidates.map(
-        ({ id, date, label, distance, duration, pending, canMerge }) => {
+        ({
+          id,
+          date,
+          label,
+          distance,
+          duration,
+          pending,
+          canMerge,
+          legacyShoeId,
+        }) => {
           const mergeChosen = candidates.some(
             (candidate) =>
               candidate.id !== id && decisions[candidate.id] === "merge",
@@ -100,6 +117,34 @@ export function FitDuplicateChoices({
                 />
                 Review Later · Leave unresolved
               </label>
+              {legacyShoeId && decisions[id] === "merge" && (
+                <fieldset className="fit-duplicate-decision">
+                  <legend>Previous shoe mileage</legend>
+                  <p>
+                    {shoes.find(({ id }) => id === legacyShoeId)?.name ??
+                      "Historical shoe"}{" "}
+                    · {formatRecordedMiles(distance)}
+                  </p>
+                  <label>
+                    <input
+                      type="radio"
+                      name={`attribution-${id}`}
+                      checked={legacyShoeDecisions[id] === "included"}
+                      onChange={() => onLegacyShoeDecision(id, "included")}
+                    />
+                    Already included in the saved shoe total
+                  </label>
+                  <label>
+                    <input
+                      type="radio"
+                      name={`attribution-${id}`}
+                      checked={legacyShoeDecisions[id] === "excluded"}
+                      onChange={() => onLegacyShoeDecision(id, "excluded")}
+                    />
+                    Never added to the saved shoe total
+                  </label>
+                </fieldset>
+              )}
             </fieldset>
           );
         },

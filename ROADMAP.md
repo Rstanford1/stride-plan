@@ -45,10 +45,10 @@ foundation.
 
 ## Integration checkpoints
 
-Activity Needs Review #44, FIT Match #46, Group #47, Feedback #48, and
-verified-recording confirmation #49–#50 are integrated. Merging a verified
-FIT recording into a confirmed manual activity is in **Testing**. Continue
-with legacy attribution, correction, and portable recovery.
+Activity Needs Review #44, FIT Match #46, Group #47, Feedback #48,
+verified-recording confirmation #49–#50, and confirmed-manual merge #51 are
+integrated. Legacy manual attribution is in **Testing**. Continue with
+FIT correction and portable recovery.
 
 The foundation #33, dated Training #34, and logical activity #32 are merged.
 Follow [AGENTS.md](AGENTS.md) for integration. Preserve ordered writes,
