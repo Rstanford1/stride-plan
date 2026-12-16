@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useAppData } from "../data/app-context";
 import type { PlannedSession, JournalEntry } from "../domain/types";
@@ -18,6 +18,7 @@ import {
   logicalSessionStatus,
   type LogicalActivityCredit,
 } from "../domain/logical-activity-accounting";
+import type { LogicalActivityState } from "../domain/logical-activity";
 import type { TrainingPlan } from "../domain/training-plan-contract";
 import type { ProjectedSession } from "../domain/active-plan-projection";
 import {
@@ -50,6 +51,52 @@ function recordedSummary(
   return `Recorded: ${miles} · ${time}`;
 }
 
+const confirmationFocusDelay = 60 * 60 * 1000;
+
+function nextWorkoutAttention(
+  sessions: PlannedSession[],
+  date: string,
+  state: LogicalActivityState | undefined,
+) {
+  const indexBySession = new Map(
+    sessions.map((item, index) => [item.id, index]),
+  );
+  let confirmed: { index: number; at: number; eventId: string } | undefined;
+  for (const activity of state?.activities ?? []) {
+    const version = activity.versions.at(-1);
+    if (
+      version?.assignedDate !== date ||
+      !version.plannedSessionId ||
+      version.recorded.outcome === "unplanned"
+    )
+      continue;
+    const index = indexBySession.get(version.plannedSessionId);
+    const at = Date.parse(activity.confirmed.confirmedAt);
+    if (index === undefined || !Number.isFinite(at)) continue;
+    if (!confirmed || at > confirmed.at) {
+      confirmed = {
+        index,
+        at,
+        eventId: activity.confirmed.confirmationEventId,
+      };
+    }
+  }
+  if (!confirmed) return;
+  const eligible = (session: PlannedSession) =>
+    (session.status === "planned" || session.status === "moved") &&
+    session.kind !== "rest";
+  const next =
+    sessions.slice(confirmed.index + 1).find(eligible) ??
+    sessions.find(eligible);
+  if (!next) return;
+  return {
+    key: `${confirmed.eventId}:${next.id}`,
+    deadline: confirmed.at + confirmationFocusDelay,
+    before: sessions[confirmed.index].id,
+    after: next.id,
+  };
+}
+
 function WorkoutCard({
   session,
   journal,
@@ -61,6 +108,8 @@ function WorkoutCard({
   historical = false,
   moveSession,
   sourcePlan,
+  autoExpanded,
+  onManualDetail,
 }: {
   session: PlannedSession;
   journal?: JournalEntry;
@@ -72,11 +121,20 @@ function WorkoutCard({
   historical?: boolean;
   sourcePlan?: TrainingPlan | null;
   moveSession?: (id: string, date: string) => string | null;
+  autoExpanded?: boolean;
+  onManualDetail?: () => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expansionChoice, setExpansionChoice] = useState<{
+    expanded: boolean;
+    confirmed: boolean;
+  }>();
   const [moveDate, setMoveDate] = useState(session.scheduledDate);
   const [moveMessage, setMoveMessage] = useState("");
   const hasConfirmedResults = confirmedActivities.length > 0;
+  const expanded =
+    expansionChoice?.confirmed === hasConfirmedResults
+      ? expansionChoice.expanded
+      : (autoExpanded ?? (!historical && hasConfirmedResults));
   const canEditJournal = !historical && (!hasConfirmedResults || !!journal);
   const instructionRevision = session.revisions.find(
     (revision) => revision.field === "instructions",
@@ -202,7 +260,13 @@ function WorkoutCard({
           type="button"
           className="button secondary"
           aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
+          onClick={() => {
+            onManualDetail?.();
+            setExpansionChoice({
+              expanded: !expanded,
+              confirmed: hasConfirmedResults,
+            });
+          }}
         >
           {expanded ? "Collapse" : "Expand"} {session.title}
         </button>
@@ -217,7 +281,11 @@ function WorkoutCard({
         )}
       </div>
       {expanded && (
-        <div className="instruction">
+        <div
+          className="instruction"
+          onFocusCapture={onManualDetail}
+          onPointerDownCapture={onManualDetail}
+        >
           {projected?.source?.workout && (
             <StructuredWorkout
               workout={projected.source.workout}
@@ -358,6 +426,8 @@ export function TodayDashboard({
   const [selectedDate, setSelectedDate] = useState(today);
   const [displayedWeek, setDisplayedWeek] = useState(today);
   const [editing, setEditing] = useState<PlannedSession | null>(null);
+  const [manualAttention, setManualAttention] = useState<string>();
+  const [activeAttention, setActiveAttention] = useState<string>();
   const dates = weekDates(displayedWeek);
   const projectedSessions = activeProjection
     ? [
@@ -434,6 +504,37 @@ export function TodayDashboard({
         }
       }
   }
+  const attention =
+    selectedDate === today
+      ? nextWorkoutAttention(sessions, today, data.logicalActivities)
+      : undefined;
+  const attentionKey = attention?.key;
+  const deadline = attention?.deadline;
+  useEffect(() => {
+    if (
+      !attentionKey ||
+      deadline === undefined ||
+      editing ||
+      manualAttention === attentionKey
+    )
+      return;
+    let timer: number | undefined;
+    function advance() {
+      if (deadline === undefined) return;
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) setActiveAttention(attentionKey);
+      else
+        timer = window.setTimeout(
+          advance,
+          Math.min(remaining, confirmationFocusDelay),
+        );
+    }
+    advance();
+    return () => window.clearTimeout(timer);
+  }, [attentionKey, deadline, editing, manualAttention]);
+  const automaticDetail =
+    attention?.key === activeAttention ? attention : undefined;
+
   const historical = (activeProjection?.historicalSessions ?? [])
     .filter((item) => item.scheduledDate === selectedDate)
     .flatMap((item) => {
@@ -584,6 +685,18 @@ export function TodayDashboard({
               session={session}
               journal={journalForSession(data, session.id)}
               confirmedActivities={confirmedBySession.get(session.id)}
+              autoExpanded={
+                automaticDetail?.before === session.id
+                  ? false
+                  : automaticDetail?.after === session.id
+                    ? true
+                    : undefined
+              }
+              onManualDetail={
+                attentionKey
+                  ? () => setManualAttention(attentionKey)
+                  : undefined
+              }
               onOpenActivity={openConfirmedActivity}
               past={selectedDate < today}
               onLog={() => setEditing(session)}
