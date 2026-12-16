@@ -30,6 +30,25 @@ pub struct SaveRequest {
     pub after: String,
 }
 
+pub(crate) fn verified_activation_source(payload: &Value, source_hash: &str) -> Result<Vec<u8>> {
+    let bytes = STANDARD
+        .decode(string(payload, "sourceBase64")?)
+        .map_err(|_| error("corrupt"))?;
+    if hash(&bytes) != source_hash {
+        return Err(error("corrupt"));
+    }
+    let header = source_value(&bytes)?;
+    if payload["schemaVersion"] != header.schema_version
+        || payload["planId"] != header.manifest.plan_id
+        || payload["versionId"] != header.manifest.version_id
+        || payload["validatorFingerprint"]
+            != crate::plan_draft_store::version_fingerprint(&header.schema_version, false)
+    {
+        return Err(error("corrupt"));
+    }
+    Ok(bytes)
+}
+
 fn same_source_identity(before: &Value, after: &Value) -> bool {
     [
         "id",
@@ -722,22 +741,8 @@ impl Store {
         for row in rows {
             let payload: Value = serde_json::from_str(&row.try_get::<String, _>("payload")?)
                 .map_err(|_| error("corrupt"))?;
-            let bytes = STANDARD
-                .decode(string(&payload, "sourceBase64")?)
-                .map_err(|_| error("corrupt"))?;
             let source_hash: String = row.try_get("source_hash")?;
-            if hash(&bytes) != source_hash {
-                return Err(error("corrupt"));
-            }
-            let header = source_value(&bytes)?;
-            if payload["schemaVersion"] != header.schema_version
-                || payload["planId"] != header.manifest.plan_id
-                || payload["versionId"] != header.manifest.version_id
-                || payload["validatorFingerprint"]
-                    != crate::plan_draft_store::version_fingerprint(&header.schema_version, false)
-            {
-                return Err(error("corrupt"));
-            }
+            let bytes = verified_activation_source(&payload, &source_hash)?;
             active = Some(ActiveInspection {
                 contract_version: 1,
                 activation_id: Some(row.try_get("record_id")?),
@@ -1213,12 +1218,13 @@ mod tests {
             sources: profile.0.join("recovered-sources"),
             fault: None,
         };
-        crate::portable_backup::restore::profile::round_trip_fixture(
+        let preview_count = crate::portable_backup::restore::profile::round_trip_fixture(
             &source,
             &restored,
             profile.0.join("active-plan-backup.zip"),
         )
         .await;
+        assert_eq!(preview_count, 1);
         let active = restored.inspect_active().await.unwrap();
         assert_eq!(active.activation_id.as_deref(), Some("backup-active"));
         assert_eq!(active.source_bytes.unwrap(), original);

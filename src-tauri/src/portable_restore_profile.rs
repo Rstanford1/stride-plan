@@ -253,7 +253,7 @@ pub(crate) async fn round_trip_fixture(
     source: &Store,
     target: &Store,
     archive: std::path::PathBuf,
-) {
+) -> usize {
     let mut output = OpenOptions::new()
         .read(true)
         .write(true)
@@ -269,7 +269,9 @@ pub(crate) async fn round_trip_fixture(
     drop(output);
     crate::portable_backup::verify_archive(File::open(&archive).unwrap(), &manifest).unwrap();
     let prepared = super::prepare_archive(archive).await.unwrap();
+    let plan_files = prepared.preview.preview.plan_files;
     publish_profile(target, prepared).unwrap();
+    plan_files
 }
 
 #[cfg(all(test, windows))]

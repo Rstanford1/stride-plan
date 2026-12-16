@@ -1115,8 +1115,8 @@ activity after a durable save.
 
 The owner approved a versioned ZIP carrying a verified SQLite snapshot,
 original FIT bytes, and provenance receipts. Preserve saved plans and drafts
-with the snapshot and verify any referenced original plan files needed by
-those records. Credentials stay in Windows Credential Manager. Use the
+with the snapshot. Verify on-disk draft sources and each activation's original
+bytes embedded in SQLite. Credentials stay in Windows Credential Manager. Use the
 existing locked ZIP dependency and a native Save As action. Verify the copied
 SQLite database, every source, and the staged archive before publishing.
 Include preserved FIT originals and receipts even when retrieval has not yet

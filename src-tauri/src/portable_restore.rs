@@ -314,7 +314,10 @@ async fn preview_database(database: &Snapshot, manifest: &Manifest) -> Result<Ch
         }
     }
     if !inventory.fit.is_subset(&fit)
-        || plans != inventory.plans
+        || !inventory.plans.is_subset(&plans)
+        || plans
+            .iter()
+            .any(|hash| !inventory.plans.contains(hash) && !inventory.inline_plans.contains(hash))
         || !inventory.required_receipts.is_subset(&receipts)
         || receipts.iter().any(|(hash, _)| !fit.contains(hash))
     {
@@ -326,7 +329,7 @@ async fn preview_database(database: &Snapshot, manifest: &Manifest) -> Result<Ch
             snapshot_version: inventory.snapshot_version,
             database_bytes,
             fit_files: fit.len(),
-            plan_files: plans.len(),
+            plan_files: plans.union(&inventory.inline_plans).count(),
             garmin_receipts: receipts.len(),
         },
         snapshot: inventory.snapshot_json,

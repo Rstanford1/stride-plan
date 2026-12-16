@@ -5,7 +5,7 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use sqlx::{sqlite::SqliteConnectOptions, Connection, SqliteConnection};
+use sqlx::{sqlite::SqliteConnectOptions, Connection, Row, SqliteConnection};
 use std::{
     collections::BTreeSet,
     fs::{File, OpenOptions},
@@ -121,6 +121,7 @@ struct SnapshotInventory {
     fit: BTreeSet<String>,
     plans: BTreeSet<String>,
     required_receipts: BTreeSet<(String, String)>,
+    inline_plans: BTreeSet<String>,
     snapshot_version: u64,
     snapshot_json: String,
 }
@@ -141,14 +142,24 @@ async fn snapshot_inventory(copy: &mut SqliteConnection) -> Result<SnapshotInven
                 .await?,
         );
     }
+    let mut inline_plans = BTreeSet::new();
     if revision == 5 {
-        plans.extend(
-            sqlx::query_scalar::<_, String>(
-                "SELECT source_hash FROM active_plan_records WHERE record_kind='activation'",
-            )
-            .fetch_all(&mut *copy)
-            .await?,
-        );
+        let rows = sqlx::query(
+            "SELECT source_hash,payload FROM active_plan_records WHERE record_kind='activation'",
+        )
+        .fetch_all(&mut *copy)
+        .await?;
+        for row in rows {
+            let hash: String = row.try_get("source_hash")?;
+            let payload: Value = serde_json::from_str(row.try_get::<&str, _>("payload")?)
+                .map_err(|_| error("portable_source"))?;
+            crate::active_plan_store::verified_activation_source(&payload, &hash)
+                .map_err(|_| error("portable_source"))?;
+            inline_plans.insert(hash);
+        }
+        if inline_plans.is_empty() {
+            return Err(error("portable_source"));
+        }
     }
     if !plans.iter().all(|hash| is_hash(hash)) {
         return Err(error("portable_source"));
@@ -157,6 +168,7 @@ async fn snapshot_inventory(copy: &mut SqliteConnection) -> Result<SnapshotInven
         fit,
         plans,
         required_receipts,
+        inline_plans,
         snapshot_version: value["schemaVersion"]
             .as_u64()
             .ok_or_else(|| error("corrupt"))?,

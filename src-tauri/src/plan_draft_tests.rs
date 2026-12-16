@@ -164,12 +164,13 @@ async fn portable_restore_preserves_draft_and_exact_source() {
         sources: profile.0.join("recovered-sources"),
         fault: None,
     };
-    crate::portable_backup::restore::profile::round_trip_fixture(
+    let preview_count = crate::portable_backup::restore::profile::round_trip_fixture(
         &source,
         &restored,
         profile.0.join("draft-backup.zip"),
     )
     .await;
+    assert_eq!(preview_count, 1);
     let draft = restored.read().await.unwrap().unwrap();
     assert_eq!(draft.record, saved.record);
     assert_eq!(draft.bytes, bytes());
