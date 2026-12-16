@@ -50,7 +50,7 @@ export function FitReviewMatch({
   onClose: () => void;
   confirm: (command: ConfirmationCommand) => Promise<DurableConfirmationResult>;
   onBusyChange: (busy: boolean) => void;
-  onConfirmed: () => void;
+  onConfirmed: (activityIds: string[]) => void;
 }) {
   const [trainingDate, setTrainingDate] = useState(recording.localDate ?? "");
   const [association, setAssociation] = useState("");
@@ -75,27 +75,6 @@ export function FitReviewMatch({
   const session = candidates.find(
     ({ session, claimed }) => session.id === association && !claimed,
   )?.session;
-  const possibleDuplicates = fitReviewDuplicates(
-    data,
-    recording,
-    session?.id ?? null,
-  );
-  const fileName = source?.originalFileName ?? "FIT recording";
-  const reviewLater = possibleDuplicates.some(
-    ({ id }) => decisions[id] === "review-later",
-  );
-  const matched =
-    trainingDate &&
-    (association === "unplanned" || session) &&
-    possibleDuplicates.every(
-      ({ id }) => decisions[id] === "merge" || decisions[id] === "keep-both",
-    );
-
-  const groupReady = !!groupRoles[recording.id];
-  let activeStage = stage;
-  if (!matched) activeStage = "Match";
-  else if (!groupReady && stage !== "Match") activeStage = "Group";
-
   const nearby = nearbyFitReviewRecordings(
     availableRecordings,
     recording,
@@ -109,24 +88,51 @@ export function FitReviewMatch({
         ?.originalFileName ?? "FIT recording";
     return [{ recording: item, role, title }];
   });
+  const fileName = source?.originalFileName ?? "FIT recording";
+  const included = feedbackRecordings.filter(
+    ({ recording }) => !feedback.excluded[recording.id],
+  );
+  const duplicateSources = included.some(
+    (item) => item.recording.id === recording.id,
+  )
+    ? included
+    : [{ recording, title: fileName }, ...included];
+  const possibleDuplicates = fitReviewDuplicates(
+    data,
+    duplicateSources.map(({ recording }) => recording),
+    session?.id ?? null,
+  );
+  const reviewLater = possibleDuplicates.some(
+    ({ id }) => decisions[id] === "review-later",
+  );
+  const associated = trainingDate && (association === "unplanned" || session);
+  const matched =
+    associated &&
+    possibleDuplicates.every(
+      ({ id }) => decisions[id] === "merge" || decisions[id] === "keep-both",
+    );
+  const groupReady = !!groupRoles[recording.id];
+  let activeStage = stage;
+  if (!associated) activeStage = "Match";
+  else if (!groupReady && stage !== "Match") activeStage = "Group";
+
   const manualFeedback = possibleDuplicates.find(
     ({ id }) => decisions[id] === "merge",
   )?.manualFeedback;
   const sessionTitle = session?.title ?? "Unplanned activity";
   if (saving || retry) activeStage = "Confirm preview";
-  const role = groupRoles[recording.id];
   const prepared =
-    activeStage === "Confirm preview" && role
-      ? prepareFitReviewConfirmation(data, recording, {
+    activeStage === "Confirm preview"
+      ? prepareFitReviewConfirmation(data, {
           ...feedback,
+          recordings: included.map(({ recording, role }) => ({
+            recording,
+            role: savedRoles[role],
+            shoeId: feedback.shoes[recording.id],
+          })),
           assignedDate: trainingDate,
           plannedSessionId: session?.id ?? null,
-          role: savedRoles[role],
-          includedCount: feedbackRecordings.filter(
-            ({ recording }) => !feedback.excluded[recording.id],
-          ).length,
           decisions,
-          shoeId: feedback.shoes[recording.id],
         })
       : undefined;
 
@@ -138,7 +144,7 @@ export function FitReviewMatch({
     onBusyChange(true);
     setSaving(true);
     setNotice("");
-    let saved = false;
+    let saved: string[] | undefined;
     try {
       const command =
         existing ??
@@ -148,7 +154,10 @@ export function FitReviewMatch({
       const result = await confirm(command);
       pendingConfirmation.current = null;
       setRetry(false);
-      saved = result.status === "confirmed";
+      if (result.status === "confirmed")
+        saved = command.sources.flatMap((source) =>
+          source.kind === "fit" ? [source.activityId] : [],
+        );
       if (!saved)
         setNotice(
           result.status === "exact-duplicate"
@@ -167,7 +176,7 @@ export function FitReviewMatch({
       onBusyChange(false);
       setSaving(false);
     }
-    if (saved) onConfirmed();
+    if (saved) onConfirmed(saved);
   }
 
   useEffect(() => heading.current?.focus(), [activeStage]);
@@ -188,7 +197,12 @@ export function FitReviewMatch({
           duplicateDecisions={possibleDuplicates.map(({ id, label, date }) => ({
             id,
             label: `${label} · ${formatDate(date)}`,
-            choice: decisions[id] === "merge" ? "Merge" : "Keep both",
+            choice:
+              decisions[id] === "merge"
+                ? "Merge"
+                : decisions[id] === "keep-both"
+                  ? "Keep both"
+                  : "Decision needed",
           }))}
           draft={feedback}
           manualFeedback={manualFeedback}
@@ -206,6 +220,15 @@ export function FitReviewMatch({
           confirmationIssue={
             prepared && "issue" in prepared ? prepared.issue : undefined
           }
+          groupTotals={
+            prepared && "preview" in prepared && included.length > 1
+              ? prepared.preview
+              : undefined
+          }
+          onMatch={() => {
+            setNotice("");
+            setStage("Match");
+          }}
           saving={saving}
           retry={retry}
           notice={notice}
@@ -310,8 +333,7 @@ export function FitReviewMatch({
           {source && (
             <FitDuplicateChoices
               candidates={possibleDuplicates}
-              recording={recording}
-              fileName={fileName}
+              recordings={duplicateSources}
               decisions={decisions}
               onDecision={(id, decision) =>
                 setDecisions((current) => ({ ...current, [id]: decision }))

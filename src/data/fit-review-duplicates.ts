@@ -9,22 +9,29 @@ export type FitDuplicateDecisions = Partial<
 
 export function fitReviewDuplicates(
   data: AppData,
-  recording: FitSourceActivity,
+  recordings: FitSourceActivity[],
   sessionId: string | null,
 ) {
-  const source = data.fitSources.find(({ id }) => id === recording.sourceId);
-  if (!source) return [];
-  const evidence: ActivityEvidence = {
-    kind: "fit",
-    activityId: recording.id,
-    sourceId: source.id,
-    sourceHash: source.sourceHash,
-    occurredAt: recording.occurredAt,
-    localDate: recording.localDate ?? null,
-    timezone: null,
-  };
+  const evidence = recordings.flatMap((recording): ActivityEvidence[] => {
+    const source = data.fitSources.find(({ id }) => id === recording.sourceId);
+    if (!source) return [];
+    return [
+      {
+        kind: "fit",
+        activityId: recording.id,
+        sourceId: source.id,
+        sourceHash: source.sourceHash,
+        occurredAt: recording.occurredAt,
+        localDate: recording.localDate ?? null,
+        timezone: null,
+      },
+    ];
+  });
+  if (!evidence.length) return [];
   const related = (sources: ActivityEvidence[]) =>
-    sources.some((item) => possiblyRelatedEvidence(item, evidence));
+    sources.some((item) =>
+      evidence.some((incoming) => possiblyRelatedEvidence(item, incoming)),
+    );
 
   return [
     ...(data.logicalActivities?.activities ?? []).flatMap((activity) => {
@@ -69,7 +76,7 @@ export function fitReviewDuplicates(
         : [],
     ),
     ...legacyCandidates(data, {
-      sources: [evidence],
+      sources: evidence,
       plannedSessionId: sessionId,
     }).map((item) => {
       const journal = data.journals.find(

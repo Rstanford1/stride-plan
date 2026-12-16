@@ -450,6 +450,8 @@ export function validateSnapshot(value: unknown): void {
           );
           for (const allocation of version.recorded.shoeAllocations)
             reference(allocation.shoeId, shoes, "logical activity shoe");
+          for (const recording of version.recorded.fitReview?.recordings ?? [])
+            reference(recording.shoeId, shoes, "FIT recording shoe");
           if (version.recorded.manualEntry) {
             reference(
               version.recorded.manualEntry.sessionId,
@@ -486,6 +488,9 @@ export function validateSnapshot(value: unknown): void {
         );
         for (const allocation of pending.command.recorded.shoeAllocations)
           reference(allocation.shoeId, shoes, "pending activity shoe");
+        for (const recording of pending.command.recorded.fitReview
+          ?.recordings ?? [])
+          reference(recording.shoeId, shoes, "pending FIT recording shoe");
         for (const source of pending.command.sources)
           if (source.kind === "manual") {
             reference(

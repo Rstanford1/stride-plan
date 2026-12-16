@@ -1067,6 +1067,17 @@ repository confirms the saved snapshot. Retry an uncertain save with the
 original command. Return to Needs Review and focus the next unresolved
 preview. Group confirmation and duplicate merges remain previewable.
 
+#### Durable grouped FIT confirmation
+
+Save a group as one logical activity with every included FIT source and its
+assigned role. Use source start time and elapsed duration to establish
+non-overlapping intervals before summing recorded mileage and duration.
+Unknown totals remain unknown. An independently reviewed recording stays in
+Needs Review. Consider duplicate evidence for every included recording and
+retain separate credit for explicit Keep Both decisions. Shoe mileage follows
+the selected recording and can cover part of the group. Grouped duplicate
+merges continue through the separate merge review increment.
+
 #### Validation and confirmation
 
 - Confirmation explains and blocks duplicate decisions that remain unresolved, multiple or missing primaries, missing roles, required shoes not assigned, overlapping/invalid/unallocated segments, implausible-date matches, incoherent bundle associations, and material differences from the original prescription.

@@ -149,7 +149,7 @@ it("returns to the next preview only after confirming and retries the original c
   const data = createInitialData();
   const date = "2026-11-04";
   const time = `${date}T12:00:00Z`;
-  data.fitSources = ["first", "second"].map((id, index) => ({
+  data.fitSources = ["first", "second", "third"].map((id, index) => ({
     id,
     sourceHash: String(index + 1).repeat(64),
     originalFileName: `${id}.fit`,
@@ -159,15 +159,16 @@ it("returns to the next preview only after confirming and retries the original c
     decoderVersion: "1",
     preservationStatus: "verified",
   }));
-  data.fitSourceActivities = data.fitSources.map(({ id }) => ({
+  data.fitSourceActivities = data.fitSources.map(({ id }, index) => ({
     id: `${id}-run`,
     sourceId: id,
     sourceIndex: 0,
-    occurredAt: time,
+    occurredAt: `${date}T${12 + index}:00:00Z`,
     localDate: date,
     sport: "running",
     distanceMeters: 8046.72,
     durationSeconds: 2400,
+    elapsedDurationSeconds: 2400,
     recordCount: 0,
     laps: [],
     samples: [],
@@ -196,6 +197,9 @@ it("returns to the next preview only after confirming and retries the original c
   fireEvent.change(screen.getByRole("combobox", { name: /first\.fit/ }), {
     target: { value: "Work" },
   });
+  fireEvent.change(screen.getByRole("combobox", { name: /second\.fit/ }), {
+    target: { value: "Warm-up" },
+  });
   fireEvent.click(screen.getByRole("button", { name: "Continue to Feedback" }));
   fireEvent.change(screen.getByRole("combobox", { name: /^Effort/ }), {
     target: { value: "6" },
@@ -221,14 +225,18 @@ it("returns to the next preview only after confirming and retries the original c
   );
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.queryByRole("button", { name: /first\.fit/ })).toBeNull();
-  const next = screen.getByRole("button", { name: /second\.fit/ });
+  expect(screen.queryByRole("button", { name: /second\.fit/ })).toBeNull();
+  const next = screen.getByRole("button", { name: /third\.fit/ });
   expect(next).toHaveAttribute("aria-pressed", "true");
   await waitFor(() => expect(next).toHaveFocus());
   const [first, retry] = context.confirmLogicalActivity.mock.calls;
   expect(retry[0]).toBe(first[0]);
   expect(first[0].recorded).toMatchObject({
     fitReview: {
-      recordings: [{ activityId: "first-run", role: "work" }],
+      recordings: [
+        { activityId: "first-run", role: "work", shoeId: "shoe-daily-trainer" },
+        { activityId: "second-run", role: "warm-up" },
+      ],
       rpe: 6,
     },
     shoeAllocations: [{ shoeId: "shoe-daily-trainer", distanceMiles: 5 }],

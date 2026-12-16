@@ -45,7 +45,7 @@ const command: ConfirmationCommand = {
   duplicateDecisions: [],
 };
 describe("confirmation and concurrent app changes", () => {
-  it("confirms a preserved FIT and explicitly associates Garmin evidence once", async () => {
+  it("confirms a preserved FIT group with partial shoe credit and associates Garmin once", async () => {
     const initialData = createInitialData();
     initialData.journals.push({
       id: "separate-run",
@@ -78,8 +78,16 @@ describe("confirmation and concurrent app changes", () => {
     await waitFor(() => expect(app.ready).toBe(true));
     const importing = app.beginFitImportBatch();
     const bytes = createFitFixture({ start: new Date("2026-11-24T12:00:00Z") });
+    const secondBytes = createFitFixture({
+      start: new Date("2026-11-24T13:00:00Z"),
+      distanceMeters: 2000,
+      durationSeconds: 1200,
+    });
     const batch = await runFitImportBatch({
-      files: [{ name: "synthetic.fit", loadBytes: async () => bytes }],
+      files: [
+        { name: "synthetic.fit", loadBytes: async () => bytes },
+        { name: "synthetic-warmup.fit", loadBytes: async () => secondBytes },
+      ],
       existingSources: importing.existingSources,
       decoder: new FitFileParserDecoder(),
       sourceStore: sources,
@@ -88,8 +96,8 @@ describe("confirmation and concurrent app changes", () => {
     act(() => {
       expect(importing.commitFitImportBatch(batch)).not.toBeNull();
     });
-    await waitFor(() => expect(app.data.fitSourceActivities).toHaveLength(1));
-    const recording = app.data.fitSourceActivities[0];
+    await waitFor(() => expect(app.data.fitSourceActivities).toHaveLength(2));
+    const [recording, warmup] = app.data.fitSourceActivities;
     const source = app.data.fitSources[0];
     const session = app.data.sessions.find(
       (item) => item.scheduledDate === "2026-11-24" && item.kind !== "rest",
@@ -97,23 +105,36 @@ describe("confirmation and concurrent app changes", () => {
     const review = {
       assignedDate: session.scheduledDate,
       plannedSessionId: session.id,
-      role: "work" as const,
-      includedCount: 1,
+      recordings: [
+        { recording, role: "work" as const, shoeId: "shoe-daily-trainer" },
+        { recording: warmup, role: "warm-up" as const },
+      ],
       decisions: { "journal:separate-run": "keep-both" as const },
       rpe: 7,
       notes: "Synthetic confirmation",
       outcome: "modified" as const,
       modification: "Shortened the recording",
-      shoeId: "shoe-daily-trainer",
     };
     expect(
-      prepareFitReviewConfirmation(app.data, recording, {
+      prepareFitReviewConfirmation(app.data, {
         ...review,
-        role: "warm-up",
+        recordings: [{ recording, role: "warm-up" }],
       }),
     ).toMatchObject({ issue: expect.stringContaining("Work role") });
+    expect(
+      prepareFitReviewConfirmation(app.data, {
+        ...review,
+        recordings: [
+          review.recordings[0],
+          {
+            recording: { ...warmup, occurredAt: recording.occurredAt },
+            role: "warm-up",
+          },
+        ],
+      }),
+    ).toMatchObject({ issue: expect.stringContaining("times overlap") });
     const originalPlan = structuredClone(app.data.sessions);
-    const prepared = prepareFitReviewConfirmation(app.data, recording, review);
+    const prepared = prepareFitReviewConfirmation(app.data, review);
     if ("issue" in prepared) throw new Error(prepared.issue);
     const request = prepared.command();
     const details = {
@@ -160,22 +181,34 @@ describe("confirmation and concurrent app changes", () => {
     expect(app.data.logicalActivities?.activities).toHaveLength(1);
     expect(
       app.data.logicalActivities?.activities[0].versions[1].sources,
-    ).toHaveLength(2);
+    ).toHaveLength(3);
     expect(confirmedDistance(app.data.logicalActivities!)).toBe(
       request.recorded.distanceMiles,
     );
     expect(await sources.read(source.sourceHash)).toEqual(bytes);
+    expect(await sources.read(app.data.fitSources[1].sourceHash)).toEqual(
+      secondBytes,
+    );
+    expect(request.recorded.distanceMiles).toBeCloseTo(7000 / 1609.344);
+    expect(request.recorded.durationSeconds).toBe(3000);
     expect(app.data.journals).toEqual(initialData.journals);
     expect(app.data.sessions).toEqual(originalPlan);
     const reopened = await new BrowserRepository(storage, sources).load();
     expect(
       reopened.logicalActivities?.activities[0].versions[1].sources,
-    ).toHaveLength(2);
+    ).toHaveLength(3);
     expect(
       reopened.logicalActivities?.activities[0].versions[1].recorded,
     ).toMatchObject({
       fitReview: {
-        recordings: [{ activityId: recording.id, role: "work" }],
+        recordings: [
+          {
+            activityId: recording.id,
+            role: "work",
+            shoeId: "shoe-daily-trainer",
+          },
+          { activityId: warmup.id, role: "warm-up" },
+        ],
         rpe: 7,
       },
       note: "Synthetic confirmation",
@@ -184,7 +217,7 @@ describe("confirmation and concurrent app changes", () => {
       shoeAllocations: [
         {
           shoeId: "shoe-daily-trainer",
-          distanceMiles: request.recorded.distanceMiles,
+          distanceMiles: recording.distanceMeters / 1609.344,
         },
       ],
     });

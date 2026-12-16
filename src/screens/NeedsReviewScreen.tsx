@@ -101,7 +101,7 @@ export function NeedsReviewScreen() {
     );
   }
 
-  function finishFitMatch() {
+  function finishFitMatch(activityIds: string[]) {
     const index = items.findIndex((item) => item.id === openFitId);
     const next =
       items[index + 1] ?? items.find((item) => item.id !== openFitId);

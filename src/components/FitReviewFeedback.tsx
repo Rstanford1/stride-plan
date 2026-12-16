@@ -215,6 +215,8 @@ export function FitReviewConfirmationPreview({
   saving,
   retry,
   notice,
+  groupTotals,
+  onMatch,
 }: {
   sessionTitle: string;
   trainingDateLabel: string;
@@ -231,6 +233,11 @@ export function FitReviewConfirmationPreview({
   saving: boolean;
   retry: boolean;
   notice: string;
+  groupTotals?: {
+    distanceMiles: number | null;
+    durationSeconds: number | null;
+  };
+  onMatch: () => void;
 }) {
   const rpe = draft.rpe ?? manualFeedback?.rpe;
   const notes = draft.notes.trim() || manualFeedback?.notes;
@@ -259,6 +266,20 @@ export function FitReviewConfirmationPreview({
           <dt>Effort (RPE)</dt>
           <dd>{rpe == null ? "Not recorded" : `${rpe}/10`}</dd>
         </div>
+        {groupTotals && (
+          <>
+            <div>
+              <dt>Group distance</dt>
+              <dd>{formatRecordedMiles(groupTotals.distanceMiles)}</dd>
+            </div>
+            <div>
+              <dt>Group duration</dt>
+              <dd>
+                {formatDuration(groupTotals.durationSeconds ?? undefined)}
+              </dd>
+            </div>
+          </>
+        )}
       </dl>
       {planned && draft.outcome === "modified" && (
         <div className="full">
@@ -320,6 +341,17 @@ export function FitReviewConfirmationPreview({
         </p>
       )}
       <div className="button-row full">
+        {duplicateDecisions.some(
+          ({ choice }) => choice === "Decision needed",
+        ) && (
+          <button
+            className="button"
+            onClick={onMatch}
+            disabled={saving || retry}
+          >
+            Back to Match
+          </button>
+        )}
         <button className="button" onClick={onBack} disabled={saving || retry}>
           Back to Feedback
         </button>
