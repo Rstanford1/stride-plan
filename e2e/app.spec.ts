@@ -364,7 +364,23 @@ test("confirms, retries and corrects one manual run without double-crediting sho
   await expect(daily).toContainText("0 mi");
   await expect(workout).toContainText("4.5 mi");
 
-  await navigation.getByRole("button", { name: /^Activities,/ }).click();
+  for (const width of [680, 1366]) {
+    await page.setViewportSize({ width, height: 768 });
+    await navigation.getByRole("button", { name: /^Today,/ }).press("Enter");
+    const viewActivity = page.getByRole("button", {
+      name: /^View activity for /,
+    });
+    await viewActivity.focus();
+    await expect(viewActivity).toBeFocused();
+    expect(
+      await viewActivity.evaluate((button) => button.matches(":focus-visible")),
+    ).toBe(true);
+    await viewActivity.press("Enter");
+    await expect(page.getByRole("main")).toBeFocused();
+    await expect(
+      page.getByRole("button", { name: "History", exact: true }),
+    ).toHaveAttribute("aria-current", "page");
+  }
   const history = page.getByRole("group", { name: "Confirmed activities" });
   const record = history.getByRole("button");
   await expect(record).toHaveCount(1);

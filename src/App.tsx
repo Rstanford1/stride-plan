@@ -38,10 +38,12 @@ export default function App() {
   const [trainingView, setTrainingView] = useState<TrainingView>("plan");
   const [activitiesView, setActivitiesView] =
     useState<ActivitiesView>("history");
+  const [requestedActivityId, setRequestedActivityId] = useState<string>();
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
       if (event.altKey && /^[1-6]$/.test(event.key)) {
+        setRequestedActivityId(undefined);
         setScreen(nav[Number(event.key) - 1].id);
         document.getElementById("main-content")?.focus();
       }
@@ -106,7 +108,10 @@ export default function App() {
               <button
                 key={item.id}
                 className={screen === item.id ? "nav-item active" : "nav-item"}
-                onClick={() => setScreen(item.id)}
+                onClick={() => {
+                  setRequestedActivityId(undefined);
+                  setScreen(item.id);
+                }}
                 aria-current={screen === item.id ? "page" : undefined}
                 title={`${item.label} (Alt+${index + 1})`}
                 aria-label={`${item.label}, Alt+${index + 1}`}
@@ -142,8 +147,15 @@ export default function App() {
         {screen === "today" && (
           <TodayDashboard
             openActivityReview={() => {
+              setRequestedActivityId(undefined);
               setActivitiesView("review");
               setScreen("activities");
+            }}
+            openConfirmedActivity={(activityId) => {
+              setRequestedActivityId(activityId);
+              setActivitiesView("history");
+              setScreen("activities");
+              document.getElementById("main-content")?.focus();
             }}
             openPlan={() => {
               setTrainingView("plan");
@@ -158,6 +170,7 @@ export default function App() {
           <ActivitiesScreen
             view={activitiesView}
             onViewChange={setActivitiesView}
+            initialActivityId={requestedActivityId}
           />
         )}
         {screen === "analytics" && <TrendsScreen />}

@@ -8,11 +8,16 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TodayDashboard, addDays, weekDates } from "./TodayDashboard";
 import { createSeedSessions } from "../domain/seed";
+import {
+  applyConfirmation,
+  type LogicalActivityState,
+} from "../domain/logical-activity";
 const state = vi.hoisted(() => ({
   data: {
     sessions: [] as unknown[],
     journals: [],
     activities: [],
+    logicalActivities: undefined as LogicalActivityState | undefined,
     settings: {},
   },
 }));
@@ -24,6 +29,7 @@ afterEach(() => {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 10, 4, 12));
+  state.data.logicalActivities = undefined;
   state.data.sessions = createSeedSessions().filter(
     (s) => s.scheduledDate === "2026-11-04",
   );
@@ -89,6 +95,138 @@ describe("Today navigation", () => {
 });
 
 describe("Today states", () => {
+  it("shows confirmed FIT results on the original workout and opens the saved activity", () => {
+    const date = "2026-11-03";
+    const time = date + "T12:00:00Z";
+    const session = {
+      ...createSeedSessions().find((item) => item.kind === "easy")!,
+      id: "fit-workout",
+      title: "FIT workout",
+      scheduledDate: date,
+      plannedDistanceMiles: 5,
+    };
+    state.data.sessions = [session];
+    const confirmation = applyConfirmation(
+      { activities: [], commands: [] },
+      {
+        commandId: "save-fit",
+        activityId: "confirmed-fit",
+        eventId: "fit-confirmation",
+        expectedRevision: null,
+        assignedDate: date,
+        plannedSessionId: session.id,
+        sources: [
+          {
+            kind: "fit",
+            sourceId: "fit-source:synthetic",
+            activityId: "synthetic-recording",
+            sourceHash: "a".repeat(64),
+            occurredAt: time,
+            localDate: date,
+            timezone: null,
+          },
+        ],
+        recorded: {
+          distanceMiles: 4.25,
+          durationSeconds: null,
+          averageHr: null,
+          outcome: "completed",
+          note: null,
+          shoeAllocations: [],
+        },
+        duplicateDecisions: [],
+      },
+      time,
+    );
+    if (confirmation.status !== "confirmed")
+      throw new Error("Synthetic FIT confirmation failed.");
+    state.data.logicalActivities = confirmation.state;
+    const openConfirmedActivity = vi.fn();
+    const dashboard = () => (
+      <TodayDashboard
+        openPlan={vi.fn()}
+        openActivityReview={vi.fn()}
+        openConfirmedActivity={openConfirmedActivity}
+      />
+    );
+    const { rerender } = render(dashboard());
+    fireEvent.click(screen.getByRole("button", { name: /November 3, 2026/ }));
+
+    const card = screen
+      .getByRole("heading", { name: "FIT workout" })
+      .closest("section")!;
+    expect(within(card).getByText("5 mi planned")).toBeVisible();
+    expect(
+      within(card).getByText("Recorded: 4.25 mi · Duration unavailable"),
+    ).toBeVisible();
+    expect(
+      within(card).queryByRole("button", { name: "Log this run" }),
+    ).not.toBeInTheDocument();
+    const link = within(card).getByRole("button", {
+      name: "View activity for FIT workout",
+    });
+    link.focus();
+    expect(link).toHaveFocus();
+    fireEvent.click(link);
+    expect(openConfirmedActivity).toHaveBeenCalledWith("confirmed-fit");
+
+    const fit = confirmation.state.activities[0];
+    const original = {
+      id: "manual-journal",
+      sessionId: session.id,
+      date,
+      actualDistanceMiles: 1.5,
+      updatedAt: time,
+    };
+    state.data.logicalActivities = {
+      ...confirmation.state,
+      activities: [
+        {
+          ...fit,
+          id: "confirmed-manual",
+          versions: [
+            {
+              ...fit.versions[0],
+              sources: [
+                {
+                  kind: "manual",
+                  sourceId: original.id,
+                  original,
+                  occurredAt: null,
+                  localDate: date,
+                  timezone: null,
+                },
+              ],
+              recorded: {
+                ...fit.versions[0].recorded,
+                distanceMiles: original.actualDistanceMiles,
+              },
+            },
+          ],
+        },
+        fit,
+      ],
+    };
+    rerender(dashboard());
+    expect(within(card).getByText(/Recorded: 1.50 mi/)).toBeVisible();
+    expect(within(card).getByText(/Recorded: 4.25 mi/)).toBeVisible();
+    expect(
+      within(card).getByRole("button", { name: "Update entry" }),
+    ).toBeVisible();
+    fireEvent.click(
+      within(card).getByRole("button", {
+        name: "View activity 1 for FIT workout",
+      }),
+    );
+    expect(openConfirmedActivity).toHaveBeenLastCalledWith("confirmed-manual");
+    fireEvent.click(
+      within(card).getByRole("button", {
+        name: "View activity 2 for FIT workout",
+      }),
+    );
+    expect(openConfirmedActivity).toHaveBeenLastCalledWith("confirmed-fit");
+  });
+
   it("shows rest without failure and distinguishes missing dates", () => {
     const rest = createSeedSessions().find((s) => s.kind === "rest")!;
     state.data.sessions = [{ ...rest, scheduledDate: "2026-11-04" }];
