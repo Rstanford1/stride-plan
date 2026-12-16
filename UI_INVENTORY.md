@@ -147,6 +147,10 @@ Source: `src/screens/TrendsScreen.tsx`, Recharts.
 
 ## 8. Data & Settings
 
+I05 portable backup export is in **Testing**. Data & Settings offers a native
+Save As action for the verified ZIP. Clean-profile restore, packaged Windows
+interaction and owner acceptance remain open.
+
 B04 addition (legacy T04): **Integrations → Garmin Connect — Testing**. Approved by the owner's
 B04 request (legacy T04), implemented as one focused panel using existing settings/form/button
 styles. Masked/show-hide key, official key link, connect/verify/replace, saved

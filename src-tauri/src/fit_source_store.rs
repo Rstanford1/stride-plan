@@ -249,8 +249,22 @@ impl FitSourceStorage {
     }
 }
 
+pub(crate) fn garmin_receipt_bytes(activity_id: &str, source_hash: &str) -> Vec<u8> {
+    format!("{{\"version\":1,\"provider\":\"garmin\",\"activityId\":\"{activity_id}\",\"sourceHash\":\"{source_hash}\"}}\n").into_bytes()
+}
+
+impl FitSourceStorage {
+    pub(crate) fn portable_receipt_ids(&self, source_hash: &str) -> Result<Vec<String>> {
+        validate_request(CONTRACT_VERSION, source_hash)?;
+        self.portable_receipt_ids_inner(source_hash)
+    }
+}
+
 #[cfg(not(windows))]
 impl FitSourceStorage {
+    fn portable_receipt_ids_inner(&self, _: &str) -> Result<Vec<String>> {
+        Err(SourceError::new(ErrorCode::StorageUnavailable))
+    }
     fn garmin_hashes_inner(&self, _: &str) -> Result<Vec<String>> {
         Err(SourceError::new(ErrorCode::StorageUnavailable))
     }
@@ -369,7 +383,7 @@ mod windows {
             let destination = self
                 .path
                 .join(format!("{source_hash}.garmin-{activity_id}.json"));
-            let expected = format!("{{\"version\":1,\"provider\":\"garmin\",\"activityId\":\"{activity_id}\",\"sourceHash\":\"{source_hash}\"}}\n").into_bytes();
+            let expected = garmin_receipt_bytes(activity_id, source_hash);
             let mut file = OpenOptions::new()
                 .read(true)
                 .share_mode(FILE_SHARE_READ)
@@ -505,6 +519,30 @@ mod windows {
             hashes.dedup();
             Ok(hashes)
         }
+        pub(super) fn portable_receipt_ids_inner(&self, source_hash: &str) -> Result<Vec<String>> {
+            let directory = Directory::open(&self.app_local_data, source_hash, false)?;
+            let prefix = format!("{source_hash}.garmin-");
+            let mut ids = Vec::new();
+            for entry in fs::read_dir(&directory.path).map_err(|e| io_error(e, false))? {
+                let entry = entry.map_err(|e| io_error(e, false))?;
+                let name = entry.file_name();
+                let Some(id) = name
+                    .to_str()
+                    .and_then(|name| name.strip_prefix(&prefix))
+                    .and_then(|name| name.strip_suffix(".json"))
+                else {
+                    continue;
+                };
+                if !crate::garmin::valid_id(id) {
+                    return Err(SourceError::new(ErrorCode::InvalidSourceId));
+                }
+                directory.verify_garmin_receipt(id, source_hash)?;
+                ids.push(id.to_owned());
+            }
+            ids.sort();
+            Ok(ids)
+        }
+
         pub(super) fn verify_receipt_inner(
             &self,
             activity_id: &str,
@@ -521,7 +559,7 @@ mod windows {
             directory.read(source_hash)?;
             let name = format!("{source_hash}.garmin-{activity_id}.json");
             let destination = directory.path.join(name);
-            let expected = format!("{{\"version\":1,\"provider\":\"garmin\",\"activityId\":\"{activity_id}\",\"sourceHash\":\"{source_hash}\"}}\n").into_bytes();
+            let expected = garmin_receipt_bytes(activity_id, source_hash);
             let verify = || directory.verify_garmin_receipt(activity_id, source_hash);
             match verify() {
                 Ok(()) => return Ok(()),

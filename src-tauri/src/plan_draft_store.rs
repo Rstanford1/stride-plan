@@ -28,6 +28,7 @@ pub fn error(code: &'static str) -> DraftError {
         "invalid" => "The draft request or recovery data is invalid.",
         "corrupt" => "Saved draft records or original source failed verification.",
         "source" => "The original plan source is missing, corrupt or inaccessible.",
+        "portable_source" => "A saved original or provenance receipt could not be verified. No portable backup was published.",
         "backup" => "The pre-migration safety copy could not be verified. Migration stopped.",
         "legacy_blocked" => "Legacy restore and reset are blocked while a native draft exists. Export draft recovery first; this build cannot replace the draft.",
         "export_write" => "Recovery could not be saved and verified. Check folder permissions and free disk space, then retry.",

@@ -75,6 +75,12 @@ it("offers JSON-only plan intake without changing legacy imported sessions or tr
     screen.getByRole("heading", { name: "Import FIT activities" }),
   ).toBeVisible();
   expect(screen.getByRole("heading", { name: "Garmin Connect" })).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Export portable backup" }),
+  ).toBeDisabled();
+  expect(
+    screen.getByText("Portable export uses the Windows app."),
+  ).toBeVisible();
   fireEvent.change(screen.getByLabelText("JSON training-plan file"), {
     target: { files: [{ name: "coach.pdf", size: 4, arrayBuffer: vi.fn() }] },
   });
