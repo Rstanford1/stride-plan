@@ -26,10 +26,12 @@ const sourceLabel: Record<ActivityEvidence["kind"], string> = {
 export function ActivitiesScreen({
   view,
   onViewChange,
+  initialReviewId,
   initialActivityId,
 }: {
   view: ActivitiesView;
   onViewChange: (view: ActivitiesView) => void;
+  initialReviewId?: string;
   initialActivityId?: string;
 }) {
   const [selectedId, setSelectedId] = useState(initialActivityId);
@@ -57,7 +59,7 @@ export function ActivitiesScreen({
       {view === "history" ? (
         <ActivityHistory selectedId={selectedId} select={setSelectedId} />
       ) : (
-        <NeedsReviewScreen />
+        <NeedsReviewScreen initialActivityId={initialReviewId} />
       )}
     </>
   );

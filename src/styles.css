@@ -1199,7 +1199,7 @@ label textarea {
   display: flex;
   gap: 8px;
 }
-.fit-entry-placeholder {
+.fit-entry {
   min-height: 360px;
   display: flex;
   flex-direction: column;
@@ -1209,17 +1209,14 @@ label textarea {
   padding: 34px;
   text-align: center;
 }
-.fit-entry-placeholder p {
+.fit-entry p {
   max-width: 520px;
   margin: 0;
   color: var(--muted);
 }
-.fit-entry-placeholder ul {
+.fit-entry ul {
   margin: 0;
   text-align: left;
-}
-.file-choice input {
-  display: none;
 }
 .entry-review {
   padding: 22px;
@@ -1544,16 +1541,6 @@ label textarea {
   color: var(--muted);
   font-size: 12px;
   margin: 7px 0 15px;
-}
-.file-button {
-  position: relative;
-  overflow: hidden;
-}
-.file-button input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
 }
 .import-preview,
 .preferences {

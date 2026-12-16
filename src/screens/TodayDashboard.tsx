@@ -338,9 +338,10 @@ function WorkoutCard({
 
 export function TodayDashboard({
   openPlan,
+  openActivityReview,
   openConfirmedActivity,
 }: {
-  openActivityReview: () => void;
+  openActivityReview: (activityId: string) => void;
   openPlan: () => void;
   openConfirmedActivity?: (id: string) => void;
 }) {
@@ -665,6 +666,7 @@ export function TodayDashboard({
           <RunEntryWorkflow
             session={editing}
             initialMethod="manual"
+            onReviewImported={openActivityReview}
             onSaved={() => setEditing(null)}
             onCancel={() => setEditing(null)}
           />

@@ -1,18 +1,11 @@
-import {
-  ArchiveRestore,
-  Database,
-  Download,
-  ShieldCheck,
-  Upload,
-} from "lucide-react";
+import { ArchiveRestore, Database, Download, ShieldCheck } from "lucide-react";
 import { useRef, useState } from "react";
 import { useAppData } from "../data/app-context";
 import type { AppData } from "../domain/types";
 import { serializeBackup } from "../domain/backup";
-import { FitFileParserDecoder } from "../domain/fit-decoder";
-import { runFitImportBatch } from "../data/fit-import-controller";
 import { createFitSourceStore } from "../data/fit-source-store";
 import { inspectLegacyRestore, type RestorePreview } from "../data/restore";
+import { FitImportPicker } from "../components/FitImportPicker";
 import { GarminIntegration } from "../components/GarminIntegration";
 import { PlanDraftPanel } from "../components/PlanDraftPanel";
 import { PortableBackupDetails } from "../components/PortableBackupDetails";
@@ -25,14 +18,9 @@ import {
 import { nativeDraftsAvailable } from "../data/plan-draft-store";
 
 export function DataScreen() {
-  const {
-    data,
-    beginFitImportBatch,
-    resetDemo,
-    updateSettings,
-    restoreBackup,
-    activePlan,
-  } = useAppData();
+  const { data, resetDemo, updateSettings, restoreBackup, activePlan } =
+    useAppData();
+  const [importingFit, setImportingFit] = useState(false);
   const [message, setMessage] = useState("");
   const [portableAction, setPortableAction] = useState<
     "export" | "preview" | null
@@ -52,11 +40,6 @@ export function DataScreen() {
   const [restoring, setRestoring] = useState(false);
   const restoreDialog = useRef<HTMLDialogElement>(null);
   const restoreInput = useRef<HTMLInputElement>(null);
-  const fitImportController = useRef<AbortController | null>(null);
-  const [fitImportProgress, setFitImportProgress] = useState<{
-    completed: number;
-    total: number;
-  } | null>(null);
 
   async function runPortable(action: "export" | "preview") {
     if (portableInFlight.current) return;
@@ -157,56 +140,6 @@ export function DataScreen() {
     }
   }
 
-  async function importFitFiles(files: FileList) {
-    const pendingBatch = beginFitImportBatch();
-    if (files.length === 0) return;
-    const controller = new AbortController();
-    fitImportController.current = controller;
-    setFitImportProgress({ completed: 0, total: files.length });
-    setMessage(`Reading ${files.length} FIT file(s)…`);
-    const result = await runFitImportBatch({
-      files: Array.from(files, (file) => ({
-        name: file.name,
-        loadBytes: async () => new Uint8Array(await file.arrayBuffer()),
-      })),
-      existingSources: pendingBatch.existingSources,
-      decoder: new FitFileParserDecoder(),
-      sourceStore: createFitSourceStore(),
-      createdAt: new Date().toISOString(),
-      signal: controller.signal,
-      onProgress: (completed, total) =>
-        setFitImportProgress({ completed, total }),
-    });
-    const committed = pendingBatch.commitFitImportBatch(result);
-    if (!committed) {
-      setMessage(
-        "FIT import was not added because local data was replaced or is unavailable. Choose the files again to import into the current data.",
-      );
-      fitImportController.current = null;
-      setFitImportProgress(null);
-      return;
-    }
-    const counts = committed.sourceResults.reduce<Record<string, number>>(
-      (current, item) => ({
-        ...current,
-        [item.status]: (current[item.status] ?? 0) + 1,
-      }),
-      {},
-    );
-    setMessage(
-      [
-        counts.decoded && `${counts.decoded} ready to review`,
-        counts["exact-duplicate"] &&
-          `${counts["exact-duplicate"]} exact duplicate(s) skipped`,
-        counts.failed && `${counts.failed} failed`,
-        counts.cancelled && `${counts.cancelled} cancelled`,
-      ]
-        .filter(Boolean)
-        .join(" · "),
-    );
-    fitImportController.current = null;
-    setFitImportProgress(null);
-  }
   return (
     <div className="screen">
       <header className="page-header">
@@ -240,32 +173,7 @@ export function DataScreen() {
               verified untouched copy; browser development cannot provide
               durable source-file preservation.
             </p>
-            <label className="button secondary file-button">
-              <Upload size={17} /> Choose FIT files
-              <input
-                type="file"
-                accept=".fit"
-                multiple
-                disabled={fitImportProgress !== null}
-                onChange={(event) =>
-                  event.target.files && void importFitFiles(event.target.files)
-                }
-              />
-            </label>
-            {fitImportProgress && (
-              <div className="fit-import-progress" role="status">
-                <p>
-                  Processed {fitImportProgress.completed} of{" "}
-                  {fitImportProgress.total} files.
-                </p>
-                <button
-                  className="text-button"
-                  onClick={() => fitImportController.current?.abort()}
-                >
-                  Stop after current file
-                </button>
-              </div>
-            )}
+            <FitImportPicker onBusyChange={setImportingFit} />
           </div>
         </section>
         <section className="panel settings-panel">
@@ -355,7 +263,7 @@ export function DataScreen() {
               className="button secondary"
               disabled={
                 restoring ||
-                fitImportProgress !== null ||
+                importingFit ||
                 activePlan !== null ||
                 data.schemaVersion === 7 ||
                 nativeDraftPresent !== false
