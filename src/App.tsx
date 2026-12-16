@@ -38,12 +38,14 @@ export default function App() {
   const [trainingView, setTrainingView] = useState<TrainingView>("plan");
   const [activitiesView, setActivitiesView] =
     useState<ActivitiesView>("history");
+  const [reviewActivityId, setReviewActivityId] = useState<string>();
   const [requestedActivityId, setRequestedActivityId] = useState<string>();
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
       if (event.altKey && /^[1-6]$/.test(event.key)) {
         setRequestedActivityId(undefined);
+        setReviewActivityId(undefined);
         setScreen(nav[Number(event.key) - 1].id);
         document.getElementById("main-content")?.focus();
       }
@@ -89,6 +91,16 @@ export default function App() {
         <span>Opening your plan…</span>
       </div>
     );
+  function openActivityReview(activityId?: string) {
+    setRequestedActivityId(undefined);
+    setReviewActivityId(activityId);
+    setActivitiesView("review");
+    setScreen("activities");
+    requestAnimationFrame(() =>
+      document.getElementById("main-content")?.focus(),
+    );
+  }
+
   return (
     <div className={collapsed ? "app-shell sidebar-collapsed" : "app-shell"}>
       <aside className="sidebar">
@@ -110,6 +122,7 @@ export default function App() {
                 className={screen === item.id ? "nav-item active" : "nav-item"}
                 onClick={() => {
                   setRequestedActivityId(undefined);
+                  setReviewActivityId(undefined);
                   setScreen(item.id);
                 }}
                 aria-current={screen === item.id ? "page" : undefined}
@@ -146,12 +159,9 @@ export default function App() {
       <main id="main-content" tabIndex={-1}>
         {screen === "today" && (
           <TodayDashboard
-            openActivityReview={() => {
-              setRequestedActivityId(undefined);
-              setActivitiesView("review");
-              setScreen("activities");
-            }}
+            openActivityReview={openActivityReview}
             openConfirmedActivity={(activityId) => {
+              setReviewActivityId(undefined);
               setRequestedActivityId(activityId);
               setActivitiesView("history");
               setScreen("activities");
@@ -164,12 +174,17 @@ export default function App() {
           />
         )}
         {screen === "training" && (
-          <TrainingScreen view={trainingView} onViewChange={setTrainingView} />
+          <TrainingScreen
+            view={trainingView}
+            onViewChange={setTrainingView}
+            onReviewImported={openActivityReview}
+          />
         )}
         {screen === "activities" && (
           <ActivitiesScreen
             view={activitiesView}
             onViewChange={setActivitiesView}
+            initialReviewId={reviewActivityId}
             initialActivityId={requestedActivityId}
           />
         )}

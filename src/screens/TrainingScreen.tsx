@@ -14,9 +14,11 @@ export type TrainingView = "plan" | "review";
 export function TrainingScreen({
   view,
   onViewChange,
+  onReviewImported,
 }: {
   view: TrainingView;
   onViewChange: (view: TrainingView) => void;
+  onReviewImported?: (activityId: string) => void;
 }) {
   const { data, activePlan } = useAppData();
   const today = useLocalDate();
@@ -89,6 +91,7 @@ export function TrainingScreen({
       {view === "plan" ? (
         <PlanScreen
           week={week}
+          onReviewImported={onReviewImported}
           maxWeek={weeks.at(-1) ?? 1}
           sessions={sessions}
           calendar={calendar}
