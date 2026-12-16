@@ -14,7 +14,9 @@ import { RunEntryWorkflow } from "../components/RunEntryWorkflow";
 import { StatusBadge } from "../components/StatusBadge";
 import {
   journalForSession,
+  logicalActivityCredits,
   logicalSessionStatus,
+  type LogicalActivityCredit,
 } from "../domain/logical-activity-accounting";
 import type { TrainingPlan } from "../domain/training-plan-contract";
 import type { ProjectedSession } from "../domain/active-plan-projection";
@@ -40,8 +42,10 @@ export function weekDates(value: string): string[] {
 function WorkoutCard({
   session,
   journal,
+  confirmedActivity,
   past,
   onLog,
+  onOpenActivity,
   projected,
   historical = false,
   moveSession,
@@ -49,8 +53,10 @@ function WorkoutCard({
 }: {
   session: PlannedSession;
   journal?: JournalEntry;
+  confirmedActivity?: LogicalActivityCredit;
   past: boolean;
   onLog: () => void;
+  onOpenActivity?: (id: string) => void;
   projected?: ProjectedSession;
   historical?: boolean;
   sourcePlan?: TrainingPlan | null;
@@ -59,6 +65,15 @@ function WorkoutCard({
   const [expanded, setExpanded] = useState(false);
   const [moveDate, setMoveDate] = useState(session.scheduledDate);
   const [moveMessage, setMoveMessage] = useState("");
+  const recordedDistance = confirmedActivity
+    ? confirmedActivity.recorded.distanceMiles
+    : journal?.actualDistanceMiles;
+  const recordedDuration = confirmedActivity
+    ? confirmedActivity.recorded.durationSeconds
+    : journal?.durationSeconds;
+  const canEditJournal =
+    !historical &&
+    (!confirmedActivity || confirmedActivity.manualSourceIds.length > 0);
   const instructionRevision = session.revisions.find(
     (revision) => revision.field === "instructions",
   );
@@ -136,19 +151,20 @@ function WorkoutCard({
         />
       )}
       {session.revisions.length > 0 && <p>Plan or outcome revised</p>}
-      {journal && (
+      {(confirmedActivity || journal) && (
         <p>
           Recorded:{" "}
-          {journal.actualDistanceMiles === undefined
+          {recordedDistance == null
             ? "Distance unavailable"
-            : formatRecordedMiles(journal.actualDistanceMiles)}{" "}
+            : formatRecordedMiles(recordedDistance)}{" "}
           ·{" "}
-          {journal.durationSeconds === undefined
+          {recordedDuration == null
             ? "Duration unavailable"
-            : formatDuration(journal.durationSeconds)}
+            : formatDuration(recordedDuration)}
         </p>
       )}
-      {!journal &&
+      {!confirmedActivity &&
+        !journal &&
         !historical &&
         past &&
         session.status !== "completed" &&
@@ -164,7 +180,17 @@ function WorkoutCard({
         >
           {expanded ? "Collapse" : "Expand"} {session.title}
         </button>
-        {!historical && (
+        {confirmedActivity && onOpenActivity && (
+          <button
+            type="button"
+            className="button secondary"
+            aria-label={"View activity for " + session.title}
+            onClick={() => onOpenActivity(confirmedActivity.logicalActivityId)}
+          >
+            View activity
+          </button>
+        )}
+        {canEditJournal && (
           <button
             type="button"
             className={journal ? "button secondary" : "button primary"}
@@ -296,11 +322,18 @@ function WorkoutCard({
 
 export function TodayDashboard({
   openPlan,
+  openConfirmedActivity,
 }: {
   openActivityReview: () => void;
   openPlan: () => void;
+  openConfirmedActivity?: (id: string) => void;
 }) {
   const { data, activeProjection, moveSession } = useAppData();
+  const confirmedBySession = new Map(
+    logicalActivityCredits(data.logicalActivities)
+      .filter((credit) => credit.plannedSessionId !== null)
+      .map((credit) => [credit.plannedSessionId, credit]),
+  );
   const sourceDays = activeProjection?.days ?? [];
   const today = isoDate(useLocalDate());
   const [selectedDate, setSelectedDate] = useState(today);
@@ -476,10 +509,7 @@ export function TodayDashboard({
           const recorded = daySessions.some(
             (session) =>
               !!journalForSession(data, session.id) ||
-              data.logicalActivities?.activities.some(
-                (activity) =>
-                  activity.versions.at(-1)?.plannedSessionId === session.id,
-              ),
+              confirmedBySession.has(session.id),
           );
           return (
             <button
@@ -534,6 +564,8 @@ export function TodayDashboard({
               key={session.id}
               session={session}
               journal={journalForSession(data, session.id)}
+              confirmedActivity={confirmedBySession.get(session.id)}
+              onOpenActivity={openConfirmedActivity}
               past={selectedDate < today}
               onLog={() => setEditing(session)}
               projected={projectedById.get(session.id)}
@@ -588,6 +620,8 @@ export function TodayDashboard({
               historical
               past={selectedDate < today}
               journal={journalForSession(data, session.id)}
+              confirmedActivity={confirmedBySession.get(session.id)}
+              onOpenActivity={openConfirmedActivity}
               onLog={() => {}}
             />
           ))}

@@ -7,6 +7,10 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import type {
+  LogicalActivity,
+  LogicalActivityState,
+} from "./domain/logical-activity";
 
 const appState = vi.hoisted(() => ({
   ready: true,
@@ -14,6 +18,7 @@ const appState = vi.hoisted(() => ({
   retryLoading: vi.fn(),
   data: {
     sessions: [],
+    logicalActivities: undefined as LogicalActivityState | undefined,
     shoes: [] as {
       id: string;
       name: string;
@@ -26,8 +31,19 @@ const appState = vi.hoisted(() => ({
 
 vi.mock("./data/app-context", () => ({ useAppData: () => appState }));
 vi.mock("./screens/TodayDashboard", () => ({
-  TodayDashboard: ({ openPlan }: { openPlan: () => void }) => (
-    <button onClick={openPlan}>Open plan</button>
+  TodayDashboard: ({
+    openPlan,
+    openConfirmedActivity,
+  }: {
+    openPlan: () => void;
+    openConfirmedActivity: (id: string) => void;
+  }) => (
+    <>
+      <button onClick={openPlan}>Open plan</button>
+      <button onClick={() => openConfirmedActivity("from-today")}>
+        View saved run
+      </button>
+    </>
   ),
 }));
 vi.mock("./screens/PlanScreen", () => ({
@@ -50,6 +66,7 @@ beforeEach(() => {
   appState.ready = true;
   appState.recoveryError = null;
   appState.data.shoes = [];
+  appState.data.logicalActivities = undefined;
 });
 afterEach(cleanup);
 
@@ -80,6 +97,59 @@ describe("F1 shell", () => {
     expect(
       screen.getByRole("button", { name: "Expand sidebar" }),
     ).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("opens the requested confirmed activity even when history has a newer result", () => {
+    const record = (
+      id: string,
+      date: string,
+      note: string,
+    ): LogicalActivity => ({
+      id,
+      confirmationState: "confirmed",
+      confirmed: {
+        commandId: id + "-save",
+        logicalActivityId: id,
+        committedRevision: 1,
+        confirmationEventId: id + "-confirmed",
+        confirmedAt: date + "T12:00:00Z",
+      },
+      versions: [
+        {
+          revision: 1,
+          assignedDate: date,
+          plannedSessionId: null,
+          sources: [],
+          recorded: {
+            distanceMiles: 4.25,
+            durationSeconds: 2400,
+            averageHr: null,
+            outcome: "unplanned",
+            note,
+            shoeAllocations: [],
+          },
+          reason: "Synthetic confirmation",
+          changedAt: date + "T12:00:00Z",
+        },
+      ],
+    });
+    appState.data.logicalActivities = {
+      activities: [
+        record("from-today", "2026-11-03", "Requested result"),
+        record("newer-run", "2026-11-04", "Most recent result"),
+      ],
+      commands: [],
+    };
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "View saved run" }));
+
+    expect(screen.getByRole("button", { name: "History" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByText("Requested result")).toBeVisible();
+    expect(screen.queryByText("Most recent result")).not.toBeInTheDocument();
+    expect(screen.getByRole("main")).toHaveFocus();
   });
 
   it("keeps the recovery path independent of navigation", () => {
