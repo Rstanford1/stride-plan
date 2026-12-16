@@ -1,3 +1,7 @@
+import {
+  initialFitCorrection,
+  prepareFitFeedbackCorrection,
+} from "./fit-feedback-correction";
 import { expect, it } from "vitest";
 import { sha256Hex } from "../domain/fit-hash";
 import {
@@ -272,6 +276,49 @@ it.each([
     expect(projectShoeMileage(reopened).totals.get(shoeId)).toBe(
       expectedMileage,
     );
+    if (choice === "included") {
+      const activity = reopened.logicalActivities!.activities[0];
+      const version = activity.versions[0];
+      const revised = prepareFitFeedbackCorrection(
+        reopened,
+        activity.id,
+        version,
+        {
+          ...initialFitCorrection(version),
+          reason: "Correct shoe and effort",
+          notes: "Revised feedback",
+          rpe: 8,
+          shoes: { [recording.id]: "shoe-workout" },
+        },
+      );
+      if ("issue" in revised) throw new Error(revised.issue);
+      const correction = revised.command();
+      const current = new BrowserRepository(storage, sources);
+      await current.load();
+      const corrected = await current.correctLogicalActivity(correction);
+      expect((await current.correctLogicalActivity(correction)).result).toEqual(
+        corrected.result,
+      );
+      const afterCorrection = await new BrowserRepository(
+        storage,
+        sources,
+      ).load();
+      const versions =
+        afterCorrection.logicalActivities!.activities[0].versions;
+      expect(versions[0]).toEqual(version);
+      expect(versions[1].sources).toEqual(version.sources);
+      expect(versions[1].recorded).toMatchObject({
+        distanceMiles: 5,
+        note: "Revised feedback",
+        fitReview: { rpe: 8 },
+        shoeAllocations: [{ shoeId: "shoe-workout", distanceMiles: 5 }],
+      });
+      expect(projectShoeMileage(afterCorrection).totals.get(shoeId)).toBe(4);
+      expect(
+        projectShoeMileage(afterCorrection).totals.get("shoe-workout"),
+      ).toBe(5);
+      expect(afterCorrection.journals).toEqual([manual]);
+    }
     expect(reopened.journals).toEqual([manual]);
     expect(reopened.sessions).toEqual(data.sessions);
     expect(await sources.read(sourceHash)).toEqual(bytes);

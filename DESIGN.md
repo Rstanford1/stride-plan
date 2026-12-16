@@ -1100,6 +1100,17 @@ to remove and the replacement FIT shoe distance. Bound the historical
 deduction by the remaining saved balance and acknowledge only after the
 existing atomic confirmation completes.
 
+#### Correct FIT feedback in Activity History
+
+Activity History opens a deliberate correction for a confirmed FIT activity.
+Record a reason and edit notes, effort, and per-recording shoes where reviewed
+roles are available. Earlier FIT activities can revise their notes. Preserve
+the assigned date, association, outcome, recorded metrics, and original source
+evidence. Recompute reviewed shoe allocations from the included recordings and
+replace the previous credit through a new activity revision. Retry the same
+correction when an acknowledgement is uncertain. Return to the selected
+activity after a durable save.
+
 #### Validation and confirmation
 
 - Confirmation explains and blocks duplicate decisions that remain unresolved, multiple or missing primaries, missing roles, required shoes not assigned, overlapping/invalid/unallocated segments, implausible-date matches, incoherent bundle associations, and material differences from the original prescription.

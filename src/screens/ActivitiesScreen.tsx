@@ -1,11 +1,16 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useAppData } from "../data/app-context";
-import type { ActivityEvidence } from "../domain/logical-activity";
+import type {
+  ActivityEvidence,
+  ActivityVersion,
+} from "../domain/logical-activity";
 import {
   formatDate,
   formatDuration,
   formatRecordedMiles,
 } from "../utils/format";
+import { FitFeedbackCorrection } from "../components/FitFeedbackCorrection";
+import { Modal } from "../components/Modal";
 import { NeedsReviewScreen } from "./NeedsReviewScreen";
 
 import "./ActivitiesScreen.css";
@@ -63,7 +68,25 @@ function ActivityHistory({
   selectedId?: string;
   select: (id: string) => void;
 }) {
-  const { data } = useAppData();
+  const { data, correctLogicalActivity } = useAppData();
+  const [correction, setCorrection] = useState<{
+    id: string;
+    version: ActivityVersion;
+  }>();
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const busy = useRef(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  function closeCorrection(saved = false) {
+    if (busy.current) return;
+    setCorrection(undefined);
+    if (saved) setNotice("Correction saved.");
+    requestAnimationFrame(() =>
+      trigger.current?.focus({ preventScroll: true }),
+    );
+  }
+
   const sessions = new Map(
     data.sessions.map((session) => [session.id, session]),
   );
@@ -223,6 +246,20 @@ function ActivityHistory({
               </div>
             )}
           </dl>
+          {notice && <p role="status">{notice}</p>}
+          {selected.version.sources.some(({ kind }) => kind === "fit") && (
+            <button
+              ref={trigger}
+              className="button"
+              onClick={() => {
+                select(selected.id);
+                setNotice("");
+                setCorrection({ id: selected.id, version: selected.version });
+              }}
+            >
+              Correct FIT feedback
+            </button>
+          )}
           {recorded.note && <p className="history-note">{recorded.note}</p>}
           {selected.versions.length > 1 && (
             <details>
@@ -241,6 +278,26 @@ function ActivityHistory({
           )}
         </section>
       </div>
+      {correction && (
+        <Modal
+          title="Correct FIT feedback"
+          closeDisabled={saving}
+          onClose={() => closeCorrection()}
+        >
+          <FitFeedbackCorrection
+            data={data}
+            activityId={correction.id}
+            version={correction.version}
+            correct={correctLogicalActivity}
+            onClose={() => closeCorrection()}
+            onSaved={() => closeCorrection(true)}
+            onBusyChange={(value) => {
+              busy.current = value;
+              setSaving(value);
+            }}
+          />
+        </Modal>
+      )}
     </div>
   );
 }

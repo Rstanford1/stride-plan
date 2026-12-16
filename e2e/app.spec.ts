@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { applyConfirmation } from "../src/domain/logical-activity";
 import { createInitialData } from "../src/domain/seed";
 
 const origin = "http://127.0.0.1:41739";
@@ -626,4 +627,142 @@ test("carries FIT review through Feedback and safely previews confirmation", asy
   expect(
     await page.evaluate(() => localStorage.getItem("stride-plan:data:v1")),
   ).toBe(snapshot);
+});
+
+test("corrects verified FIT feedback from History and reopens it with one shoe credit", async ({
+  page,
+}) => {
+  const data = createInitialData();
+  const date = "2026-11-24";
+  const time = `${date}T12:00:00Z`;
+  const sourceHash = "a".repeat(64);
+  data.fitSources = [
+    {
+      id: "synthetic-correction-source",
+      sourceHash,
+      originalFileName: "synthetic-correction.fit",
+      byteLength: 100,
+      importedAt: time,
+      decoderId: "test",
+      decoderVersion: "1",
+      preservationStatus: "verified",
+      storedRelativePath: `fit-sources/aa/${sourceHash}.fit`,
+    },
+  ];
+  data.fitSourceActivities = [
+    {
+      id: "synthetic-correction-fit",
+      sourceId: "synthetic-correction-source",
+      sourceIndex: 0,
+      occurredAt: time,
+      localDate: date,
+      sport: "running",
+      distanceMeters: 8046.72,
+      durationSeconds: 2400,
+      recordCount: 0,
+      laps: [],
+      samples: [],
+    },
+  ];
+  const confirmed = applyConfirmation(
+    { activities: [], commands: [] },
+    {
+      commandId: "initial-correction-command",
+      activityId: "synthetic-correction-activity",
+      eventId: "initial-correction-event",
+      expectedRevision: null,
+      assignedDate: date,
+      plannedSessionId: null,
+      duplicateDecisions: [],
+      sources: [
+        {
+          kind: "fit",
+          activityId: "synthetic-correction-fit",
+          sourceId: "synthetic-correction-source",
+          sourceHash,
+          occurredAt: time,
+          localDate: date,
+          timezone: null,
+        },
+      ],
+      recorded: {
+        distanceMiles: 5,
+        durationSeconds: 2400,
+        averageHr: null,
+        outcome: "unplanned",
+        note: "Original evidence note",
+        shoeAllocations: [{ shoeId: "shoe-daily-trainer", distanceMiles: 5 }],
+        fitReview: {
+          rpe: 4,
+          recordings: [
+            {
+              activityId: "synthetic-correction-fit",
+              role: "work",
+              shoeId: "shoe-daily-trainer",
+            },
+          ],
+        },
+      },
+    },
+    time,
+  );
+  if (confirmed.status !== "confirmed")
+    throw new Error("Expected synthetic confirmation");
+  data.schemaVersion = 7;
+  data.logicalActivities = confirmed.state;
+  await page.evaluate(
+    (value) => localStorage.setItem("stride-plan:data:v1", value),
+    JSON.stringify(data),
+  );
+  await page.reload();
+
+  const activity = page.getByRole("button", { name: /^Activities,/ });
+  await activity.click();
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  const trigger = page.getByRole("button", { name: "Correct FIT feedback" });
+  await page.setViewportSize({ width: 680, height: 768 });
+  await trigger.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Correct FIT feedback" });
+  const notes = dialog.getByRole("textbox", { name: /^Notes/ });
+  await expect(notes).toHaveValue("Original evidence note");
+  await notes.fill("Discard this draft");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  await trigger.press("Enter");
+  await expect(notes).toHaveValue("Original evidence note");
+  const save = dialog.getByRole("button", { name: "Save correction" });
+  await expect(save).toBeDisabled();
+  await notes.fill("Even effort for the full run");
+  await dialog.getByRole("combobox", { name: /^Effort/ }).selectOption("5");
+  await dialog
+    .getByRole("combobox", { name: /synthetic-correction/ })
+    .selectOption("shoe-workout");
+  await expect(save).toBeDisabled();
+  await dialog
+    .getByRole("textbox", { name: "Correction reason" })
+    .fill("Corrected shoe and effort");
+  await save.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(page.getByText("Correction saved.")).toBeVisible();
+
+  await page.reload();
+  await activity.click();
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  await expect(page.getByText("Even effort for the full run")).toBeVisible();
+  await expect(page.getByText("Workout shoe · 5.00 mi")).toBeVisible();
+  await page.getByText("Correction history").click();
+  await expect(page.getByText(/Corrected shoe and effort/)).toBeVisible();
+  const reopened = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("stride-plan:data:v1")!),
+  );
+  expect(reopened.logicalActivities.activities).toHaveLength(1);
+  expect(reopened.logicalActivities.activities[0].versions).toHaveLength(2);
+  expect(reopened.logicalActivities.activities[0].versions[0]).toEqual(
+    confirmed.state.activities[0].versions[0],
+  );
+  expect(reopened.fitSourceActivities).toEqual(data.fitSourceActivities);
+  expect(reopened.fitSources).toEqual(data.fitSources);
 });
