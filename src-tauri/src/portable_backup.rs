@@ -9,7 +9,7 @@ use sqlx::{sqlite::SqliteConnectOptions, Connection, SqliteConnection};
 use std::{
     collections::BTreeSet,
     fs::{File, OpenOptions},
-    io::{self, Read, Seek, SeekFrom, Write},
+    io::{self, Read, Seek, Write},
     path::PathBuf,
 };
 use zip::{write::SimpleFileOptions, ZipArchive, ZipWriter};
@@ -122,6 +122,7 @@ struct SnapshotInventory {
     plans: BTreeSet<String>,
     required_receipts: BTreeSet<(String, String)>,
     snapshot_version: u64,
+    snapshot_json: String,
 }
 
 async fn snapshot_inventory(copy: &mut SqliteConnection) -> Result<SnapshotInventory> {
@@ -159,6 +160,7 @@ async fn snapshot_inventory(copy: &mut SqliteConnection) -> Result<SnapshotInven
         snapshot_version: value["schemaVersion"]
             .as_u64()
             .ok_or_else(|| error("corrupt"))?,
+        snapshot_json: raw,
     })
 }
 

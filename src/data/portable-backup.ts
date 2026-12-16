@@ -1,5 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { z } from "zod";
+import {
+  parseSnapshotJson,
+  validateSnapshot,
+} from "../domain/snapshot-validation";
 
 const outcome = z.discriminatedUnion("status", [
   z
@@ -46,5 +50,55 @@ export async function previewPortableBackup() {
   const response = await invoke("preview_portable_backup", {
     request: { contractVersion: 1 },
   });
-  return preview.nullable().parse(response);
+  const checked = checkedPreview.nullable().parse(response);
+  if (!checked) return null;
+  validateSnapshot(parseSnapshotJson(checked.snapshot));
+  return checked.preview;
+}
+
+const profile = z.enum(["existing", "empty", "interruptedRestore"]);
+const checkedPreview = z.object({ preview, snapshot: z.string() }).strict();
+const candidate = checkedPreview.extend({ ticket: z.string().uuid() });
+
+export type PortableProfileStatus = z.infer<typeof profile>;
+export type RestoreCandidate = {
+  ticket: string;
+  preview: PortableBackupPreview;
+};
+
+export async function portableProfileStatus() {
+  return profile.parse(
+    await invoke("portable_profile_status", {
+      request: { contractVersion: 1 },
+    }),
+  );
+}
+
+export async function startPortableProfile() {
+  await invoke("start_portable_profile", { request: { contractVersion: 1 } });
+}
+
+export async function preparePortableRestore() {
+  const response = await invoke("prepare_portable_restore", {
+    request: { contractVersion: 1 },
+  });
+  if (response === null) return null;
+  try {
+    const checked = candidate.parse(response);
+    validateSnapshot(parseSnapshotJson(checked.snapshot));
+    return { ticket: checked.ticket, preview: checked.preview };
+  } catch (failure) {
+    await cancelPortableRestore().catch(() => undefined);
+    throw failure;
+  }
+}
+
+export async function cancelPortableRestore() {
+  await invoke("cancel_portable_restore", { request: { contractVersion: 1 } });
+}
+
+export async function commitPortableRestore(ticket: string) {
+  await invoke("commit_portable_restore", {
+    request: { contractVersion: 1, ticket },
+  });
 }

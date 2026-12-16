@@ -1126,7 +1126,13 @@ Clean-profile restore is the next step of the approved contract. Inspect portabl
 backup validates the ZIP version, member paths, digests, source identity, and
 SQLite integrity, then checks that the archive includes its database references.
 The Windows preview shows format and source counts using temporary storage.
-Profile publication and isolated Windows restart verification follow separately.
+On a fresh Windows profile the user can start a new journal or choose and
+preview a portable backup before explicit restore. Recovery reserves the
+profile before publishing verified originals, then publishes SQLite last
+without replacing a database. Interrupted publication resumes with the same
+backup. The existing installed-profile load path and credential store are
+outside the restore path. Isolated Windows restart verification and owner
+acceptance are tracked in the restore PR.
 
 #### Validation and confirmation
 

@@ -17,9 +17,12 @@ use std::{
     io::{self, Read, Seek, SeekFrom, Write},
     path::PathBuf,
 };
-use zip::{CompressionMethod, ZipArchive, ZipFile};
+use zip::{read::ZipFile, CompressionMethod, ZipArchive};
 
-#[derive(Debug, Serialize)]
+#[path = "portable_restore_profile.rs"]
+pub(crate) mod profile;
+
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Preview {
     pub(crate) archive_version: u32,
@@ -28,6 +31,13 @@ pub(crate) struct Preview {
     pub(crate) fit_files: usize,
     pub(crate) plan_files: usize,
     pub(crate) garmin_receipts: usize,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct CheckedPreview {
+    pub(crate) preview: Preview,
+    pub(crate) snapshot: String,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -197,7 +207,31 @@ fn stage_database(mut input: impl Read + Seek, mut database: impl Write) -> Resu
     Ok(manifest)
 }
 
-fn stage_archive(path: PathBuf) -> Result<(Snapshot, Manifest)> {
+pub(crate) struct PreparedRestore {
+    archive: File,
+    manifest: Manifest,
+    database: Snapshot,
+    pub(crate) preview: CheckedPreview,
+}
+
+fn verify_database_bytes(file: &mut File, entry: &super::Member) -> Result<()> {
+    let mut sink = HashWriter {
+        writer: io::sink(),
+        hasher: Sha256::new(),
+        bytes: 0,
+    };
+    io::copy(
+        &mut file.take(entry.bytes.checked_add(1).ok_or_else(invalid)?),
+        &mut sink,
+    )
+    .map_err(|_| invalid())?;
+    if sink.bytes != entry.bytes || format!("{:x}", sink.hasher.finalize()) != entry.sha256 {
+        return Err(invalid());
+    }
+    Ok(())
+}
+
+fn stage_archive(path: PathBuf) -> Result<(File, Snapshot, Manifest)> {
     let _input_guard = guard(&path, false).map_err(|_| invalid())?;
     // Keep the selected bytes immutable while reading them. The native picker
     // provides the path, and the guard pins each component through the read.
@@ -209,7 +243,7 @@ fn stage_archive(path: PathBuf) -> Result<(Snapshot, Manifest)> {
         use windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ;
         options.share_mode(FILE_SHARE_READ);
     }
-    let input = options.open(path).map_err(|_| invalid())?;
+    let mut input = options.open(path).map_err(|_| invalid())?;
     let destination = std::env::temp_dir().join(format!(
         "stride-plan-preview-{}.sqlite",
         uuid::Uuid::new_v4()
@@ -218,19 +252,30 @@ fn stage_archive(path: PathBuf) -> Result<(Snapshot, Manifest)> {
     let mut database =
         File::create_new(&destination).map_err(|_| error("portable_restore_stage"))?;
     let snapshot = Snapshot(destination);
-    let result = stage_database(input, &mut database);
+    let result = stage_database(&mut input, &mut database);
     drop(database);
-    Ok((snapshot, result?))
+    Ok((input, snapshot, result?))
 }
 
-pub(crate) async fn preview_archive(path: PathBuf) -> Result<Preview> {
-    let (database, manifest) = tauri::async_runtime::spawn_blocking(move || stage_archive(path))
-        .await
-        .map_err(|_| error("portable_restore_stage"))??;
-    preview_database(&database, &manifest).await
+pub(crate) async fn preview_archive(path: PathBuf) -> Result<CheckedPreview> {
+    Ok(prepare_archive(path).await?.preview)
 }
 
-async fn preview_database(database: &Snapshot, manifest: &Manifest) -> Result<Preview> {
+pub(crate) async fn prepare_archive(path: PathBuf) -> Result<PreparedRestore> {
+    let (archive, database, manifest) =
+        tauri::async_runtime::spawn_blocking(move || stage_archive(path))
+            .await
+            .map_err(|_| error("portable_restore_stage"))??;
+    let preview = preview_database(&database, &manifest).await?;
+    Ok(PreparedRestore {
+        archive,
+        manifest,
+        database,
+        preview,
+    })
+}
+
+async fn preview_database(database: &Snapshot, manifest: &Manifest) -> Result<CheckedPreview> {
     let _guard = guard(&database.0, false).map_err(|_| invalid())?;
     let mut copy = SqliteConnection::connect_with(
         &SqliteConnectOptions::new()
@@ -275,13 +320,16 @@ async fn preview_database(database: &Snapshot, manifest: &Manifest) -> Result<Pr
     {
         return Err(invalid());
     }
-    Ok(Preview {
-        archive_version: manifest.version,
-        snapshot_version: inventory.snapshot_version,
-        database_bytes,
-        fit_files: fit.len(),
-        plan_files: plans.len(),
-        garmin_receipts: receipts.len(),
+    Ok(CheckedPreview {
+        preview: Preview {
+            archive_version: manifest.version,
+            snapshot_version: inventory.snapshot_version,
+            database_bytes,
+            fit_files: fit.len(),
+            plan_files: plans.len(),
+            garmin_receipts: receipts.len(),
+        },
+        snapshot: inventory.snapshot_json,
     })
 }
 

@@ -81,6 +81,32 @@ pub(crate) fn save_portable<T>(
     })
 }
 
+pub(crate) fn publish_new_database(
+    path: &Path,
+    write: impl FnOnce(&mut std::fs::File) -> Result<()>,
+    verify: impl Fn(&mut std::fs::File) -> Result<()>,
+) -> Result<()> {
+    #[cfg(windows)]
+    return windows::stage(
+        path,
+        &[],
+        |existing| {
+            if existing.is_some() {
+                return Err(error("portable_restore_not_empty"));
+            }
+            Ok(())
+        },
+        write,
+        |file, _| verify(file),
+        || Ok(()),
+    );
+    #[cfg(not(windows))]
+    {
+        let _ = (path, write, verify);
+        Err(error("unsupported"))
+    }
+}
+
 #[cfg(not(windows))]
 fn write_selected(_: &Path, _: &[u8], _: &str, _: &[PathBuf]) -> Result<()> {
     Err(error("unsupported"))

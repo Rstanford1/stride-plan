@@ -1202,6 +1202,36 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn portable_restore_preserves_active_plan_and_exact_source() {
+        let profile = Profile::new().await;
+        let source = profile.store();
+        let (activation, projected) = input("backup-active", Profile::before()).await;
+        let original = activation.source_bytes.clone();
+        source.activate(activation).await.unwrap();
+        let restored = Store {
+            database: profile.0.join("recovered-config").join("stride-plan.db"),
+            sources: profile.0.join("recovered-sources"),
+            fault: None,
+        };
+        crate::portable_backup::restore::profile::round_trip_fixture(
+            &source,
+            &restored,
+            profile.0.join("active-plan-backup.zip"),
+        )
+        .await;
+        let active = restored.inspect_active().await.unwrap();
+        assert_eq!(active.activation_id.as_deref(), Some("backup-active"));
+        assert_eq!(active.source_bytes.unwrap(), original);
+        let mut db = restored.connect(true).await.unwrap();
+        let snapshot: String = sqlx::query_scalar("SELECT payload FROM app_state WHERE id=1")
+            .fetch_one(&mut db)
+            .await
+            .unwrap();
+        assert_eq!(snapshot, projected);
+        db.close().await.unwrap();
+    }
+
+    #[tokio::test]
     async fn rest_swap_and_undo_survive_native_snapshot_reopen() {
         let profile = Profile::new().await;
         let store = profile.store();

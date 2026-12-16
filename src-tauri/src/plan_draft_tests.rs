@@ -155,6 +155,27 @@ async fn additive_migration_exact_source_duplicate_conflict_and_active_snapshot(
 }
 
 #[tokio::test]
+async fn portable_restore_preserves_draft_and_exact_source() {
+    let profile = Profile::new(true).await;
+    let source = profile.store();
+    let saved = source.save(request()).await.unwrap();
+    let restored = Store {
+        database: profile.0.join("recovered-config").join("stride-plan.db"),
+        sources: profile.0.join("recovered-sources"),
+        fault: None,
+    };
+    crate::portable_backup::restore::profile::round_trip_fixture(
+        &source,
+        &restored,
+        profile.0.join("draft-backup.zip"),
+    )
+    .await;
+    let draft = restored.read().await.unwrap().unwrap();
+    assert_eq!(draft.record, saved.record);
+    assert_eq!(draft.bytes, bytes());
+}
+
+#[tokio::test]
 async fn safety_copy_creation_verification_and_migration_failure_leave_baseline_unchanged() {
     for fault in ["backup_create", "backup_corrupt", "migration"] {
         let profile = Profile::new(true).await;

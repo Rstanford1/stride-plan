@@ -13,6 +13,7 @@ import {
 import { basename, join, resolve } from "node:path";
 import { backup, DatabaseSync } from "node:sqlite";
 import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import { chromium, expect } from "@playwright/test";
 import { createFitFixture } from "../src/test/fit-fixture.ts";
 
@@ -80,7 +81,7 @@ await mkdir(artifacts);
 let child;
 let stage = "launch";
 
-async function launch() {
+async function launch(mode = "existing") {
   assert.deepEqual(
     listeners(),
     [],
@@ -139,11 +140,43 @@ async function launch() {
     await page.evaluate(() => "__TAURI_INTERNALS__" in window),
     true,
   );
-  await expect(
-    page.getByRole("navigation", { name: "Main navigation" }),
-  ).toBeVisible();
+  if (mode === "restore") {
+    await expect(
+      page.getByRole("button", { name: "Choose portable backup" }),
+    ).toBeVisible();
+  } else {
+    if (mode === "new") {
+      const start = page.getByRole("button", { name: "Start a new journal" });
+      await start.focus();
+      await expect(start).toBeFocused();
+      await start.press("Enter");
+    }
+    await expect(
+      page.getByRole("navigation", { name: "Main navigation" }),
+    ).toBeVisible();
+  }
   console.log("Isolated packaged Tauri renderer attached over loopback.");
   return page;
+}
+
+function chooseBackup(mode, archivePath) {
+  execFileSync(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-STA",
+      "-File",
+      fileURLToPath(new URL("./d3-choose-native-backup.ps1", import.meta.url)),
+      "-AppProcessId",
+      String(child.pid),
+      "-Mode",
+      mode,
+      "-ArchivePath",
+      archivePath,
+    ],
+    { encoding: "utf8", timeout: 35000, windowsHide: true },
+  );
 }
 
 async function closeApp() {
@@ -235,7 +268,7 @@ function activity(data, revision, note) {
 }
 
 try {
-  let page = await launch();
+  let page = await launch("new");
   stage = "confirmation";
   let dialog = await openEntry(page);
   await dialog.getByRole("spinbutton", { name: /Actual distance/ }).fill("4.5");
@@ -330,6 +363,78 @@ try {
   assert.deepEqual(await snapshot(), baseline);
   console.log(
     "Packaged confirmation, correction, restart, single credit and SQLite/FIT recovery passed.",
+  );
+
+  stage = "packaged portable backup export";
+  page = await launch();
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: /^Settings,/ })
+    .click();
+  const portableArchive = join(artifacts, "portable-recovery.zip");
+  await page.getByRole("button", { name: "Export portable backup" }).click();
+  chooseBackup("Save", portableArchive);
+  await expect(
+    page.getByRole("status").filter({ hasText: "Verified backup saved" }),
+  ).toBeVisible({ timeout: 15_000 });
+  await checkOwnedFile(portableArchive);
+  await closeApp();
+
+  stage = "clean-profile portable restore and restart";
+  // Keep both pre-restore trees on their original volumes and guard the test
+  // identity before moving them. Only synthetic runner data is eligible.
+  for (const path of [config, profile]) {
+    await checkOwnedFile(path);
+    const retained = path + ".before-portable-restore";
+    await assert.rejects(access(retained), { code: "ENOENT" });
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await rename(path, retained);
+        break;
+      } catch (error) {
+        if (attempt === 9 || !["EPERM", "EBUSY"].includes(error.code))
+          throw error;
+        await delay(300);
+      }
+    }
+  }
+  page = await launch("restore");
+  const choose = page.getByRole("button", { name: "Choose portable backup" });
+  await choose.click();
+  chooseBackup("Open", portableArchive);
+  await expect(
+    page.getByRole("region", { name: "Portable backup preview" }),
+  ).toContainText("Original FIT files: 1", { timeout: 15_000 });
+  await assert.rejects(access(database), { code: "ENOENT" });
+  await page.getByRole("button", { name: "Cancel restore" }).click();
+  await expect(choose).toBeVisible();
+  await assert.rejects(access(database), { code: "ENOENT" });
+
+  await choose.click();
+  chooseBackup("Open", portableArchive);
+  await page
+    .getByRole("button", { name: "Restore into this profile" })
+    .press("Enter");
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "Portable backup restored and verified" }),
+  ).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Open restored journal" }).click();
+  dialog = await openEntry(page);
+  await expect(dialog.getByRole("textbox", { name: /^Note/ })).toHaveValue(
+    "synthetic correction",
+  );
+  await closeApp();
+  assert.deepEqual(await snapshot(), baseline);
+  await checkOwnedFile(fitPath);
+  assert.deepEqual(await readFile(fitPath), syntheticFit);
+
+  page = await launch();
+  await closeApp();
+  assert.deepEqual(await snapshot(), baseline);
+  console.log(
+    "Packaged ZIP export, preview cancellation, clean-profile restore, and restart passed.",
   );
 } catch (error) {
   throw new Error("Packaged verification stopped at: " + stage, {

@@ -15,6 +15,7 @@ import { createFitSourceStore } from "../data/fit-source-store";
 import { inspectLegacyRestore, type RestorePreview } from "../data/restore";
 import { GarminIntegration } from "../components/GarminIntegration";
 import { PlanDraftPanel } from "../components/PlanDraftPanel";
+import { PortableBackupDetails } from "../components/PortableBackupDetails";
 import {
   exportPortableBackup,
   portableBackupAvailable,
@@ -312,23 +313,7 @@ export function DataScreen() {
             {portableStatus && <p role="status">{portableStatus}</p>}
             {portableError && <p role="alert">{portableError}</p>}
             {portablePreview && (
-              <section aria-label="Portable backup preview">
-                <p>
-                  Backup format {portablePreview.archiveVersion} · Database
-                  format {portablePreview.snapshotVersion} ·{" "}
-                  {new Intl.NumberFormat().format(
-                    portablePreview.databaseBytes,
-                  )}{" "}
-                  bytes
-                </p>
-                <ul>
-                  <li>Original FIT files: {portablePreview.fitFiles}</li>
-                  <li>Original plan files: {portablePreview.planFiles}</li>
-                  <li>
-                    Garmin provenance receipts: {portablePreview.garminReceipts}
-                  </li>
-                </ul>
-              </section>
+              <PortableBackupDetails preview={portablePreview} />
             )}
           </div>
         </section>
