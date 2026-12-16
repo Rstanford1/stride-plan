@@ -7,6 +7,28 @@ export type FitDuplicateDecisions = Partial<
   Record<string, FitDuplicateDecision>
 >;
 
+export function confirmedManualFitMerge(data: AppData, candidateId: string) {
+  if (!candidateId.startsWith("confirmed:")) return undefined;
+  const activityId = candidateId.slice("confirmed:".length);
+  const activity = data.logicalActivities?.activities.find(
+    ({ id }) => id === activityId,
+  );
+  const version = activity?.versions.at(-1);
+  if (!version || !version.sources.every((source) => source.kind === "manual"))
+    return undefined;
+  const manual = version.sources.find((source) => source.kind === "manual");
+  if (!manual) return undefined;
+  return {
+    activityId,
+    version,
+    manualEntry: version.recorded.manualEntry ?? manual.original,
+    shoeId:
+      version.recorded.shoeAllocations.length === 1
+        ? version.recorded.shoeAllocations[0].shoeId
+        : undefined,
+  };
+}
+
 export function fitReviewDuplicates(
   data: AppData,
   recordings: FitSourceActivity[],

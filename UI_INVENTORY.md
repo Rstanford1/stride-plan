@@ -96,10 +96,10 @@ Source: `src/screens/PlanScreen.tsx`, `PlanEditForm`, `RunEntryForm`, `StatusBad
 ## 5. Activity Review
 
 FIT Activity Review is in **Testing**. Confirm supports verified single
-recordings and non-overlapping groups, including explicit Keep Both decisions.
-Grouped shoe credit follows individual recordings. The queue advances after
-acknowledgement. Duplicate merges, installed Windows interaction and owner
-acceptance remain open.
+recordings and non-overlapping groups. Explicit Keep Both preserves separate
+credit. A verified FIT recording can also merge into a confirmed manual
+activity and retain manual feedback. Legacy merges, installed Windows
+interaction and owner acceptance remain open.
 
 Source: `src/screens/ActivityReviewScreen.tsx`.
 

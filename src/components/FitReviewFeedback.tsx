@@ -31,6 +31,7 @@ export function FitReviewFeedback({
   shoes,
   planned,
   manualFeedback,
+  retainedShoe,
   draft,
   onChange,
   onBack,
@@ -41,6 +42,7 @@ export function FitReviewFeedback({
   shoes: Shoe[];
   planned: boolean;
   manualFeedback?: FitManualFeedback;
+  retainedShoe?: string;
   draft: FitFeedbackDraft;
   onChange: (draft: FitFeedbackDraft) => void;
   onBack: () => void;
@@ -167,7 +169,11 @@ export function FitReviewFeedback({
                     })
                   }
                 >
-                  <option value="">No shoe selected</option>
+                  <option value="">
+                    {index === 0 && retainedShoe
+                      ? `Keep ${retainedShoe}`
+                      : "No shoe selected"}
+                  </option>
                   {activeShoes.map((shoe) => (
                     <option key={shoe.id} value={shoe.id}>
                       {shoe.name}
@@ -216,6 +222,7 @@ export function FitReviewConfirmationPreview({
   retry,
   notice,
   groupTotals,
+  confirmedShoeIds,
   onMatch,
 }: {
   sessionTitle: string;
@@ -238,6 +245,7 @@ export function FitReviewConfirmationPreview({
     durationSeconds: number | null;
   };
   onMatch: () => void;
+  confirmedShoeIds?: { activityId: string; shoeId?: string }[];
 }) {
   const rpe = draft.rpe ?? manualFeedback?.rpe;
   const notes = draft.notes.trim() || manualFeedback?.notes;
@@ -306,9 +314,11 @@ export function FitReviewConfirmationPreview({
       <fieldset className="full fit-group-recordings">
         <legend>Recording and shoe mileage preview</legend>
         {recordings.map(({ recording, title, role }) => {
-          const shoe = shoes.find(
-            ({ id, retired }) => !retired && id === draft.shoes[recording.id],
-          );
+          const chosen =
+            confirmedShoeIds?.find(
+              ({ activityId }) => activityId === recording.id,
+            )?.shoeId ?? draft.shoes[recording.id];
+          const shoe = shoes.find(({ id }) => id === chosen);
           const distance = recordingDistance(recording);
           return (
             <div className="fit-feedback-recording" key={recording.id}>
