@@ -1,8 +1,10 @@
 # Stride Plan — Visual Design Standard
 
-**Revision:** 1.0 · December 11, 2026  
-**Scope:** Visual design, reusable components, responsive composition and visual acceptance.  
-**Status:** Consolidation of the owner's agreed visual direction. Candidate implementation defaults and outstanding verification are identified below. This is not a claim of application implementation or installed-Windows acceptance, nor authorization to implement or merge a change.
+**Revision:** 1.1 · December 16, 2026
+
+**Scope:** Visual design, interaction and motion, reusable components, responsive composition and visual acceptance.
+
+**Status:** Consolidation of the owner's agreed visual direction and December 16, 2026 approval of the interaction and motion requirement. Candidate implementation defaults and outstanding verification are identified below. This is not a claim of application implementation or installed-Windows acceptance, nor authorization to implement or merge a change.
 
 ## 0. Read first: authority, scope and usage
 
@@ -106,7 +108,31 @@ Do not force every gap to 8px. Use proximity to communicate grouping. Keep deskt
 - Align text to baselines, icons by apparent visual center and adjacent controls to common edges. Use consistent Lucide-style stroke weights and centralized adjustments for asymmetrical glyphs. Avoid subpixel fuzz where feasible; inspect actual scaling instead of forcing half-pixel hacks everywhere.
 - Tune light/dark color variants separately; OKLCH can aid candidate design but does not prove contrast. Use actual contrast and color-vision checks. Suggested verification benchmark: WCAG 2.2 AA 4.5:1 for ordinary text, 3:1 for qualifying large text and necessary non-text indicators, subject to applicable exceptions. Ensure disabled/placeholder/secondary text remains usable and focus clearly visible. Do not claim conformance from token values alone.
 - Keep layout stable during loading, selection, status changes, long values and numerical updates. Reserve space where appropriate. Use semantic labels, sensible text wrapping/truncation with access to full content, and adequate hit areas.
-- Motion candidate timings: hover 100ms; selection/menu 120ms; panel expansion 160–180ms; dialog fade 150–180ms. No bounce or overshoot. Graph inspection and keyboard navigation immediate. Respect reduced-motion preferences. Do not animate chart data in a way that misrepresents values or blocks interaction. Menus stay anchored; dialogs preserve spatial context and focus.
+
+### Interaction and motion standard
+
+Interaction and motion quality is a project-wide requirement. Use motion to acknowledge input, explain where a surface came from, or help the eye follow a change. Acknowledge input immediately and keep focus and selected state in sync with the workflow. Handle repeated input and reversal from the current visual position. Every interaction must remain usable when motion is instant.
+
+| Interaction | Required behavior |
+|---|---|
+| Controls and navigation | Give immediate hover and press feedback, visible keyboard focus, and an explicit selected state. In adjacent Training views, the underline follows the selection while the content and accessible state update immediately. |
+| Menus, popovers, and dialogs | Anchor floating controls to their trigger when applicable. Use the edge nearest the trigger after placement and collision handling. Preserve context during a dialog fade. Focus entry, Escape, dismissal and focus return work independently of animation. |
+| Loading, progress, and outcomes | Reserve space for feedback near the action and keep its layout stable. Use measured determinate progress when available and a labeled busy state otherwise. Announce meaningful state changes. Show success after durable acknowledgement and keep unresolved errors and retry visible. |
+| Charts and changing numbers | Keep pointer and keyboard inspection, synchronized crosshairs, and fixed readouts immediate. Show exact formatted values in stable tabular positions. A brief crossfade can help track a changed summary. Preserve gaps, unknown values, precision, and accessible data alternatives. |
+| Rearrangement | Make the grabbed item, valid destinations, and proposed result distinguishable. Keep the keyboard Move path and shared swap command. Consider a critically damped spring only for release and settling, with zero overshoot and an instant reduced-motion equivalent. |
+
+Use semantic CSS duration and easing tokens in the existing shared styles. Start with these candidate timings, then tune centrally using evidence. Use ease-out for entrance, a shorter ease-in for exit, and ease-in-out for movement between known positions. Keep visual emphasis restrained.
+
+| Motion role | Starting duration |
+|---|---|
+| Hover transition | 100 ms |
+| Selection indicator and anchored entrance | 120 ms |
+| Panel expansion | 160–180 ms |
+| Dialog fade | 150–180 ms |
+
+Respect the platform reduced-motion preference across CSS transitions and keyframes, scripted motion, and charts. Replace spatial movement and nonessential loops with immediate state changes or static indicators. Focus, status text, data and progress remain available. Prefer short transform and opacity transitions for moving surfaces. Keep dense chart inspection responsive and profile representative recordings before adding motion to frequently updated views.
+
+Own the motion policy in shared styles and components. Reuse native controls, the shared dialog, and Recharts. Add scripted motion only where interruption or retargeting requires it. Bring any new dependency forward for separate approval with evidence from the specific interaction and Windows WebView2.
 
 ## 4. Shared components
 
@@ -276,7 +302,7 @@ Do not claim visual acceptance solely from screenshots, synthetic preview, autom
 | V-01 | Token/component inspection and both-theme screenshots | Neutral backgrounds, green accents; no hard-coded conflicting styles; coherent shared components |
 | V-02 | Side-by-side full screen comparison | Selective borders, restrained status, icons/labels, headings, no nesting clutter or repeated context; approved content retained |
 | V-03 | Typography/geometry inspection at actual scale | Tabular alignment, units baseline, fractional values, concentric inset controls, no clipping or jagged focus; continuous fallback acceptable |
-| V-04 | Keyboard/manual and automated interaction tests | Alt+1–6, collapse, tabs, menus/dialog focus/Escape/return, accessible alternative to drag/hover, clear loading/error/disabled states |
+| V-04 | Keyboard/manual and automated interaction tests | Alt+1–6, collapse, tabs, menu/dialog focus, Escape and return, keyboard alternative to drag, and stable busy, success, error and disabled states |
 | V-05 | Color contrast and color-vision checks | Legible text/controls/metric lines in both themes, state/series not communicated by color alone; document measured pairings and any exception |
 | V-06 | Actual usable viewport measurements and screenshots | Normal Today maximized presentations fit at target 1920×1080, 1440×900, 1366×768 available app area; no page or hidden/internal-scroll workaround; document smaller/scaled exceptions and all access |
 | V-07 | Real installed Windows checks at 100/150/200% | Actual theme switching, DPI scaling, readable controls, window resize, responsive stacking, no clipped modal actions; no claim based solely on browser zoom |
@@ -285,7 +311,7 @@ Do not claim visual acceptance solely from screenshots, synthetic preview, autom
 | V-10 | Activity chart fixtures and performance | Raw pace default, smoothing off, real pauses vs missing gaps, optional overlays and compact pauses, elapsed axes, selection/map/table synchronization, no GPS, long/dense activities, keyboard inspection |
 | V-11 | All 17 modules and responsive layout | Appropriate chart types/units/denominators, exact values and drill-down, reorder/show/hide/pin/reset as approved; no free resizing or invented metrics |
 | V-12 | Workflow safety regression | Blank actual distance, no auto shoes, review pending not credited, durable confirmation, single-credit mileage, cancel/retry/duplicate/correction preserve evidence; no semantic change from style work |
-| V-13 | Reduced motion / focus / overflow | Immediate chart inspection, reduced-motion honored, stable layout, long/missing content, no blocked focus or truncated essential data |
+| V-13 | Reduced motion / focus / overflow | Immediate chart inspection, rapid input and interrupted transitions, reduced motion across CSS/script/charts, and stable layout and focus with long or missing content |
 | V-14 | Final owner review on installed build | Owner confirms intended appearance and representative workflows; explicit known exceptions documented; merge and formal acceptance remain separate |
 
 Use screenshots at normal scale in light/dark, normal and narrow window, and actual Windows scale factors. For performance, record test machine, sample count and measured interactions; do not invent thresholds without evidence. Test both mouse and keyboard, actual focus outlines, long coach text, empty/rest/unknown, revised, doubles, multiple activities and busy/error/pending states. Keep no-GPS and unknown states truthful. Capture differences against this spec rather than chasing pixels from a synthetic HTML example.
@@ -306,6 +332,8 @@ This is a suggested order to minimize repeated context and usage interruptions, 
 | V7 | Cross-screen restraint/optical/Windows acceptance audit | Installed checks, explicit owner visual review, remaining exceptions and central status update separately |
 
 Work on one approved small slice at a time. If a prerequisite feature is not implemented, do not fake it visually or expand scope; log dependency and continue only the safe independent slice. No changes to data model, canonical source or confirmation semantics solely for visual consistency. Each checkpoint should be a durable commit on the appropriate task branch if authorized, with a concise task-specific record rather than requiring a chat history. Keep an interruption-ready state before expensive tests or limits; do not assume an agent can resume automatically.
+
+**Interaction and motion rollout.** Record the requirement now and keep portable backup and clean-profile restore ahead of motion implementation. At the next eligible, separately scoped UI milestone, use the Training view underline as the first pilot. Verify rapid selection, interruption, focus, resize and reduced motion before applying the shared pattern to related controls. Refine drag feedback in Training rearrangement and dense chart interactions in Activity Analysis. Use the existing Chromium suite and representative isolated Windows checks, with explicit evidence for V-04, V-07, V-10 and V-13 as applicable.
 
 ### Minimum resumption record (copy into task-specific documentation)
 
