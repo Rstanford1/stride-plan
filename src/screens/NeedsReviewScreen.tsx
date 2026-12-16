@@ -76,9 +76,13 @@ function reviewItems(data: AppData): ReviewItem[] {
   return items.sort((a, b) => b.date.localeCompare(a.date));
 }
 
-export function NeedsReviewScreen() {
+export function NeedsReviewScreen({
+  initialActivityId,
+}: {
+  initialActivityId?: string;
+}) {
   const { data, confirmLogicalActivity } = useAppData();
-  const [selectedId, setSelectedId] = useState<string>();
+  const [selectedId, setSelectedId] = useState(initialActivityId);
   const [open, setOpen] = useState<ReviewItem["manual"]>();
   const [openFitId, setOpenFitId] = useState<string>();
   const fitReviewTrigger = useRef<HTMLButtonElement>(null);

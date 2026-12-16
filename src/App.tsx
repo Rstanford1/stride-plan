@@ -38,6 +38,7 @@ export default function App() {
   const [trainingView, setTrainingView] = useState<TrainingView>("plan");
   const [activitiesView, setActivitiesView] =
     useState<ActivitiesView>("history");
+  const [reviewActivityId, setReviewActivityId] = useState<string>();
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
@@ -87,6 +88,15 @@ export default function App() {
         <span>Opening your plan…</span>
       </div>
     );
+  function openActivityReview(activityId?: string) {
+    setReviewActivityId(activityId);
+    setActivitiesView("review");
+    setScreen("activities");
+    requestAnimationFrame(() =>
+      document.getElementById("main-content")?.focus(),
+    );
+  }
+
   return (
     <div className={collapsed ? "app-shell sidebar-collapsed" : "app-shell"}>
       <aside className="sidebar">
@@ -141,10 +151,7 @@ export default function App() {
       <main id="main-content" tabIndex={-1}>
         {screen === "today" && (
           <TodayDashboard
-            openActivityReview={() => {
-              setActivitiesView("review");
-              setScreen("activities");
-            }}
+            openActivityReview={openActivityReview}
             openPlan={() => {
               setTrainingView("plan");
               setScreen("training");
@@ -152,12 +159,17 @@ export default function App() {
           />
         )}
         {screen === "training" && (
-          <TrainingScreen view={trainingView} onViewChange={setTrainingView} />
+          <TrainingScreen
+            view={trainingView}
+            onViewChange={setTrainingView}
+            onReviewImported={openActivityReview}
+          />
         )}
         {screen === "activities" && (
           <ActivitiesScreen
             view={activitiesView}
             onViewChange={setActivitiesView}
+            initialReviewId={reviewActivityId}
           />
         )}
         {screen === "analytics" && <TrendsScreen />}
