@@ -1078,6 +1078,17 @@ retain separate credit for explicit Keep Both decisions. Shoe mileage follows
 the selected recording and can cover part of the group. Grouped duplicate
 merges continue through the separate merge review increment.
 
+#### Merge a verified FIT recording with a confirmed manual activity
+
+An explicit Merge decision can add one verified FIT recording to a confirmed
+manual activity on the same training date and plan association. Preserve the
+manual source, activity identity, and revision history. Use recorded FIT
+metrics and retain manual feedback unless review supplies updated values.
+Carry an existing single shoe into the preview when the review leaves shoes
+blank. Replace the previous credit through the existing revision command
+and acknowledge only after the updated activity is durable. Legacy manual
+journals use the separate historical attribution review increment.
+
 #### Validation and confirmation
 
 - Confirmation explains and blocks duplicate decisions that remain unresolved, multiple or missing primaries, missing roles, required shoes not assigned, overlapping/invalid/unallocated segments, implausible-date matches, incoherent bundle associations, and material differences from the original prescription.

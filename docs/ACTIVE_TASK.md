@@ -9,9 +9,12 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
 ## Current queue
 
-| Work                           | Where to resume                             | Next decision or criterion                                                                                            |
-| ------------------------------ | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Durable FIT group confirmation | `codex/fit-review-confirm-group` and its PR | Verify non-overlapping groups, partial attribution, and single credit. Continue with duplicate merges and correction. |
+| Work                                     | Where to resume                     | Next decision or criterion                                                                                    |
+| ---------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| FIT merge into confirmed manual activity | `codex/fit-review-merge` and its PR | Verify preserved feedback and one revised credit. Continue with legacy attribution, correction, and recovery. |
+
+Durable grouped FIT confirmation [#50](https://github.com/Rstanford1/stride-plan/pull/50)
+merged as `507a117` after local verification, Chromium, and Windows Rust CI.
 
 Durable single-recording FIT confirmation [#49](https://github.com/Rstanford1/stride-plan/pull/49)
 merged as `705f600` after local verification, Chromium, and Windows Rust CI.

@@ -45,10 +45,10 @@ foundation.
 
 ## Integration checkpoints
 
-Activity Needs Review #44, FIT Match #46, Group #47, Feedback #48 and
-single-recording confirmation #49 are integrated. Durable group confirmation is
-in **Testing**. Continue with duplicate merge confirmation, correction, and
-portable recovery.
+Activity Needs Review #44, FIT Match #46, Group #47, Feedback #48, and
+verified-recording confirmation #49–#50 are integrated. Merging a verified
+FIT recording into a confirmed manual activity is in **Testing**. Continue
+with legacy attribution, correction, and portable recovery.
 
 The foundation #33, dated Training #34, and logical activity #32 are merged.
 Follow [AGENTS.md](AGENTS.md) for integration. Preserve ordered writes,

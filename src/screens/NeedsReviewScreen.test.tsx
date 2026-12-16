@@ -1,3 +1,4 @@
+import { manualEvidence } from "../data/logical-activity-evidence";
 import type { ConfirmationCommand } from "../domain/logical-activity";
 import {
   cleanup,
@@ -241,4 +242,83 @@ it("returns to the next preview only after confirming and retries the original c
     },
     shoeAllocations: [{ shoeId: "shoe-daily-trainer", distanceMiles: 5 }],
   });
+});
+
+it("offers an already recorded session only after choosing its confirmed manual merge", () => {
+  const data = createInitialData();
+  const date = "2026-11-24";
+  const time = `${date}T12:00:00Z`;
+  const session = data.sessions.find(
+    ({ scheduledDate, kind }) => scheduledDate === date && kind !== "rest",
+  )!;
+  data.fitSources = [
+    {
+      id: "source",
+      sourceHash: "c".repeat(64),
+      originalFileName: "merge.fit",
+      byteLength: 5,
+      importedAt: time,
+      decoderId: "test",
+      decoderVersion: "1",
+      preservationStatus: "verified",
+    },
+  ];
+  data.fitSourceActivities = [
+    {
+      id: "fit-duplicate",
+      sourceId: "source",
+      sourceIndex: 0,
+      occurredAt: time,
+      localDate: date,
+      sport: "running",
+      distanceMeters: 8046.72,
+      durationSeconds: 2400,
+      recordCount: 0,
+      laps: [],
+      samples: [],
+    },
+  ];
+  const manual = { id: "manual", sessionId: session.id, date, updatedAt: time };
+  const before = applyConfirmation(
+    { activities: [], commands: [] },
+    {
+      commandId: "manual-confirmation",
+      activityId: "confirmed-manual",
+      eventId: "manual-event",
+      expectedRevision: null,
+      assignedDate: date,
+      plannedSessionId: session.id,
+      sources: [manualEvidence(manual)],
+      duplicateDecisions: [],
+      recorded: {
+        distanceMiles: 4,
+        durationSeconds: 2400,
+        averageHr: null,
+        outcome: "completed",
+        note: null,
+        shoeAllocations: [],
+        manualEntry: manual,
+      },
+    },
+    time,
+  );
+  if (before.status !== "confirmed")
+    throw new Error("Expected manual confirmation");
+  data.logicalActivities = before.state;
+  context.data = data;
+  render(<NeedsReviewScreen />);
+  fireEvent.click(screen.getByRole("button", { name: /^Review$/ }));
+  const association = screen.getByRole("combobox", { name: "Planned session" });
+  const claimed = within(association).getByRole("option", {
+    name: /Already recorded/,
+  });
+  expect(claimed).toBeDisabled();
+  const merge = screen.getByRole("radio", { name: /^Merge/ });
+  fireEvent.click(merge);
+  expect(claimed).toBeEnabled();
+  fireEvent.change(association, { target: { value: session.id } });
+  expect(merge).toBeChecked();
+  expect(
+    screen.getByRole("button", { name: "Continue to Group" }),
+  ).toBeEnabled();
 });

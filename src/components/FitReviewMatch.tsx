@@ -9,7 +9,10 @@ import { fitReviewMatches } from "../domain/fit-review-match";
 import type { AppData, FitSourceActivity } from "../domain/types";
 import { formatDate, formatPrescription } from "../utils/format";
 import { FitDuplicateChoices } from "./FitDuplicateChoices";
-import { fitReviewDuplicates } from "../data/fit-review-duplicates";
+import {
+  confirmedManualFitMerge,
+  fitReviewDuplicates,
+} from "../data/fit-review-duplicates";
 import type { FitDuplicateDecisions } from "../data/fit-review-duplicates";
 import { FitReviewGroup, nearbyFitReviewRecordings } from "./FitReviewGroup";
 import {
@@ -72,9 +75,9 @@ export function FitReviewMatch({
     recording,
     trainingDate,
   );
-  const session = candidates.find(
-    ({ session, claimed }) => session.id === association && !claimed,
-  )?.session;
+  const associationCandidate = candidates.find(
+    ({ session }) => session.id === association,
+  );
   const nearby = nearbyFitReviewRecordings(
     availableRecordings,
     recording,
@@ -100,8 +103,23 @@ export function FitReviewMatch({
   const possibleDuplicates = fitReviewDuplicates(
     data,
     duplicateSources.map(({ recording }) => recording),
-    session?.id ?? null,
+    associationCandidate?.session.id ?? null,
   );
+  const mergeId = possibleDuplicates.find(
+    ({ id }) => decisions[id] === "merge",
+  )?.id;
+  const confirmedMerge = mergeId
+    ? confirmedManualFitMerge(data, mergeId)
+    : undefined;
+  const canRetainSession = (id: string) =>
+    confirmedMerge?.version.plannedSessionId === id &&
+    confirmedMerge.version.assignedDate === trainingDate;
+  const session =
+    associationCandidate &&
+    (!associationCandidate.claimed ||
+      canRetainSession(associationCandidate.session.id))
+      ? associationCandidate.session
+      : undefined;
   const reviewLater = possibleDuplicates.some(
     ({ id }) => decisions[id] === "review-later",
   );
@@ -232,6 +250,11 @@ export function FitReviewMatch({
           saving={saving}
           retry={retry}
           notice={notice}
+          confirmedShoeIds={
+            prepared && "preview" in prepared
+              ? prepared.preview.fitReview?.recordings
+              : undefined
+          }
         />
       ) : activeStage === "Feedback" ? (
         <FitReviewFeedback
@@ -244,6 +267,9 @@ export function FitReviewMatch({
           planned={!!session}
           recordings={feedbackRecordings}
           shoes={data.shoes}
+          retainedShoe={
+            data.shoes.find(({ id }) => id === confirmedMerge?.shoeId)?.name
+          }
         />
       ) : activeStage === "Group" ? (
         <FitReviewGroup
@@ -308,15 +334,22 @@ export function FitReviewMatch({
             <select
               value={association}
               onChange={(event) => {
-                setAssociation(event.target.value);
+                const selected = event.target.value;
+                setAssociation(selected);
                 resetDecisions();
+                if (mergeId && canRetainSession(selected))
+                  setDecisions({ [mergeId]: "merge" });
               }}
               disabled={!trainingDate}
             >
               <option value="">Choose an association</option>
               <option value="unplanned">Unplanned activity</option>
               {candidates.map(({ session, claimed }) => (
-                <option key={session.id} value={session.id} disabled={claimed}>
+                <option
+                  key={session.id}
+                  value={session.id}
+                  disabled={claimed && !canRetainSession(session.id)}
+                >
                   {formatDate(session.scheduledDate)} · {session.title} ·{" "}
                   {formatPrescription(
                     session.plannedDistanceMiles,
