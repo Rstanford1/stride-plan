@@ -140,20 +140,50 @@ async function launch(mode = "existing") {
     await page.evaluate(() => "__TAURI_INTERNALS__" in window),
     true,
   );
-  if (mode === "restore") {
-    await expect(
-      page.getByRole("button", { name: "Choose portable backup" }),
-    ).toBeVisible();
-  } else {
-    if (mode === "new") {
-      const start = page.getByRole("button", { name: "Start a new journal" });
-      await start.focus();
-      await expect(start).toBeFocused();
-      await start.press("Enter");
+  try {
+    if (mode === "restore") {
+      await expect(
+        page.getByRole("button", { name: "Choose portable backup" }),
+      ).toBeVisible();
+    } else {
+      if (mode === "new") {
+        const start = page.getByRole("button", { name: "Start a new journal" });
+        await start.focus();
+        await expect(start).toBeFocused();
+        await start.press("Enter");
+      }
+      await expect(
+        page.getByRole("navigation", { name: "Main navigation" }),
+      ).toBeVisible();
     }
-    await expect(
-      page.getByRole("navigation", { name: "Main navigation" }),
-    ).toBeVisible();
+  } catch (error) {
+    // These fixed labels and file-presence flags contain no journal data.
+    const state = await page.evaluate(() => {
+      const text = document.getElementById("root")?.textContent ?? "";
+      return {
+        hasContent: text.trim().length > 0,
+        checking: text.includes("Checking local journal storage"),
+        unavailable: text.includes("Retry checking storage"),
+        openJournal: text.includes("Open your journal"),
+        interrupted: text.includes("resume the interrupted restore"),
+        storageError: text.includes(
+          "Local plan and journal storage is unavailable",
+        ),
+        navigation: Boolean(
+          document.querySelector('nav[aria-label="Main navigation"]'),
+        ),
+      };
+    });
+    const databasePresent = await access(database).then(
+      () => true,
+      () => false,
+    );
+    console.error("Isolated startup state", {
+      mode,
+      databasePresent,
+      ...state,
+    });
+    throw error;
   }
   console.log("Isolated packaged Tauri renderer attached over loopback.");
   return page;
