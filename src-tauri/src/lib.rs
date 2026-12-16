@@ -33,6 +33,7 @@ pub fn run() {
             plan_draft_commands::recover_plan_draft,
             plan_draft_commands::replace_legacy_snapshot,
             portable_backup_commands::save_portable_backup,
+            portable_backup_commands::preview_portable_backup,
             plan_conversion_commands::save_plan_conversion_file,
             garmin_commands::garmin_status,
             garmin_commands::garmin_connect,

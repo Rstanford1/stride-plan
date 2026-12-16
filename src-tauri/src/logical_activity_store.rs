@@ -946,6 +946,15 @@ mod tests {
             )
             .unwrap();
             drop(archive);
+            let preview = crate::portable_backup::restore::preview_archive(archive_path.clone())
+                .await
+                .unwrap();
+            assert_eq!(preview.snapshot_version, 7);
+            assert_eq!(preview.fit_files, 2);
+            assert_eq!(
+                preview.garmin_receipts,
+                if kind == "garmin" { 2 } else { 1 }
+            );
             let mut later = after.clone();
             later["history"] = json!("later synthetic edit");
             profile

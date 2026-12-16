@@ -1122,9 +1122,11 @@ SQLite database, every source, and the staged archive before publishing.
 Include preserved FIT originals and receipts even when retrieval has not yet
 created a journal entry. A missing or damaged original prevents a complete export.
 
-Clean-profile restore is a subsequent step of the approved contract. Validate
-the version, member paths, manifest and bytes, and show the recovery preview
-before writing into an empty isolated profile.
+Clean-profile restore is the next step of the approved contract. Inspect portable
+backup validates the ZIP version, member paths, digests, source identity, and
+SQLite integrity, then checks that the archive includes its database references.
+The Windows preview shows format and source counts using temporary storage.
+Profile publication and isolated Windows restart verification follow separately.
 
 #### Validation and confirmation
 

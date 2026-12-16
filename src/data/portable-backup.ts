@@ -26,3 +26,25 @@ export async function exportPortableBackup() {
   });
   return outcome.parse(response);
 }
+
+const preview = z
+  .object({
+    archiveVersion: z.literal(1),
+    snapshotVersion: z.union([z.literal(4), z.literal(5), z.literal(7)]),
+    databaseBytes: z.number().int().positive(),
+    fitFiles: z.number().int().nonnegative(),
+    planFiles: z.number().int().nonnegative(),
+    garminReceipts: z.number().int().nonnegative(),
+  })
+  .strict();
+
+export type PortableBackupPreview = z.infer<typeof preview>;
+
+export async function previewPortableBackup() {
+  if (!portableBackupAvailable())
+    throw new Error("Portable backup verification uses the Windows app.");
+  const response = await invoke("preview_portable_backup", {
+    request: { contractVersion: 1 },
+  });
+  return preview.nullable().parse(response);
+}
