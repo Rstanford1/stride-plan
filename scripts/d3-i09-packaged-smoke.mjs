@@ -178,9 +178,39 @@ async function launch(mode = "existing") {
       () => true,
       () => false,
     );
+    const statusResult = await page.evaluate(async () => {
+      const expected = new Set(["empty", "existing", "interruptedRestore"]);
+      try {
+        const result = await window.__TAURI_INTERNALS__.invoke(
+          "portable_profile_status",
+          { request: { contractVersion: 1 } },
+        );
+        if (expected.has(result)) return result;
+        return typeof result === "string" &&
+          expected.has(result.replace(/^"|"$/g, ""))
+          ? "quoted-status"
+          : "unexpected-" + typeof result;
+      } catch (failure) {
+        const codes = new Set([
+          "storage",
+          "unsupported",
+          "portable_restore_profile",
+          "portable_restore_not_empty",
+        ]);
+        if (failure && codes.has(failure.code)) return failure.code;
+        const message =
+          typeof failure === "string" ? failure.toLowerCase() : "";
+        if (message.includes("not found")) return "command-not-found";
+        if (message.includes("not allowed") || message.includes("denied"))
+          return "command-denied";
+        if (message.includes("invalid args")) return "invalid-args";
+        return "failed-" + typeof failure;
+      }
+    });
     console.error("Isolated startup state", {
       mode,
       databasePresent,
+      statusResult,
       ...state,
     });
     throw error;

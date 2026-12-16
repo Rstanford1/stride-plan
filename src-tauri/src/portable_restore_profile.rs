@@ -98,10 +98,11 @@ impl ProfileLock {
         if present(&store.database)? || has_sidecars(store)? {
             return Err(error("portable_restore_not_empty"));
         }
-        if self.marker()? == identity {
+        let marker = self.marker()?;
+        if marker == identity {
             return Ok(());
         }
-        if has_sources(store)? {
+        if !marker.is_empty() || has_sources(store)? {
             return Err(error("portable_restore_not_empty"));
         }
 
@@ -180,8 +181,12 @@ fn lock_profile(_: &Store) -> Result<ProfileLock> {
 }
 
 pub(crate) fn start_clean_profile(store: &Store) -> Result<()> {
-    let _profile = lock_profile(store)?;
-    if present(&store.database)? || has_sidecars(store)? || has_sources(store)? {
+    let mut profile = lock_profile(store)?;
+    if present(&store.database)?
+        || has_sidecars(store)?
+        || !profile.marker()?.is_empty()
+        || has_sources(store)?
+    {
         return Err(error("portable_restore_not_empty"));
     }
     // Claim the database path under the same cross-process lock as restore.
@@ -294,7 +299,6 @@ mod tests {
         let mut reservation = lock_profile(&store).unwrap();
         reservation.reserve(&store, &first).unwrap();
         assert!(lock_profile(&store).is_err());
-        fs::create_dir_all(store.sources.join("fit-sources")).unwrap();
         drop(reservation);
         assert_eq!(
             profile_state(&store).unwrap(),
@@ -309,6 +313,8 @@ mod tests {
             retry.reserve(&store, &other).unwrap_err().code,
             "portable_restore_not_empty"
         );
+        retry.reserve(&store, &first).unwrap();
+        fs::create_dir_all(store.sources.join("fit-sources")).unwrap();
         retry.reserve(&store, &first).unwrap();
         assert!(!present(&store.database).unwrap());
     }
