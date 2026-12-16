@@ -10,6 +10,8 @@ mod plan_conversion_commands;
 mod plan_draft_commands;
 mod plan_draft_export;
 mod plan_draft_store;
+mod portable_backup;
+mod portable_backup_commands;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -30,6 +32,7 @@ pub fn run() {
             plan_draft_commands::save_plan_draft_recovery,
             plan_draft_commands::recover_plan_draft,
             plan_draft_commands::replace_legacy_snapshot,
+            portable_backup_commands::save_portable_backup,
             plan_conversion_commands::save_plan_conversion_file,
             garmin_commands::garmin_status,
             garmin_commands::garmin_connect,

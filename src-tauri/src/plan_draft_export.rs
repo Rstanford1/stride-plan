@@ -43,6 +43,44 @@ pub fn save_selected(
     })
 }
 
+/// Publish only a ZIP chosen in the native dialog using the same pinned
+/// destination, staging, recheck, and atomic replacement as draft export.
+pub(crate) fn save_portable<T>(
+    selection: Option<PathBuf>,
+    protected_roots: &[PathBuf],
+    write: impl FnOnce(&mut std::fs::File) -> Result<T>,
+    verify: impl Fn(&mut std::fs::File, &T) -> Result<()>,
+) -> Result<ExportOutcome> {
+    let Some(path) = selection else {
+        return Ok(ExportOutcome::Cancelled {
+            contract_version: 1,
+        });
+    };
+    if !path
+        .extension()
+        .and_then(|part| part.to_str())
+        .is_some_and(|part| part.eq_ignore_ascii_case("zip"))
+    {
+        return Err(error("export_unsafe"));
+    }
+    let display = path
+        .to_str()
+        .ok_or_else(|| error("export_unsafe"))?
+        .to_owned();
+    #[cfg(windows)]
+    windows::stage(&path, protected_roots, |_| Ok(()), write, verify, || Ok(()))?;
+    #[cfg(not(windows))]
+    {
+        let _ = (display, protected_roots, write, verify);
+        return Err(error("unsupported"));
+    }
+    #[cfg(windows)]
+    Ok(ExportOutcome::Saved {
+        contract_version: 1,
+        path: display,
+    })
+}
+
 #[cfg(not(windows))]
 fn write_selected(_: &Path, _: &[u8], _: &str, _: &[PathBuf]) -> Result<()> {
     Err(error("unsupported"))
@@ -255,20 +293,51 @@ mod windows {
         writer: impl FnOnce(&mut File, &[u8]) -> io::Result<()>,
         before_publish: impl FnOnce() -> io::Result<()>,
     ) -> Result<()> {
+        stage(
+            selected,
+            protected,
+            |existing| {
+                if let Some(file) = existing {
+                    if file.metadata().map_err(|_| error("export_write"))?.len() <= 8 * 1024 * 1024
+                    {
+                        let mut original = Vec::new();
+                        file.take(LIMIT as u64 + 1)
+                            .read_to_end(&mut original)
+                            .map_err(|_| error("export_write"))?;
+                        if hash(&original) == source_hash {
+                            return Err(error("export_unsafe"));
+                        }
+                    }
+                }
+                Ok(())
+            },
+            |file| writer(file, bytes).map_err(|_| error("export_write")),
+            |file, _| {
+                let mut reread = Vec::new();
+                file.take(LIMIT as u64 + 1)
+                    .read_to_end(&mut reread)
+                    .map_err(|_| error("export_verify"))?;
+                if reread != bytes {
+                    return Err(error("export_verify"));
+                }
+                Ok(())
+            },
+            before_publish,
+        )
+    }
+
+    pub(super) fn stage<T>(
+        selected: &Path,
+        protected: &[PathBuf],
+        check_existing: impl FnOnce(Option<&mut File>) -> Result<()>,
+        write: impl FnOnce(&mut File) -> Result<T>,
+        verify: impl Fn(&mut File, &T) -> Result<()>,
+        before_publish: impl FnOnce() -> io::Result<()>,
+    ) -> Result<()> {
         let (path, _guards) = destination(selected, protected)?;
         let mut existing = open_existing(&path)?;
         let expected = existing.as_ref().map(identity).transpose()?;
-        if let Some(file) = existing.as_mut() {
-            if file.metadata().map_err(|_| error("export_write"))?.len() <= 8 * 1024 * 1024 {
-                let mut original = Vec::new();
-                file.take(LIMIT as u64 + 1)
-                    .read_to_end(&mut original)
-                    .map_err(|_| error("export_write"))?;
-                if hash(&original) == source_hash {
-                    return Err(error("export_unsafe"));
-                }
-            }
-        }
+        check_existing(existing.as_mut())?;
         let temp = path
             .parent()
             .ok_or_else(|| error("export_unsafe"))?
@@ -287,18 +356,11 @@ mod windows {
         // We own cleanup only after create_new has succeeded.
         let staged = Staged(temp);
         let result = (|| {
-            writer(&mut file, bytes).map_err(|_| error("export_write"))?;
+            let written = write(&mut file)?;
             file.sync_all().map_err(|_| error("export_write"))?;
             file.seek(SeekFrom::Start(0))
-                .map_err(|_| error("export_write"))?;
-            let mut reread = Vec::new();
-            Read::by_ref(&mut file)
-                .take(LIMIT as u64 + 1)
-                .read_to_end(&mut reread)
-                .map_err(|_| error("export_write"))?;
-            if reread != bytes {
-                return Err(error("export_verify"));
-            }
+                .map_err(|_| error("export_verify"))?;
+            verify(&mut file, &written)?;
             identity(&file)?;
             drop(file);
             before_publish().map_err(|_| error("export_write"))?;
@@ -325,14 +387,7 @@ mod windows {
                 return Err(error("export_write"));
             }
             let mut final_file = open_existing(&path)?.ok_or_else(|| error("export_verify"))?;
-            let mut final_bytes = Vec::new();
-            Read::by_ref(&mut final_file)
-                .take(LIMIT as u64 + 1)
-                .read_to_end(&mut final_bytes)
-                .map_err(|_| error("export_verify"))?;
-            if final_bytes != bytes {
-                return Err(error("export_verify"));
-            }
+            verify(&mut final_file, &written)?;
             Ok(())
         })();
         staged.cleanup()?;

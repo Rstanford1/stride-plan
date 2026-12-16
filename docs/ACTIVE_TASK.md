@@ -9,9 +9,12 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
 ## Current queue
 
-| Work                    | Where to resume                            | Next decision or criterion                                                                                   |
-| ----------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| FIT feedback correction | `codex/fit-feedback-correction` and its PR | Verify durable revisions, source preservation, shoe replacement and reopen. Continue with portable recovery. |
+| Work                       | Where to resume                           | Next decision or criterion                                                                                        |
+| -------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| I05 portable backup export | `codex/portable-backup-export` and its PR | Verify the approved ZIP export and manifest. Continue with archive validation, preview and clean-profile restore. |
+
+FIT feedback correction [#53](https://github.com/Rstanford1/stride-plan/pull/53)
+merged as `dfed543` after local verification, Chromium, and Windows Rust CI.
 
 FIT merge into a legacy journal [#52](https://github.com/Rstanford1/stride-plan/pull/52)
 merged as `ea9470e` after local verification, Chromium, and Windows Rust CI.

@@ -15,6 +15,10 @@ import { createFitSourceStore } from "../data/fit-source-store";
 import { inspectLegacyRestore, type RestorePreview } from "../data/restore";
 import { GarminIntegration } from "../components/GarminIntegration";
 import { PlanDraftPanel } from "../components/PlanDraftPanel";
+import {
+  exportPortableBackup,
+  portableBackupAvailable,
+} from "../data/portable-backup";
 import { nativeDraftsAvailable } from "../data/plan-draft-store";
 
 export function DataScreen() {
@@ -27,6 +31,11 @@ export function DataScreen() {
     activePlan,
   } = useAppData();
   const [message, setMessage] = useState("");
+  const [exportingPortable, setExportingPortable] = useState(false);
+  const [portableStatus, setPortableStatus] = useState("");
+  const [portableError, setPortableError] = useState("");
+  const portableInFlight = useRef(false);
+
   const [nativeDraftPresent, setNativeDraftPresent] = useState<boolean | null>(
     nativeDraftsAvailable() ? null : false,
   );
@@ -41,6 +50,32 @@ export function DataScreen() {
     completed: number;
     total: number;
   } | null>(null);
+
+  async function exportPortable() {
+    if (portableInFlight.current) return;
+    portableInFlight.current = true;
+    setExportingPortable(true);
+    setPortableStatus("");
+    setPortableError("");
+    try {
+      const result = await exportPortableBackup();
+      if (result.status === "saved")
+        setPortableStatus(`Verified backup saved to ${result.path}`);
+    } catch (error) {
+      const detail =
+        error && typeof error === "object" && "message" in error
+          ? error.message
+          : null;
+      setPortableError(
+        typeof detail === "string"
+          ? detail
+          : "The portable backup could not be verified.",
+      );
+    } finally {
+      portableInFlight.current = false;
+      setExportingPortable(false);
+    }
+  }
 
   function downloadJson(contents: unknown, name: string) {
     const serialized =
@@ -217,6 +252,35 @@ export function DataScreen() {
                 </button>
               </div>
             )}
+          </div>
+        </section>
+        <section className="panel settings-panel">
+          <div className="settings-icon">
+            <Download />
+          </div>
+          <div>
+            <h2>Portable backup</h2>
+            <p>
+              Save your database, original recordings and plan files in a
+              verified ZIP.
+            </p>
+            <button
+              className="button secondary"
+              onClick={() => void exportPortable()}
+              disabled={
+                !portableBackupAvailable() || exportingPortable || restoring
+              }
+            >
+              <Download size={17} /> Export portable backup
+            </button>
+            {!portableBackupAvailable() && (
+              <p>Portable export uses the Windows app.</p>
+            )}
+            {exportingPortable && (
+              <p role="status">Preparing and verifying the backup…</p>
+            )}
+            {portableStatus && <p role="status">{portableStatus}</p>}
+            {portableError && <p role="alert">{portableError}</p>}
           </div>
         </section>
         <section className="panel settings-panel">
