@@ -39,10 +39,21 @@ export function weekDates(value: string): string[] {
   return Array.from({ length: 7 }, (_, index) => addDays(start, index));
 }
 
+function recordedSummary(
+  distance: number | null | undefined,
+  duration: number | null | undefined,
+): string {
+  const miles =
+    distance == null ? "Distance unavailable" : formatRecordedMiles(distance);
+  const time =
+    duration == null ? "Duration unavailable" : formatDuration(duration);
+  return `Recorded: ${miles} · ${time}`;
+}
+
 function WorkoutCard({
   session,
   journal,
-  confirmedActivity,
+  confirmedActivities = [],
   past,
   onLog,
   onOpenActivity,
@@ -53,7 +64,7 @@ function WorkoutCard({
 }: {
   session: PlannedSession;
   journal?: JournalEntry;
-  confirmedActivity?: LogicalActivityCredit;
+  confirmedActivities?: LogicalActivityCredit[];
   past: boolean;
   onLog: () => void;
   onOpenActivity?: (id: string) => void;
@@ -65,15 +76,8 @@ function WorkoutCard({
   const [expanded, setExpanded] = useState(false);
   const [moveDate, setMoveDate] = useState(session.scheduledDate);
   const [moveMessage, setMoveMessage] = useState("");
-  const recordedDistance = confirmedActivity
-    ? confirmedActivity.recorded.distanceMiles
-    : journal?.actualDistanceMiles;
-  const recordedDuration = confirmedActivity
-    ? confirmedActivity.recorded.durationSeconds
-    : journal?.durationSeconds;
-  const canEditJournal =
-    !historical &&
-    (!confirmedActivity || confirmedActivity.manualSourceIds.length > 0);
+  const hasConfirmedResults = confirmedActivities.length > 0;
+  const canEditJournal = !historical && (!hasConfirmedResults || !!journal);
   const instructionRevision = session.revisions.find(
     (revision) => revision.field === "instructions",
   );
@@ -151,19 +155,41 @@ function WorkoutCard({
         />
       )}
       {session.revisions.length > 0 && <p>Plan or outcome revised</p>}
-      {(confirmedActivity || journal) && (
+      {confirmedActivities.map((activity, index) => (
+        <div key={activity.logicalActivityId}>
+          <p>
+            {recordedSummary(
+              activity.recorded.distanceMiles,
+              activity.recorded.durationSeconds,
+            )}
+          </p>
+          {onOpenActivity && (
+            <button
+              type="button"
+              className="button secondary"
+              aria-label={
+                confirmedActivities.length === 1
+                  ? "View activity for " + session.title
+                  : `View activity ${index + 1} for ${session.title}`
+              }
+              onClick={() => onOpenActivity(activity.logicalActivityId)}
+            >
+              {confirmedActivities.length === 1
+                ? "View activity"
+                : `View activity ${index + 1}`}
+            </button>
+          )}
+        </div>
+      ))}
+      {!hasConfirmedResults && journal && (
         <p>
-          Recorded:{" "}
-          {recordedDistance == null
-            ? "Distance unavailable"
-            : formatRecordedMiles(recordedDistance)}{" "}
-          ·{" "}
-          {recordedDuration == null
-            ? "Duration unavailable"
-            : formatDuration(recordedDuration)}
+          {recordedSummary(
+            journal.actualDistanceMiles,
+            journal.durationSeconds,
+          )}
         </p>
       )}
-      {!confirmedActivity &&
+      {!hasConfirmedResults &&
         !journal &&
         !historical &&
         past &&
@@ -180,16 +206,6 @@ function WorkoutCard({
         >
           {expanded ? "Collapse" : "Expand"} {session.title}
         </button>
-        {confirmedActivity && onOpenActivity && (
-          <button
-            type="button"
-            className="button secondary"
-            aria-label={"View activity for " + session.title}
-            onClick={() => onOpenActivity(confirmedActivity.logicalActivityId)}
-          >
-            View activity
-          </button>
-        )}
         {canEditJournal && (
           <button
             type="button"
@@ -329,11 +345,13 @@ export function TodayDashboard({
   openConfirmedActivity?: (id: string) => void;
 }) {
   const { data, activeProjection, moveSession } = useAppData();
-  const confirmedBySession = new Map(
-    logicalActivityCredits(data.logicalActivities)
-      .filter((credit) => credit.plannedSessionId !== null)
-      .map((credit) => [credit.plannedSessionId, credit]),
-  );
+  const confirmedBySession = new Map<string, LogicalActivityCredit[]>();
+  for (const credit of logicalActivityCredits(data.logicalActivities)) {
+    if (credit.plannedSessionId === null) continue;
+    const linked = confirmedBySession.get(credit.plannedSessionId);
+    if (linked) linked.push(credit);
+    else confirmedBySession.set(credit.plannedSessionId, [credit]);
+  }
   const sourceDays = activeProjection?.days ?? [];
   const today = isoDate(useLocalDate());
   const [selectedDate, setSelectedDate] = useState(today);
@@ -564,7 +582,7 @@ export function TodayDashboard({
               key={session.id}
               session={session}
               journal={journalForSession(data, session.id)}
-              confirmedActivity={confirmedBySession.get(session.id)}
+              confirmedActivities={confirmedBySession.get(session.id)}
               onOpenActivity={openConfirmedActivity}
               past={selectedDate < today}
               onLog={() => setEditing(session)}
@@ -620,7 +638,7 @@ export function TodayDashboard({
               historical
               past={selectedDate < today}
               journal={journalForSession(data, session.id)}
-              confirmedActivity={confirmedBySession.get(session.id)}
+              confirmedActivities={confirmedBySession.get(session.id)}
               onOpenActivity={openConfirmedActivity}
               onLog={() => {}}
             />

@@ -142,13 +142,14 @@ describe("Today states", () => {
       throw new Error("Synthetic FIT confirmation failed.");
     state.data.logicalActivities = confirmation.state;
     const openConfirmedActivity = vi.fn();
-    render(
+    const dashboard = () => (
       <TodayDashboard
         openPlan={vi.fn()}
         openActivityReview={vi.fn()}
         openConfirmedActivity={openConfirmedActivity}
-      />,
+      />
     );
+    const { rerender } = render(dashboard());
     fireEvent.click(screen.getByRole("button", { name: /November 3, 2026/ }));
 
     const card = screen
@@ -168,6 +169,62 @@ describe("Today states", () => {
     expect(link).toHaveFocus();
     fireEvent.click(link);
     expect(openConfirmedActivity).toHaveBeenCalledWith("confirmed-fit");
+
+    const fit = confirmation.state.activities[0];
+    const original = {
+      id: "manual-journal",
+      sessionId: session.id,
+      date,
+      actualDistanceMiles: 1.5,
+      updatedAt: time,
+    };
+    state.data.logicalActivities = {
+      ...confirmation.state,
+      activities: [
+        {
+          ...fit,
+          id: "confirmed-manual",
+          versions: [
+            {
+              ...fit.versions[0],
+              sources: [
+                {
+                  kind: "manual",
+                  sourceId: original.id,
+                  original,
+                  occurredAt: null,
+                  localDate: date,
+                  timezone: null,
+                },
+              ],
+              recorded: {
+                ...fit.versions[0].recorded,
+                distanceMiles: original.actualDistanceMiles,
+              },
+            },
+          ],
+        },
+        fit,
+      ],
+    };
+    rerender(dashboard());
+    expect(within(card).getByText(/Recorded: 1.50 mi/)).toBeVisible();
+    expect(within(card).getByText(/Recorded: 4.25 mi/)).toBeVisible();
+    expect(
+      within(card).getByRole("button", { name: "Update entry" }),
+    ).toBeVisible();
+    fireEvent.click(
+      within(card).getByRole("button", {
+        name: "View activity 1 for FIT workout",
+      }),
+    );
+    expect(openConfirmedActivity).toHaveBeenLastCalledWith("confirmed-manual");
+    fireEvent.click(
+      within(card).getByRole("button", {
+        name: "View activity 2 for FIT workout",
+      }),
+    );
+    expect(openConfirmedActivity).toHaveBeenLastCalledWith("confirmed-fit");
   });
 
   it("shows rest without failure and distinguishes missing dates", () => {
