@@ -46,9 +46,9 @@ foundation.
 ## Integration checkpoints
 
 Activity Needs Review #44, FIT Match #46, Group #47, Feedback #48,
-verified-recording confirmation #49–#50, and confirmed-manual merge #51 are
-integrated. Legacy manual attribution is in **Testing**. Continue with
-FIT correction and portable recovery.
+verified-recording confirmation #49–#50, and manual merges #51–#52 are
+integrated. FIT feedback correction is in **Testing**. Continue with portable
+recovery and verification across isolated Windows restarts.
 
 The foundation #33, dated Training #34, and logical activity #32 are merged.
 Follow [AGENTS.md](AGENTS.md) for integration. Preserve ordered writes,

@@ -9,9 +9,12 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
 ## Current queue
 
-| Work                            | Where to resume                            | Next decision or criterion                                                                                 |
-| ------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| FIT merge into a legacy journal | `codex/fit-review-legacy-merge` and its PR | Verify historical shoe attribution and single credit. Continue with FIT corrections and portable recovery. |
+| Work                    | Where to resume                            | Next decision or criterion                                                                                   |
+| ----------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| FIT feedback correction | `codex/fit-feedback-correction` and its PR | Verify durable revisions, source preservation, shoe replacement and reopen. Continue with portable recovery. |
+
+FIT merge into a legacy journal [#52](https://github.com/Rstanford1/stride-plan/pull/52)
+merged as `ea9470e` after local verification, Chromium, and Windows Rust CI.
 
 FIT merge into a confirmed manual activity [#51](https://github.com/Rstanford1/stride-plan/pull/51)
 merged as `14d0987` after local verification, Chromium, and Windows Rust CI.
