@@ -27,12 +27,14 @@ export function ActivitiesScreen({
   view,
   onViewChange,
   initialReviewId,
+  initialActivityId,
 }: {
   view: ActivitiesView;
   onViewChange: (view: ActivitiesView) => void;
   initialReviewId?: string;
+  initialActivityId?: string;
 }) {
-  const [selectedId, setSelectedId] = useState<string>();
+  const [selectedId, setSelectedId] = useState(initialActivityId);
   return (
     <>
       <div className="training-nav screen">

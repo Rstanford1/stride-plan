@@ -919,6 +919,7 @@ does not establish packaged WebView2/SQL-plugin acceptance. A3 is not Complete.
 - The heading always begins on the literal local calendar date; it may never substitute a nearby planned session.
 - Previous/next-day controls and a compact horizontal week picker allow direct navigation. A Today action returns to the literal date.
 - A completed prior day shows its saved result. An incomplete prior day shows an inline prompt to add data, never a blocking pop-up.
+- Today shows the latest recorded distance and duration for each confirmed logical activity linked to a workout, alongside the prescribed values. Each View activity action opens the matching History record. Workouts with only FIT results use those actions to review the existing entries. Existing manual entries retain their edit action, and deferred activity reviews remain outside the recorded result.
 - A date with no planned session uses an explicit empty state. Next session, imported-activity window, and reference guidance derive from current data.
 - Date buttons are native keyboard controls with selected/today labels that do not rely on color alone.
 
