@@ -623,21 +623,6 @@ mod tests {
     use sqlx::sqlite::SqliteConnectOptions;
     use std::{fs, path::PathBuf};
 
-    fn copy_synthetic_tree(from: &std::path::Path, to: &std::path::Path) {
-        fs::create_dir(to).unwrap();
-        for entry in fs::read_dir(from).unwrap() {
-            let entry = entry.unwrap();
-            let kind = entry.file_type().unwrap();
-            let destination = to.join(entry.file_name());
-            if kind.is_dir() {
-                copy_synthetic_tree(&entry.path(), &destination);
-            } else {
-                assert!(kind.is_file());
-                fs::copy(entry.path(), destination).unwrap();
-            }
-        }
-    }
-
     struct Profile(PathBuf);
     impl Profile {
         async fn new() -> Self {
@@ -901,6 +886,7 @@ mod tests {
             }
             let source_id = format!("fit-source:{hash}");
             let mut before = Profile::before();
+            before["activities"] = json!([]);
             before["fitSources"] = json!([{ "id": source_id, "sourceHash":hash, "byteLength":bytes.len(), "preservationStatus":"verified" }]);
             before["fitSourceActivities"] = json!([{ "id":"recording", "sourceId":source_id, "occurredAt":"2026-11-24T10:00:00Z" }]);
             let mut after = before.clone();
@@ -931,19 +917,35 @@ mod tests {
                 .await
                 .is_ok());
 
-            // Back up the committed snapshot together with its original source
-            // objects and provider receipt, then make a later unrelated edit.
-            let backup = profile.0.join("complete-backup");
-            fs::create_dir(&backup).unwrap();
-            let mut db = profile.store(None).connect(false).await.unwrap();
-            sqlx::query("VACUUM INTO ?")
-                .bind(backup.join("snapshot.sqlite").to_str().unwrap())
-                .execute(&mut db)
-                .await
+            // A Garmin retrieval can preserve source evidence without ever
+            // creating a journal row.
+            let unreviewed = b"\x0c\x20\x00\x00\x00\x00\x00\x00.FITunreviewed\x00\xff";
+            let unreviewed_hash = crate::plan_draft_store::hash(unreviewed);
+            storage.store(&unreviewed_hash, unreviewed).unwrap();
+            storage
+                .store_garmin_receipt("345", &unreviewed_hash)
                 .unwrap();
-            db.close().await.unwrap();
-            copy_synthetic_tree(&profile.0.join("sources"), &backup.join("sources"));
 
+            let archive_path = profile.0.join("synthetic-backup.zip");
+            let mut archive = fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .create_new(true)
+                .open(&archive_path)
+                .unwrap();
+            let manifest = profile
+                .store(None)
+                .prepare_portable_backup()
+                .await
+                .unwrap()
+                .write(&mut archive)
+                .unwrap();
+            crate::portable_backup::verify_archive(
+                fs::File::open(&archive_path).unwrap(),
+                &manifest,
+            )
+            .unwrap();
+            drop(archive);
             let mut later = after.clone();
             later["history"] = json!("later synthetic edit");
             profile
@@ -958,12 +960,44 @@ mod tests {
 
             let recovered = profile.0.join("complete-recovered");
             fs::create_dir(&recovered).unwrap();
-            fs::copy(
-                backup.join("snapshot.sqlite"),
-                recovered.join("snapshot.sqlite"),
+            let mut archive = zip::ZipArchive::new(fs::File::open(archive_path).unwrap()).unwrap();
+            let source_base = format!("fit-sources/{}/{unreviewed_hash}", &unreviewed_hash[..2]);
+            for (path, expected) in [
+                (format!("{source_base}.fit"), unreviewed.to_vec()),
+                (
+                    format!("{source_base}.garmin-345.json"),
+                    crate::fit_source_store::garmin_receipt_bytes("345", &unreviewed_hash),
+                ),
+            ] {
+                let mut actual = Vec::new();
+                std::io::copy(&mut archive.by_name(&path).unwrap(), &mut actual).unwrap();
+                assert_eq!(actual, expected);
+            }
+            let mut archived_db = archive.by_name("stride-plan.sqlite").unwrap();
+            std::io::copy(
+                &mut archived_db,
+                &mut fs::File::create(recovered.join("snapshot.sqlite")).unwrap(),
             )
             .unwrap();
-            copy_synthetic_tree(&backup.join("sources"), &recovered.join("sources"));
+            drop(archived_db);
+            let root = recovered.join("sources");
+            let relative = format!("fit-sources/{}/{hash}.fit", &hash[..2]);
+            fs::create_dir_all(root.join("fit-sources").join(&hash[..2])).unwrap();
+            let mut archived_source = archive.by_name(&relative).unwrap();
+            std::io::copy(
+                &mut archived_source,
+                &mut fs::File::create(root.join(relative)).unwrap(),
+            )
+            .unwrap();
+            drop(archived_source);
+            if kind == "garmin" {
+                let relative = format!("fit-sources/{}/{hash}.garmin-123.json", &hash[..2]);
+                std::io::copy(
+                    &mut archive.by_name(&relative).unwrap(),
+                    &mut fs::File::create(root.join(relative)).unwrap(),
+                )
+                .unwrap();
+            }
             let mut restored = sqlx::SqliteConnection::connect_with(
                 &SqliteConnectOptions::new()
                     .filename(recovered.join("snapshot.sqlite"))
