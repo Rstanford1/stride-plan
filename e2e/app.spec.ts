@@ -421,6 +421,12 @@ test("confirms, retries and corrects one manual run without double-crediting sho
   await dialog.getByRole("textbox", { name: /^Duration/ }).fill("42:21");
   await shoe.selectOption("shoe-daily-trainer");
   await confirm();
+  const weeklyProgress = page.getByRole("region", { name: "Week progress" });
+  await expect(weeklyProgress.getByText("Confirmed mileage")).toBeVisible();
+  await expect(
+    weeklyProgress.getByText("4.5 mi", { exact: true }),
+  ).toBeVisible();
+
   await navigation.getByRole("button", { name: /^Shoes,/ }).click();
   await expect(daily).toContainText("4.5 mi");
   await expect(workout).toContainText("0 mi");
