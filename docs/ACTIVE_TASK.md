@@ -9,9 +9,23 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
 ## Current queue
 
-| Work                       | Where to resume                           | Next decision or criterion                                                                                        |
-| -------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| I05 portable backup export | `codex/portable-backup-export` and its PR | Verify the approved ZIP export and manifest. Continue with archive validation, preview and clean-profile restore. |
+| Work                        | Where to resume                                             | Next decision or criterion                                                                                         |
+| --------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| I05 portable recovery       | [PR #56](https://github.com/Rstanford1/stride-plan/pull/56) | Verify archive selection, preview cancellation, clean-profile restore, and reopen in the isolated Windows package. |
+| Today confirmation emphasis | `codex/today-confirmation-focus`                            | Verify the controlled-clock and browser checks. Owner visual and installed Windows acceptance remain open.         |
+
+Portable ZIP export [#54](https://github.com/Rstanford1/stride-plan/pull/54)
+merged as `4caeb0f`. The restore PR tracks exact-revision Windows evidence and
+the portable command registration required by the packaged app.
+
+The motion requirement [#55](https://github.com/Rstanford1/stride-plan/pull/55)
+merged as `284e11a`. The Training underline pilot follows portable recovery.
+
+Today confirmed results [#57](https://github.com/Rstanford1/stride-plan/pull/57),
+run-entry FIT import [#58](https://github.com/Rstanford1/stride-plan/pull/58), and
+explicit planned distance [#59](https://github.com/Rstanford1/stride-plan/pull/59)
+merged after frontend verification, Chromium, and Windows Rust CI. The installed
+Windows interactions and owner visual review remain separate acceptance work.
 
 FIT feedback correction [#53](https://github.com/Rstanford1/stride-plan/pull/53)
 merged as `dfed543` after local verification, Chromium, and Windows Rust CI.
