@@ -34,6 +34,10 @@ $ownedWindow = [System.Windows.Automation.AndCondition]::new($process, $dialogTy
 $deadline = [DateTime]::UtcNow.AddSeconds(25)
 $sawWindow = $false
 $sawCandidate = $false
+$sawExpectedTitle = $false
+$sawFilename = $false
+$sawAccept = $false
+$largestControlTree = 0
 do {
     $roots = $automation::RootElement.FindAll($scope::Children, $process)
     if ($roots.Count -gt 0) { $sawWindow = $true }
@@ -47,21 +51,28 @@ do {
             continue
         }
         $sawCandidate = $true
-        $controls = $window.FindAll($scope::Descendants, $process)
+        if ($info.Name -cin $title) { $sawExpectedTitle = $true }
+        # The native dialog window is owned by the verified process. Windows
+        # can expose its child automation nodes through a separate provider.
+        $controls = $window.FindAll($scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+        $largestControlTree = [Math]::Max($largestControlTree, $controls.Count)
         $filename = $controls |
             Where-Object {
-                $_.Current.IsEnabled -and -not $_.Current.IsOffscreen -and
-                $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit -and
-                ($_.Current.AutomationId -eq '1001' -or $_.Current.Name -like 'File name*')
+                $_.Current.IsEnabled -and
+                ($_.Current.AutomationId -in @('1001', '1148') -or $_.Current.Name -match '^File\s*name') -and
+                $_.GetCurrentPropertyValue($automation::IsValuePatternAvailableProperty) -eq $true
             } |
             Select-Object -First 1
         $accept = $controls |
             Where-Object {
-                $_.Current.IsEnabled -and -not $_.Current.IsOffscreen -and
+                $_.Current.IsEnabled -and
                 $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and
-                ($_.Current.AutomationId -eq '1' -or $_.Current.Name -ceq $Mode)
+                ($_.Current.AutomationId -eq '1' -or $_.Current.Name.Trim('&') -eq $Mode) -and
+                $_.GetCurrentPropertyValue($automation::IsInvokePatternAvailableProperty) -eq $true
             } |
             Select-Object -First 1
+        if ($filename) { $sawFilename = $true }
+        if ($accept) { $sawAccept = $true }
         if ($filename -and $accept) {
             $filename.GetCurrentPattern($pattern).SetValue($ArchivePath)
             $accept.GetCurrentPattern($invoke).Invoke()
@@ -70,4 +81,4 @@ do {
     }
     Start-Sleep -Milliseconds 200
 } while ([DateTime]::UtcNow -lt $deadline)
-throw "The isolated ${Mode} dialog could not be automated. Process window visible to UI Automation: $sawWindow. Candidate dialog exposed: $sawCandidate."
+throw "The isolated ${Mode} dialog could not be automated. Process window visible to UI Automation: $sawWindow. Candidate dialog exposed: $sawCandidate. Expected title: $sawExpectedTitle. Largest control tree: $largestControlTree. Filename control: $sawFilename. Confirm control: $sawAccept."
