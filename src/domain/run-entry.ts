@@ -1,4 +1,5 @@
 import type {
+  JournalEntry,
   PaceUnit,
   PlannedSession,
   SessionStatus,
@@ -14,7 +15,33 @@ export interface DurationInterpretation {
   seconds: number;
 }
 
-export interface RunEntryDraft {
+export const localRunStartTimePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+
+export const manualRunTypeLabels: Record<
+  NonNullable<JournalEntry["runType"]>,
+  string
+> = {
+  easy: "Easy",
+  recovery: "Recovery",
+  workout: "Workout",
+  long: "Long run",
+  race: "Race",
+  other: "Other",
+};
+
+export const manualEnvironmentLabels: Record<
+  NonNullable<JournalEntry["environment"]>,
+  string
+> = {
+  outdoor: "Outdoor",
+  treadmill: "Treadmill",
+  other: "Other",
+};
+
+export interface RunEntryDraft extends Pick<
+  JournalEntry,
+  "localStartTime" | "runType" | "environment"
+> {
   status: Extract<SessionStatus, "completed" | "modified" | "skipped">;
   modification: string;
   distanceMiles?: number;
@@ -131,6 +158,11 @@ export function validateRunEntry(
   if (draft.status === "modified" && !draft.modification.trim())
     errors.modification = "Describe what changed from the original plan.";
   if (draft.status !== "skipped") {
+    if (
+      draft.localStartTime !== undefined &&
+      !localRunStartTimePattern.test(draft.localStartTime)
+    )
+      errors.localStartTime = "Enter a valid local start time.";
     if (draft.distanceMiles === undefined)
       errors.distanceMiles = "Enter the distance completed.";
     else if (draft.distanceMiles < 0 || draft.distanceMiles > 100)

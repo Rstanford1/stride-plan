@@ -70,7 +70,7 @@ restart, and History. Installed Windows and owner acceptance remain open.
 
 Source: `src/components/RunEntryWorkflow.tsx` and `src/components/FormControls.tsx`, opened by Today and Plan.
 
-Approved manual-entry redesign status: **Testing**. FIT decoding and preservation are now implemented through the shared foundation in Data & Settings; reuse from the run-entry FIT tab remains in progress.
+Approved manual-entry redesign status: **Testing**. The FIT tab shares the Data & Settings import and preservation workflow. Manual entries support optional local start time, run type, and environment in entry, confirmation review, and Activity History.
 
 | Component/group          | Purpose and current behavior                            | Appearance / interaction                                | Dependencies                             | Potential issues                                                                                                                | Status       |
 | ------------------------ | ------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------ |

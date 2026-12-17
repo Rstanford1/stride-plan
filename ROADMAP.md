@@ -53,7 +53,9 @@ verification across isolated Windows restarts.
 
 Manual unplanned logging from Today is in **Testing**. Local frontend and
 Chromium checks cover preserving Rest, recording the activity separately from
-the plan, and finding the same History record after restart.
+the plan, and finding the same History record after restart. Manual start time,
+run type, and environment are in **Testing** through manual confirmation,
+History, and revision.
 
 The foundation #33, dated Training #34, and logical activity #32 are merged.
 Follow [AGENTS.md](AGENTS.md) for integration. Preserve ordered writes,

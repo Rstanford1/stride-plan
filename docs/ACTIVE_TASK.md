@@ -9,10 +9,10 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
 ## Current queue
 
-| Work                        | Where to resume                                             | Next decision or criterion                                                                                                                          |
-| --------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| I05 portable recovery       | [PR #56](https://github.com/Rstanford1/stride-plan/pull/56) | Verify archive selection, preview cancellation, clean-profile restore, and reopen in the isolated Windows package.                                  |
-| Manual unplanned correction | `codex/manual-history-correction`                           | Chromium verified cancellation, revision, History focus, restart, and shoe reassignment. Owner visual and installed Windows acceptance remain open. |
+| Work                  | Where to resume                                             | Next decision or criterion                                                                                                                                           |
+| --------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| I05 portable recovery | [PR #56](https://github.com/Rstanford1/stride-plan/pull/56) | Verify archive selection, preview cancellation, clean-profile restore, and reopen in the isolated Windows package.                                                   |
+| Manual run details    | `codex/manual-run-details`                                  | Chromium verified confirmation, correction, and restart with local start time, run type, and environment. Owner visual and installed Windows acceptance remain open. |
 
 Portable ZIP export [#54](https://github.com/Rstanford1/stride-plan/pull/54)
 merged as `4caeb0f`. The restore PR tracks exact-revision Windows evidence and
@@ -38,6 +38,9 @@ merged as `0c88e6b` after frontend verification, Chromium, and Windows Rust CI.
 
 Unplanned manual logging [#65](https://github.com/Rstanford1/stride-plan/pull/65)
 merged as `cbf6577` after frontend verification, Chromium, and Windows Rust CI.
+
+Manual unplanned correction [#66](https://github.com/Rstanford1/stride-plan/pull/66)
+merged as `24b97ae` after frontend verification, Chromium, and Windows Rust CI.
 
 FIT feedback correction [#53](https://github.com/Rstanford1/stride-plan/pull/53)
 merged as `dfed543` after local verification, Chromium, and Windows Rust CI.

@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { localRunStartTimePattern } from "./run-entry";
+import { manualRunEnvironments, manualRunTypes } from "./types";
 
 const text = z.string();
 const id = text.min(1);
@@ -23,6 +25,9 @@ export const journalSchema = z
     id,
     sessionId: id.optional(),
     date,
+    localStartTime: text.regex(localRunStartTimePattern).optional(),
+    runType: z.enum(manualRunTypes).optional(),
+    environment: z.enum(manualRunEnvironments).optional(),
     actualDistanceMiles: positive.optional(),
     durationSeconds: positive.optional(),
     timeEntryMode: z.enum(["duration", "pace"]).optional(),
