@@ -64,23 +64,32 @@ export type RunEntryAssignment =
   | {
       session: PlannedSession;
       unplannedDate?: never;
+      unplannedCorrection?: never;
     }
   | {
       session?: never;
       unplannedDate: string;
+      unplannedCorrection?: {
+        activityId: string;
+        expectedRevision: number;
+        entry: JournalEntry;
+      };
     };
 
 export function RunEntryWorkflow({
   session,
   unplannedDate,
+  unplannedCorrection,
   onSaved,
   onCancel,
+  onBusyChange,
   initialMethod = "fit",
   pendingId,
   onReviewImported,
 }: RunEntryAssignment & {
   onSaved: () => void;
   onCancel?: () => void;
+  onBusyChange?: (busy: boolean) => void;
   initialMethod?: "fit" | "manual";
   pendingId?: string;
   onReviewImported?: (activityId: string) => void;
@@ -100,6 +109,7 @@ export function RunEntryWorkflow({
         )
       : undefined;
   const existing =
+    unplannedCorrection?.entry ??
     deferred?.command.recorded.manualEntry ??
     (session ? journalForSession(data, session.id) : undefined);
   const existingLogical =
@@ -267,6 +277,7 @@ export function RunEntryWorkflow({
   ) {
     savingRef.current = true;
     setSaving(true);
+    onBusyChange?.(true);
     setSaveError("");
     try {
       await operation();
@@ -278,7 +289,10 @@ export function RunEntryWorkflow({
       );
     } finally {
       savingRef.current = false;
-      if (mounted.current) setSaving(false);
+      if (mounted.current) {
+        setSaving(false);
+        onBusyChange?.(false);
+      }
     }
   }
 
@@ -357,11 +371,17 @@ export function RunEntryWorkflow({
       manualEntry: entry,
     };
     if (!pending.current) {
-      pending.current = existingLogical
+      const correction =
+        unplannedCorrection ??
+        (existingLogical && {
+          activityId: existingLogical.id,
+          expectedRevision: existingLogical.versions.at(-1)!.revision,
+        });
+      pending.current = correction
         ? {
             commandId: crypto.randomUUID(),
-            activityId: existingLogical.id,
-            expectedRevision: existingLogical.versions.at(-1)!.revision,
+            activityId: correction.activityId,
+            expectedRevision: correction.expectedRevision,
             assignedDate: entry.date,
             plannedSessionId,
             recorded,
@@ -613,7 +633,7 @@ export function RunEntryWorkflow({
           <div>
             <p className="eyebrow">Review before saving</p>
             <h3 id="entry-review-title">Confirm the run result</h3>
-            <p>The original prescription remains unchanged.</p>
+            {session && <p>The original prescription remains unchanged.</p>}
           </div>
           <dl>
             <div>
@@ -933,7 +953,11 @@ export function RunEntryWorkflow({
             >
               <option value="">Not recorded</option>
               {data.shoes
-                .filter((shoe) => !shoe.retired)
+                .filter(
+                  (shoe) =>
+                    !shoe.retired ||
+                    shoe.id === unplannedCorrection?.entry.shoeId,
+                )
                 .map((shoe) => (
                   <option key={shoe.id} value={shoe.id}>
                     {shoe.name} — {shoe.mileageMiles.toFixed(1)} mi

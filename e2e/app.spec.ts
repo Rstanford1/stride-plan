@@ -442,6 +442,9 @@ test("logs an unplanned run on a Rest day without changing the plan", async ({
   await distance.fill("3.25");
   await dialog.getByRole("textbox", { name: /^Duration/ }).fill("30:10");
   await dialog
+    .getByRole("combobox", { name: /^Shoes/ })
+    .selectOption("shoe-daily-trainer");
+  await dialog
     .getByRole("textbox", { name: /^Note/ })
     .fill("Synthetic unplanned entry.");
   await dialog.getByRole("button", { name: "Review entry" }).press("Enter");
@@ -457,6 +460,52 @@ test("logs an unplanned run on a Rest day without changing the plan", async ({
     .getByRole("button", { name: "View other activity" })
     .press("Enter");
   await expect(page.getByText("Synthetic unplanned entry.")).toBeVisible();
+
+  const history = page.getByRole("group", { name: "Confirmed activities" });
+  const record = history.getByRole("button");
+  const correct = page.getByRole("button", { name: "Correct manual run" });
+  const correction = page.getByRole("dialog", { name: "Correct manual run" });
+  const revisedDistance = correction.getByRole("spinbutton", {
+    name: /Actual distance/,
+  });
+  await expect(record).toHaveCount(1);
+  await correct.press("Enter");
+  await expect(revisedDistance).toHaveValue("3.25");
+  await revisedDistance.fill("3.75");
+  await revisedDistance.press("Escape");
+  await expect(correction).toBeHidden();
+  await expect(correct).toBeFocused();
+  await expect(record).toContainText("3.25 mi");
+
+  await correct.press("Enter");
+  await expect(revisedDistance).toHaveValue("3.25");
+  await revisedDistance.fill("3.75");
+  await correction
+    .getByRole("combobox", { name: /^Shoes/ })
+    .selectOption("shoe-workout");
+  await correction.getByRole("button", { name: "Review entry" }).press("Enter");
+  await correction
+    .getByRole("button", { name: "Confirm and save" })
+    .press("Enter");
+  await expect(correction).toBeHidden();
+  await expect(correct).toBeFocused();
+  await expect(record).toHaveCount(1);
+  await expect(record).toHaveAttribute("aria-pressed", "true");
+  await expect(record).toContainText("3.75 mi");
+  await expect(record).toContainText("Corrected");
+  await expect(page.getByText("Correction history")).toBeVisible();
+
+  await page.reload();
+  await expect(daily.getByRole("heading", { name: "Rest day" })).toBeVisible();
+  await expect(due).toHaveText(dueBefore ?? "");
+  await expect(other.getByText("Recorded: 3.75 mi · 30:10")).toBeVisible();
+  await page.getByRole("button", { name: /^Shoes,/ }).click();
+  await expect(
+    page.getByRole("button", { name: /Daily trainer/ }),
+  ).toContainText("0 mi");
+  await expect(
+    page.getByRole("button", { name: /Workout shoe/ }),
+  ).toContainText("3.8 mi");
 });
 
 test("confirms, retries and corrects one manual run without double-crediting shoes", async ({
