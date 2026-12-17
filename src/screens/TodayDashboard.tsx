@@ -22,7 +22,10 @@ import {
   logicalSessionStatus,
   type LogicalActivityCredit,
 } from "../domain/logical-activity-accounting";
-import type { LogicalActivityState } from "../domain/logical-activity";
+import type {
+  LogicalActivityState,
+  RecordedValues,
+} from "../domain/logical-activity";
 import type { TrainingPlan } from "../domain/training-plan-contract";
 import type { ProjectedSession } from "../domain/active-plan-projection";
 import {
@@ -101,10 +104,64 @@ function nextWorkoutAttention(
   };
 }
 
+function RecordedFeedback({
+  recorded,
+  shoeNames,
+}: {
+  recorded: RecordedValues;
+  shoeNames: ReadonlyMap<string, string>;
+}) {
+  const effort = recorded.fitReview
+    ? recorded.fitReview.rpe
+    : recorded.manualEntry?.rpe;
+  return (
+    <div className="f2-recorded-feedback">
+      <dl>
+        <div>
+          <dt>Average heart rate</dt>
+          <dd>
+            {recorded.averageHr === null
+              ? "Not recorded"
+              : `${recorded.averageHr} bpm`}
+          </dd>
+        </div>
+        <div>
+          <dt>Effort (RPE)</dt>
+          <dd>{effort == null ? "Not recorded" : `${effort}/10`}</dd>
+        </div>
+        <div>
+          <dt>Shoes</dt>
+          <dd>
+            {recorded.shoeAllocations.length > 0
+              ? recorded.shoeAllocations
+                  .map(
+                    (allocation) =>
+                      `${shoeNames.get(allocation.shoeId) ?? "Historical shoe"} · ${formatRecordedMiles(allocation.distanceMiles)}`,
+                  )
+                  .join(", ")
+              : "Not recorded"}
+          </dd>
+        </div>
+      </dl>
+      {recorded.replacementDescription && (
+        <p>
+          <strong>Workout change</strong> · {recorded.replacementDescription}
+        </p>
+      )}
+      {recorded.note && (
+        <p>
+          <strong>Note</strong> · {recorded.note}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function WorkoutCard({
   session,
   journal,
   confirmedActivities = [],
+  shoeNames,
   past,
   onLog,
   onOpenActivity,
@@ -118,6 +175,7 @@ function WorkoutCard({
   session: PlannedSession;
   journal?: JournalEntry;
   confirmedActivities?: LogicalActivityCredit[];
+  shoeNames: ReadonlyMap<string, string>;
   past: boolean;
   onLog: () => void;
   onOpenActivity?: (id: string) => void;
@@ -135,6 +193,22 @@ function WorkoutCard({
   const [moveDate, setMoveDate] = useState(session.scheduledDate);
   const [moveMessage, setMoveMessage] = useState("");
   const hasConfirmedResults = confirmedActivities.length > 0;
+  function viewActivity(activity: LogicalActivityCredit, index?: number) {
+    if (!onOpenActivity) return null;
+    const label =
+      index === undefined ? "View activity" : `View activity ${index + 1}`;
+    return (
+      <button
+        type="button"
+        className="button secondary"
+        aria-label={`${label} for ${session.title}`}
+        onClick={() => onOpenActivity(activity.logicalActivityId)}
+      >
+        {label}
+      </button>
+    );
+  }
+
   const expanded =
     expansionChoice?.confirmed === hasConfirmedResults
       ? expansionChoice.expanded
@@ -161,8 +235,77 @@ function WorkoutCard({
         )}
       </section>
     );
+  const planDetails = expanded ? (
+    <>
+      {projected?.source?.workout && (
+        <StructuredWorkout
+          workout={projected.source.workout}
+          references={sourcePlan?.paceReferences}
+        />
+      )}
+      {projected?.sourcePlanId && (
+        <p>
+          Source plan: {projected.sourcePlanId} · version{" "}
+          {projected.sourceVersionId}
+        </p>
+      )}
+      {projected?.source &&
+        sourcePlan?.progressions
+          .filter((item) => item.workoutSessionId === projected.sourceSessionId)
+          .map((item) => (
+            <div key={item.id}>
+              <strong>Progression ({item.scope})</strong>
+              {item.coachText.map((text, i) => (
+                <p key={i}>{text}</p>
+              ))}
+              {item.parameters?.paceIncrement && (
+                <p>
+                  Pace increment: {item.parameters.paceIncrement.value}{" "}
+                  {item.parameters.paceIncrement.unit}
+                </p>
+              )}
+              {item.parameters?.quantityIncrement && (
+                <p>
+                  Quantity increment: {item.parameters.quantityIncrement.value}{" "}
+                  {item.parameters.quantityIncrement.unit}
+                </p>
+              )}
+            </div>
+          ))}
+      {projected?.source && sourcePlan && (
+        <p>
+          Plan sources:{" "}
+          {sourcePlan.sources
+            .map((source) =>
+              source.kind === "authored" ? "Authored source" : source.fileName,
+            )
+            .join(", ")}
+        </p>
+      )}
+      {projected?.role === "double" && (
+        <p>
+          Linked to primary session:{" "}
+          {sourcePlan?.weeks
+            .flatMap((week) => week.days)
+            .flatMap((day) => day.sessions)
+            .find((item) => item.id === projected.primarySessionId)?.title ??
+            "Unavailable"}
+        </p>
+      )}
+      <p>Original instructions: {originalInstructions || "Not available."}</p>
+      {instructionRevision && (
+        <p>Revised instructions: {session.instructions || "Not available."}</p>
+      )}
+    </>
+  ) : null;
   return (
-    <section className="primary-panel f2-card">
+    <section
+      className={
+        projected?.role === "double" && !expanded && !hasConfirmedResults
+          ? "primary-panel f2-card f2-linked-collapsed"
+          : "primary-panel f2-card"
+      }
+    >
       <div className="session-heading">
         <div>
           <span className="session-kind">
@@ -199,7 +342,7 @@ function WorkoutCard({
           <StatusBadge status={session.status} />
         )}
       </div>
-      <p>
+      <p className="f2-workout-prescription">
         <strong>
           {session.plannedDistanceMiles === null && !session.plannedDistance
             ? "Distance not prescribed"
@@ -210,7 +353,7 @@ function WorkoutCard({
         </strong>
         {session.guidance && <> · {session.guidance}</>}
       </p>
-      {projected?.source?.workout && (
+      {!hasConfirmedResults && projected?.source?.workout && (
         <StructuredWorkoutSummary
           workout={projected.source.workout}
           references={sourcePlan?.paceReferences}
@@ -225,22 +368,13 @@ function WorkoutCard({
               activity.recorded.durationSeconds,
             )}
           </p>
-          {onOpenActivity && (
-            <button
-              type="button"
-              className="button secondary"
-              aria-label={
-                confirmedActivities.length === 1
-                  ? "View activity for " + session.title
-                  : `View activity ${index + 1} for ${session.title}`
-              }
-              onClick={() => onOpenActivity(activity.logicalActivityId)}
-            >
-              {confirmedActivities.length === 1
-                ? "View activity"
-                : `View activity ${index + 1}`}
-            </button>
+          {expanded && (
+            <RecordedFeedback
+              recorded={activity.recorded}
+              shoeNames={shoeNames}
+            />
           )}
+          {confirmedActivities.length > 1 && viewActivity(activity, index)}
         </div>
       ))}
       {!hasConfirmedResults && journal && (
@@ -274,6 +408,8 @@ function WorkoutCard({
         >
           {expanded ? "Collapse" : "Expand"} {session.title}
         </button>
+        {confirmedActivities.length === 1 &&
+          viewActivity(confirmedActivities[0])}
         {canEditJournal && (
           <button
             type="button"
@@ -290,66 +426,6 @@ function WorkoutCard({
           onFocusCapture={onManualDetail}
           onPointerDownCapture={onManualDetail}
         >
-          {projected?.source?.workout && (
-            <StructuredWorkout
-              workout={projected.source.workout}
-              references={sourcePlan?.paceReferences}
-            />
-          )}
-          {projected?.sourcePlanId && (
-            <p>
-              Source plan: {projected.sourcePlanId} · version{" "}
-              {projected.sourceVersionId}
-            </p>
-          )}
-          {projected?.source &&
-            sourcePlan?.progressions
-              .filter(
-                (item) => item.workoutSessionId === projected.sourceSessionId,
-              )
-              .map((item) => (
-                <div key={item.id}>
-                  <strong>Progression ({item.scope})</strong>
-                  {item.coachText.map((text, i) => (
-                    <p key={i}>{text}</p>
-                  ))}
-                  {item.parameters?.paceIncrement && (
-                    <p>
-                      Pace increment: {item.parameters.paceIncrement.value}{" "}
-                      {item.parameters.paceIncrement.unit}
-                    </p>
-                  )}
-                  {item.parameters?.quantityIncrement && (
-                    <p>
-                      Quantity increment:{" "}
-                      {item.parameters.quantityIncrement.value}{" "}
-                      {item.parameters.quantityIncrement.unit}
-                    </p>
-                  )}
-                </div>
-              ))}
-          {projected?.source && sourcePlan && (
-            <p>
-              Plan sources:{" "}
-              {sourcePlan.sources
-                .map((source) =>
-                  source.kind === "authored"
-                    ? "Authored source"
-                    : source.fileName,
-                )
-                .join(", ")}
-            </p>
-          )}
-          {projected?.role === "double" && (
-            <p>
-              Linked to primary session:{" "}
-              {sourcePlan?.weeks
-                .flatMap((week) => week.days)
-                .flatMap((day) => day.sessions)
-                .find((item) => item.id === projected.primarySessionId)
-                ?.title ?? "Unavailable"}
-            </p>
-          )}
           {session.originalDate !== session.scheduledDate && (
             <p>
               Scheduled: {formatDate(session.scheduledDate)} · Original date:{" "}
@@ -362,13 +438,13 @@ function WorkoutCard({
               {formatPrescription(null, projected.originalDuration)}
             </p>
           )}
-          <p>
-            Original instructions: {originalInstructions || "Not available."}
-          </p>
-          {instructionRevision && (
-            <p>
-              Revised instructions: {session.instructions || "Not available."}
-            </p>
+          {hasConfirmedResults && projected?.source?.workout ? (
+            <details>
+              <summary>Original workout details</summary>
+              {planDetails}
+            </details>
+          ) : (
+            planDetails
           )}
           <p>
             Original prescription:{" "}
@@ -378,30 +454,33 @@ function WorkoutCard({
             )}{" "}
             on {formatDate(session.originalDate)}
           </p>
-          {projected?.source && moveSession && !historical && (
-            <div>
-              <label>
-                Move {session.title}{" "}
-                <input
-                  type="date"
-                  value={moveDate}
-                  onChange={(event) => setMoveDate(event.target.value)}
-                />
-              </label>{" "}
-              <button
-                type="button"
-                className="button secondary"
-                disabled={!moveDate || moveDate === session.scheduledDate}
-                onClick={() => {
-                  const error = moveSession(session.id, moveDate);
-                  setMoveMessage(error ?? "Move requested.");
-                }}
-              >
-                Move session
-              </button>
-              {moveMessage && <p role="status">{moveMessage}</p>}
-            </div>
-          )}
+          {projected?.source &&
+            moveSession &&
+            !historical &&
+            !hasConfirmedResults && (
+              <div>
+                <label>
+                  Move {session.title}{" "}
+                  <input
+                    type="date"
+                    value={moveDate}
+                    onChange={(event) => setMoveDate(event.target.value)}
+                  />
+                </label>{" "}
+                <button
+                  type="button"
+                  className="button secondary"
+                  disabled={!moveDate || moveDate === session.scheduledDate}
+                  onClick={() => {
+                    const error = moveSession(session.id, moveDate);
+                    setMoveMessage(error ?? "Move requested.");
+                  }}
+                >
+                  Move session
+                </button>
+                {moveMessage && <p role="status">{moveMessage}</p>}
+              </div>
+            )}
         </div>
       )}
     </section>
@@ -419,6 +498,7 @@ export function TodayDashboard({
 }) {
   const { data, activePlan, activeProjection, moveSession } = useAppData();
   const confirmed = logicalActivityCredits(data.logicalActivities);
+  const shoeNames = new Map(data.shoes.map((shoe) => [shoe.id, shoe.name]));
   const confirmedBySession = new Map<string, LogicalActivityCredit[]>();
   for (const credit of confirmed) {
     if (credit.plannedSessionId === null) continue;
@@ -718,6 +798,7 @@ export function TodayDashboard({
               session={session}
               journal={journalForSession(data, session.id)}
               confirmedActivities={confirmedBySession.get(session.id)}
+              shoeNames={shoeNames}
               autoExpanded={
                 automaticDetail?.before === session.id
                   ? false
@@ -786,6 +867,7 @@ export function TodayDashboard({
               past={selectedDate < today}
               journal={journalForSession(data, session.id)}
               confirmedActivities={confirmedBySession.get(session.id)}
+              shoeNames={shoeNames}
               onOpenActivity={openConfirmedActivity}
               onLog={() => {}}
             />

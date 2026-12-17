@@ -1,9 +1,6 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
-test("renders the active structured plan with keyboard and narrow-window support", async ({
-  page,
-  context,
-}, testInfo) => {
+test.beforeEach(async ({ page, context }) => {
   await context.route("**/*", async (route) => {
     if (new URL(route.request().url()).origin !== "http://127.0.0.1:41739")
       return route.abort();
@@ -23,6 +20,11 @@ test("renders the active structured plan with keyboard and narrow-window support
     )
       throw new Error("Isolated browser environment unavailable");
   });
+});
+
+test("renders the active structured plan with keyboard and narrow-window support", async ({
+  page,
+}, testInfo) => {
   await page.clock.setFixedTime(new Date(2026, 10, 16, 12));
   await page.goto("/e2e/today-fixture.html");
   await expect(
@@ -59,4 +61,87 @@ test("renders the active structured plan with keyboard and narrow-window support
     path: testInfo.outputPath("today-active-narrow-dark.png"),
     fullPage: true,
   });
+});
+
+const desktopViewports = [
+  { width: 1366, height: 768 },
+  { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
+];
+
+async function expectNoPageScroll(page: Page) {
+  expect(
+    await page.evaluate(
+      () => document.scrollingElement!.scrollHeight - window.innerHeight,
+    ),
+  ).toBeLessThanOrEqual(0);
+}
+
+test("fits the normal planned and rest presentations in both themes", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(2026, 10, 16, 12));
+  for (const viewport of desktopViewports) {
+    await page.setViewportSize(viewport);
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.goto("/e2e/today-fixture.html?plan-only&easy");
+      await expect(
+        page.getByRole("heading", { name: "Prescribed easy mileage" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("region", { name: "Week progress" }),
+      ).toBeVisible();
+      await expectNoPageScroll(page);
+
+      await page.goto("/e2e/today-fixture.html?plan-only");
+      await expect(
+        page.getByRole("button", { name: "Expand Synthetic workout" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("region", { name: "Week progress" }),
+      ).toBeVisible();
+      await expectNoPageScroll(page);
+      await page
+        .getByRole("button", { name: /Tuesday, November 17, 2026/ })
+        .click();
+      await expect(
+        page.getByRole("heading", { name: "Rest day" }),
+      ).toBeVisible();
+      await expectNoPageScroll(page);
+    }
+  }
+});
+
+test("fits a completed main workout and its linked double in both themes", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(2026, 10, 16, 12));
+  for (const viewport of desktopViewports) {
+    await page.setViewportSize(viewport);
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.goto("/e2e/today-fixture.html?confirmed");
+      await expect(
+        page.getByRole("button", { name: "Collapse Synthetic workout" }),
+      ).toHaveAttribute("aria-expanded", "true");
+      await expect(
+        page.getByRole("button", {
+          name: "Expand Synthetic optional second run",
+        }),
+      ).toHaveAttribute("aria-expanded", "false");
+      await expect(page.getByText("Synthetic recorded effort.")).toBeVisible();
+      await expect(
+        page.getByRole("region", { name: "Week progress" }),
+      ).toBeVisible();
+      await expectNoPageScroll(page);
+      const original = page.getByText("Original workout details", {
+        exact: true,
+      });
+      await original.press("Enter");
+      await expect(
+        page.getByText(/Recovery after set: 30 s walk then 200 m jog/).first(),
+      ).toBeVisible();
+    }
+  }
 });
