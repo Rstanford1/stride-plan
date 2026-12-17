@@ -61,6 +61,11 @@ Source: `src/screens/TodayDashboard.tsx`, shared `Metric`, `StatusBadge`, `Modal
 | Reference panel    | Shows easy pace, HR, and review-time guidance.                                                  | Definition list with three rows.                               | Static copy                               | Does not use editable settings or current session type.                                                                                             | Not reviewed |
 | Medical disclaimer | Frames observations as non-medical.                                                             | Small muted footer line.                                       | Static copy                               | Very small text.                                                                                                                                    | Not reviewed |
 
+**Unplanned manual logging — Testing.** Today can open manual run entry for a
+selected date, including Rest days. The saved result appears in Other
+activities and opens its History record. Chromium verified the Rest-day flow,
+restart, and History. Installed Windows and owner acceptance remain open.
+
 ## 3. Run result dialog
 
 Source: `src/components/RunEntryWorkflow.tsx` and `src/components/FormControls.tsx`, opened by Today and Plan.

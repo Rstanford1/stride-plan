@@ -9,10 +9,10 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
 ## Current queue
 
-| Work                     | Where to resume                                             | Next decision or criterion                                                                                                                             |
-| ------------------------ | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| I05 portable recovery    | [PR #56](https://github.com/Rstanford1/stride-plan/pull/56) | Verify archive selection, preview cancellation, clean-profile restore, and reopen in the isolated Windows package.                                     |
-| Today confirmed feedback | `codex/today-confirmed-feedback`                            | Verify the current saved feedback and completed dashboard at representative viewport sizes. Owner visual and installed Windows acceptance remain open. |
+| Work                     | Where to resume                                             | Next decision or criterion                                                                                           |
+| ------------------------ | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| I05 portable recovery    | [PR #56](https://github.com/Rstanford1/stride-plan/pull/56) | Verify archive selection, preview cancellation, clean-profile restore, and reopen in the isolated Windows package.   |
+| Unplanned manual logging | `codex/manual-unplanned-activity`                           | Local frontend gate and Chromium passed. Track hosted checks, owner visual review, and installed Windows acceptance. |
 
 Portable ZIP export [#54](https://github.com/Rstanford1/stride-plan/pull/54)
 merged as `4caeb0f`. The restore PR tracks exact-revision Windows evidence and
@@ -32,6 +32,9 @@ Other Activities [#61](https://github.com/Rstanford1/stride-plan/pull/61),
 Advanced Plan Review [#62](https://github.com/Rstanford1/stride-plan/pull/62), and
 Today week progress [#63](https://github.com/Rstanford1/stride-plan/pull/63)
 merged after frontend verification, Chromium, and Windows Rust CI.
+
+Today confirmed feedback [#64](https://github.com/Rstanford1/stride-plan/pull/64)
+merged as `0c88e6b` after frontend verification, Chromium, and Windows Rust CI.
 
 FIT feedback correction [#53](https://github.com/Rstanford1/stride-plan/pull/53)
 merged as `dfed543` after local verification, Chromium, and Windows Rust CI.
