@@ -2000,6 +2000,12 @@ label textarea {
 .f2-card p {
   margin: 10px 0;
 }
+.f2-other-activity-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding-inline-start: var(--space-3);
+}
 .f2-next {
   margin-top: 20px;
 }

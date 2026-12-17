@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -10,6 +11,7 @@ import { TodayDashboard, addDays, weekDates } from "./TodayDashboard";
 import { createSeedSessions } from "../domain/seed";
 import {
   applyConfirmation,
+  type ConfirmationCommand,
   type LogicalActivityState,
 } from "../domain/logical-activity";
 const state = vi.hoisted(() => ({
@@ -91,6 +93,143 @@ describe("Today navigation", () => {
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
     expect(addDays("2026-03-08", 1)).toBe("2026-03-09");
     expect(weekDates("2027-01-01")[0]).toBe("2026-12-28");
+  });
+});
+
+describe("Today after confirmation", () => {
+  const hour = 60 * 60 * 1000;
+
+  function fixture() {
+    const date = "2026-11-04";
+    const time = new Date().toISOString();
+    const easy = createSeedSessions().find(
+      (session) => session.kind === "easy",
+    )!;
+    const main = {
+      ...easy,
+      id: "main",
+      title: "Morning run",
+      scheduledDate: date,
+    };
+    const remaining = {
+      ...easy,
+      id: "remaining",
+      title: "Evening run",
+      scheduledDate: date,
+      status: "moved",
+    };
+    state.data.sessions = [
+      main,
+      { ...easy, id: "rest", kind: "rest", scheduledDate: date },
+      remaining,
+    ];
+    const command: ConfirmationCommand = {
+      commandId: "workout-save",
+      activityId: "workout-result",
+      eventId: "workout-confirmation",
+      expectedRevision: null,
+      assignedDate: date,
+      plannedSessionId: main.id,
+      sources: [
+        {
+          kind: "fit",
+          sourceId: "fit-source:synthetic",
+          activityId: "synthetic-run",
+          sourceHash: "a".repeat(64),
+          occurredAt: time,
+          localDate: date,
+          timezone: null,
+        },
+      ],
+      recorded: {
+        distanceMiles: 4.25,
+        durationSeconds: 2400,
+        averageHr: null,
+        outcome: "completed",
+        note: null,
+        shoeAllocations: [],
+      },
+      duplicateDecisions: [],
+    };
+    const confirmed = applyConfirmation(
+      { activities: [], commands: [] },
+      command,
+      time,
+    );
+    if (confirmed.status !== "confirmed")
+      throw new Error("Synthetic workout was not confirmed.");
+    return { command, time, confirmed: confirmed.state };
+  }
+
+  function showToday() {
+    return render(
+      <TodayDashboard openPlan={vi.fn()} openActivityReview={vi.fn()} />,
+    );
+  }
+
+  it("opens the confirmed workout and changes emphasis after an hour, including after reopen", () => {
+    state.data.logicalActivities = fixture().confirmed;
+    const view = showToday();
+    const day = screen.getByRole("heading", { level: 1 }).textContent;
+    const titles = () =>
+      screen
+        .getAllByRole("heading", { level: 2 })
+        .map((heading) => heading.textContent);
+    const order = titles();
+    const collapsedMorning = () =>
+      screen.getByRole("button", { name: "Expand Morning run" });
+    expect(
+      screen.getByRole("button", { name: "Collapse Morning run" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    act(() => vi.advanceTimersByTime(hour - 1));
+    expect(
+      screen.getByRole("button", { name: "Expand Evening run" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    act(() => vi.advanceTimersByTime(1));
+    expect(collapsedMorning()).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.getByRole("button", { name: "Collapse Evening run" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    expect(titles()).toEqual(order);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(day!);
+    view.unmount();
+    showToday();
+    expect(collapsedMorning()).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Collapse Evening run" }),
+    ).toBeVisible();
+  });
+
+  it("preserves an explicit expansion choice through the deadline", () => {
+    state.data.logicalActivities = fixture().confirmed;
+    showToday();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Collapse Morning run" }),
+    );
+    act(() => vi.advanceTimersByTime(hour));
+    expect(
+      screen.getByRole("button", { name: "Expand Morning run" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Expand Evening run" }),
+    ).toBeVisible();
+  });
+
+  it("does not start the timer for a pending review", () => {
+    const { command, time } = fixture();
+    state.data.logicalActivities = {
+      activities: [],
+      commands: [],
+      pending: [{ id: "pending-fit", command, createdAt: time }],
+    };
+    showToday();
+    act(() => vi.advanceTimersByTime(hour));
+    expect(
+      screen.getByRole("button", { name: "Expand Morning run" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Expand Evening run" }),
+    ).toBeVisible();
   });
 });
 
@@ -225,6 +364,84 @@ describe("Today states", () => {
       }),
     );
     expect(openConfirmedActivity).toHaveBeenLastCalledWith("confirmed-fit");
+  });
+
+  it("shows only confirmed unassociated activities on their assigned date and preserves Rest", () => {
+    const date = "2026-11-04";
+    const time = `${date}T12:00:00Z`;
+    const rest = createSeedSessions().find((item) => item.kind === "rest")!;
+    state.data.sessions = [{ ...rest, scheduledDate: date }];
+    const command: ConfirmationCommand = {
+      commandId: "confirm-other-run",
+      activityId: "other-run",
+      eventId: "other-run-saved",
+      expectedRevision: null,
+      assignedDate: date,
+      plannedSessionId: null,
+      sources: [
+        {
+          kind: "fit",
+          sourceId: "fit-source:synthetic",
+          activityId: "recorded-extra-run",
+          sourceHash: "a".repeat(64),
+          occurredAt: time,
+          localDate: date,
+          timezone: null,
+        },
+      ],
+      recorded: {
+        distanceMiles: 2.5,
+        durationSeconds: 1320,
+        averageHr: null,
+        outcome: "unplanned",
+        note: null,
+        shoeAllocations: [],
+      },
+      duplicateDecisions: [],
+    };
+    const result = applyConfirmation(
+      { activities: [], commands: [] },
+      command,
+      time,
+    );
+    if (result.status !== "confirmed")
+      throw new Error("Synthetic workout was not confirmed.");
+    state.data.logicalActivities = {
+      ...result.state,
+      pending: [
+        {
+          id: "pending-extra-run",
+          createdAt: time,
+          command: {
+            ...command,
+            commandId: "pending",
+            activityId: "pending-run",
+            eventId: "pending-saved",
+            recorded: { ...command.recorded, distanceMiles: 7 },
+          },
+        },
+      ],
+    };
+    const openConfirmedActivity = vi.fn();
+    render(
+      <TodayDashboard
+        openPlan={vi.fn()}
+        openActivityReview={vi.fn()}
+        openConfirmedActivity={openConfirmedActivity}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "Rest day" })).toBeVisible();
+    const other = screen.getByRole("region", { name: "Other activities" });
+    expect(within(other).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(other).getByText("Recorded: 2.50 mi · 22:00")).toBeVisible();
+    fireEvent.click(
+      within(other).getByRole("button", { name: "View other activity" }),
+    );
+    expect(openConfirmedActivity).toHaveBeenCalledWith("other-run");
+    fireEvent.click(screen.getByRole("button", { name: /November 5, 2026/ }));
+    expect(
+      screen.queryByRole("region", { name: "Other activities" }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows rest without failure and distinguishes missing dates", () => {
