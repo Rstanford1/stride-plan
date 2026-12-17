@@ -462,8 +462,18 @@ test("confirms, retries and corrects one manual run without double-crediting sho
   await expect(distance).not.toHaveValue("");
   await distance.fill("4.5");
   await dialog.getByRole("textbox", { name: /^Duration/ }).fill("42:21");
+  await dialog
+    .getByRole("spinbutton", { name: /^Average heart rate/ })
+    .fill("155");
+  await dialog.getByRole("button", { name: /^Easy 4$/ }).click();
   await shoe.selectOption("shoe-daily-trainer");
   await confirm();
+  await expect(page.getByText("155 bpm", { exact: true })).toBeVisible();
+  await expect(page.getByText("4/10", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Daily trainer · 4.50 mi", { exact: true }),
+  ).toBeVisible();
+
   await navigation.getByRole("button", { name: /^Shoes,/ }).click();
   await expect(daily).toContainText("4.5 mi");
   await expect(workout).toContainText("0 mi");
@@ -485,6 +495,12 @@ test("confirms, retries and corrects one manual run without double-crediting sho
   for (const width of [680, 1366]) {
     await page.setViewportSize({ width, height: 768 });
     await navigation.getByRole("button", { name: /^Today,/ }).press("Enter");
+    if (width === 1366) {
+      const scrollRoom = await page.evaluate(
+        () => document.scrollingElement!.scrollHeight - window.innerHeight,
+      );
+      expect(scrollRoom).toBeLessThanOrEqual(0);
+    }
     const viewActivity = page.getByRole("button", {
       name: /^View activity for /,
     });

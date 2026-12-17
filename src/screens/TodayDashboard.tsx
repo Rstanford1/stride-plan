@@ -18,7 +18,10 @@ import {
   logicalSessionStatus,
   type LogicalActivityCredit,
 } from "../domain/logical-activity-accounting";
-import type { LogicalActivityState } from "../domain/logical-activity";
+import type {
+  LogicalActivityState,
+  RecordedValues,
+} from "../domain/logical-activity";
 import type { TrainingPlan } from "../domain/training-plan-contract";
 import type { ProjectedSession } from "../domain/active-plan-projection";
 import {
@@ -97,10 +100,64 @@ function nextWorkoutAttention(
   };
 }
 
+function RecordedFeedback({
+  recorded,
+  shoeNames,
+}: {
+  recorded: RecordedValues;
+  shoeNames: ReadonlyMap<string, string>;
+}) {
+  const effort = recorded.fitReview
+    ? recorded.fitReview.rpe
+    : recorded.manualEntry?.rpe;
+  return (
+    <div className="f2-recorded-feedback">
+      <dl>
+        <div>
+          <dt>Average heart rate</dt>
+          <dd>
+            {recorded.averageHr === null
+              ? "Not recorded"
+              : `${recorded.averageHr} bpm`}
+          </dd>
+        </div>
+        <div>
+          <dt>Effort (RPE)</dt>
+          <dd>{effort == null ? "Not recorded" : `${effort}/10`}</dd>
+        </div>
+        <div>
+          <dt>Shoes</dt>
+          <dd>
+            {recorded.shoeAllocations.length > 0
+              ? recorded.shoeAllocations
+                  .map(
+                    (allocation) =>
+                      `${shoeNames.get(allocation.shoeId) ?? "Historical shoe"} · ${formatRecordedMiles(allocation.distanceMiles)}`,
+                  )
+                  .join(", ")
+              : "Not recorded"}
+          </dd>
+        </div>
+      </dl>
+      {recorded.replacementDescription && (
+        <p>
+          <strong>Workout change</strong> · {recorded.replacementDescription}
+        </p>
+      )}
+      {recorded.note && (
+        <p>
+          <strong>Note</strong> · {recorded.note}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function WorkoutCard({
   session,
   journal,
   confirmedActivities = [],
+  shoeNames,
   past,
   onLog,
   onOpenActivity,
@@ -114,6 +171,7 @@ function WorkoutCard({
   session: PlannedSession;
   journal?: JournalEntry;
   confirmedActivities?: LogicalActivityCredit[];
+  shoeNames: ReadonlyMap<string, string>;
   past: boolean;
   onLog: () => void;
   onOpenActivity?: (id: string) => void;
@@ -221,6 +279,12 @@ function WorkoutCard({
               activity.recorded.durationSeconds,
             )}
           </p>
+          {expanded && (
+            <RecordedFeedback
+              recorded={activity.recorded}
+              shoeNames={shoeNames}
+            />
+          )}
           {onOpenActivity && (
             <button
               type="button"
@@ -415,6 +479,7 @@ export function TodayDashboard({
 }) {
   const { data, activeProjection, moveSession } = useAppData();
   const confirmed = logicalActivityCredits(data.logicalActivities);
+  const shoeNames = new Map(data.shoes.map((shoe) => [shoe.id, shoe.name]));
   const confirmedBySession = new Map<string, LogicalActivityCredit[]>();
   for (const credit of confirmed) {
     if (credit.plannedSessionId === null) continue;
@@ -691,6 +756,7 @@ export function TodayDashboard({
               session={session}
               journal={journalForSession(data, session.id)}
               confirmedActivities={confirmedBySession.get(session.id)}
+              shoeNames={shoeNames}
               autoExpanded={
                 automaticDetail?.before === session.id
                   ? false
@@ -759,6 +825,7 @@ export function TodayDashboard({
               past={selectedDate < today}
               journal={journalForSession(data, session.id)}
               confirmedActivities={confirmedBySession.get(session.id)}
+              shoeNames={shoeNames}
               onOpenActivity={openConfirmedActivity}
               onLog={() => {}}
             />

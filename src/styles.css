@@ -2000,6 +2000,25 @@ label textarea {
 .f2-card p {
   margin: 10px 0;
 }
+.f2-recorded-feedback {
+  overflow-wrap: anywhere;
+}
+.f2-recorded-feedback dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-2) 0;
+}
+.f2-recorded-feedback dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.f2-recorded-feedback dd {
+  margin-inline-start: 0;
+}
+.f2-recorded-feedback p {
+  white-space: pre-wrap;
+}
 .f2-other-activity-list {
   display: grid;
   gap: var(--space-2);

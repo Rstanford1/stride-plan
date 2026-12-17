@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TodayDashboard, addDays, weekDates } from "./TodayDashboard";
-import { createSeedSessions } from "../domain/seed";
+import { createInitialData, createSeedSessions } from "../domain/seed";
 import {
   applyConfirmation,
   type ConfirmationCommand,
@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
     sessions: [] as unknown[],
     journals: [],
     activities: [],
+    shoes: [] as ReturnType<typeof createInitialData>["shoes"],
     logicalActivities: undefined as LogicalActivityState | undefined,
     settings: {},
   },
@@ -32,6 +33,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 10, 4, 12));
   state.data.logicalActivities = undefined;
+  state.data.shoes = createInitialData().shoes;
   state.data.sessions = createSeedSessions().filter(
     (s) => s.scheduledDate === "2026-11-04",
   );
@@ -272,6 +274,10 @@ describe("Today states", () => {
           outcome: "completed",
           note: null,
           shoeAllocations: [],
+          fitReview: {
+            rpe: 6,
+            recordings: [{ activityId: "synthetic-recording", role: "work" }],
+          },
         },
         duplicateDecisions: [],
       },
@@ -308,6 +314,18 @@ describe("Today states", () => {
     expect(link).toHaveFocus();
     fireEvent.click(link);
     expect(openConfirmedActivity).toHaveBeenCalledWith("confirmed-fit");
+    expect(within(card).getByText("6/10")).toBeVisible();
+    expect(
+      within(card).getByText("Average heart rate").nextElementSibling,
+    ).toHaveTextContent("Not recorded");
+    fireEvent.click(
+      within(card).getByRole("button", { name: "Collapse FIT workout" }),
+    );
+    expect(within(card).queryByText("6/10")).not.toBeInTheDocument();
+    expect(within(card).getByText(/Recorded: 4.25 mi/)).toBeVisible();
+    fireEvent.click(
+      within(card).getByRole("button", { name: "Expand FIT workout" }),
+    );
 
     const fit = confirmation.state.activities[0];
     const original = {
@@ -339,6 +357,13 @@ describe("Today states", () => {
               recorded: {
                 ...fit.versions[0].recorded,
                 distanceMiles: original.actualDistanceMiles,
+                averageHr: 153,
+                note: "Steady split.",
+                manualEntry: { ...original, rpe: 4 },
+                fitReview: undefined,
+                shoeAllocations: [
+                  { shoeId: "shoe-daily-trainer", distanceMiles: 1.5 },
+                ],
               },
             },
           ],
@@ -348,6 +373,11 @@ describe("Today states", () => {
     };
     rerender(dashboard());
     expect(within(card).getByText(/Recorded: 1.50 mi/)).toBeVisible();
+    expect(within(card).getByText("153 bpm")).toBeVisible();
+    expect(within(card).getByText("4/10")).toBeVisible();
+    expect(within(card).getByText("Daily trainer · 1.50 mi")).toBeVisible();
+    expect(within(card).getByText(/Steady split/)).toBeVisible();
+
     expect(within(card).getByText(/Recorded: 4.25 mi/)).toBeVisible();
     expect(
       within(card).getByRole("button", { name: "Update entry" }),
