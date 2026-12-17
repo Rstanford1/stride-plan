@@ -36,7 +36,9 @@ $sawWindow = $false
 $sawCandidate = $false
 $sawExpectedTitle = $false
 $sawFilename = $false
-$sawAccept = $false
+$filenameEntered = $false
+$selectedDialogId = $null
+$confirmMatches = @()
 $largestControlTree = 0
 do {
     $roots = $automation::RootElement.FindAll($scope::Children, $process)
@@ -51,34 +53,49 @@ do {
             continue
         }
         $sawCandidate = $true
-        if ($info.Name -cin $title) { $sawExpectedTitle = $true }
+        if ($info.Name -cnotin $title) { continue }
+        $sawExpectedTitle = $true
+        $runtimeId = $window.GetRuntimeId() -join ':'
+        if (-not $runtimeId -or ($selectedDialogId -and $selectedDialogId -ne $runtimeId)) {
+            continue
+        }
         # The native dialog window is owned by the verified process. Windows
         # can expose its child automation nodes through a separate provider.
         $controls = $window.FindAll($scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
         $largestControlTree = [Math]::Max($largestControlTree, $controls.Count)
-        $filename = $controls |
-            Where-Object {
-                $_.Current.IsEnabled -and
-                ($_.Current.AutomationId -in @('1001', '1148') -or $_.Current.Name -match '^File\s*name\b') -and
-                $_.GetCurrentPropertyValue($automation::IsValuePatternAvailableProperty) -eq $true
-            } |
-            Select-Object -First 1
-        $accept = $controls |
-            Where-Object {
-                $_.Current.IsEnabled -and
-                $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and
-                ($_.Current.AutomationId -eq '1' -or $_.Current.Name.Trim('&') -eq $Mode) -and
-                $_.GetCurrentPropertyValue($automation::IsInvokePatternAvailableProperty) -eq $true
-            } |
-            Select-Object -First 1
-        if ($filename) { $sawFilename = $true }
-        if ($accept) { $sawAccept = $true }
-        if ($filename -and $accept) {
+        if (-not $filenameEntered) {
+            $filename = $controls |
+                Where-Object {
+                    $_.Current.IsEnabled -and
+                    ($_.Current.AutomationId -in @('1001', '1148') -or $_.Current.Name -match '^File\s*name\b') -and
+                    $_.GetCurrentPropertyValue($automation::IsValuePatternAvailableProperty) -eq $true
+                } |
+                Select-Object -First 1
+            if (-not $filename) { continue }
+            $sawFilename = $true
             $filename.GetCurrentPattern($pattern).SetValue($ArchivePath)
-            $accept.GetCurrentPattern($invoke).Invoke()
+            $filenameEntered = $true
+            $selectedDialogId = $runtimeId
+            $controls = $window.FindAll($scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+        }
+
+        $confirmButtons = @($controls | Where-Object {
+            $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and
+            ($_.Current.AutomationId -eq '1' -or $_.Current.Name.Trim('&') -eq $Mode)
+        })
+        $confirmMatches = @($confirmButtons | ForEach-Object {
+            [ordered]@{
+                IdMatches = $_.Current.AutomationId -eq '1'
+                NameMatches = $_.Current.Name.Trim('&') -eq $Mode
+                Enabled = $_.Current.IsEnabled
+                InvokeAvailable = $_.GetCurrentPropertyValue($automation::IsInvokePatternAvailableProperty) -eq $true
+            }
+        })
+        if ($confirmButtons.Count -eq 1 -and $confirmMatches[0].Enabled -and $confirmMatches[0].InvokeAvailable) {
+            $confirmButtons[0].GetCurrentPattern($invoke).Invoke()
             return
         }
     }
     Start-Sleep -Milliseconds 200
 } while ([DateTime]::UtcNow -lt $deadline)
-throw "The isolated ${Mode} dialog could not be automated. Process window visible to UI Automation: $sawWindow. Candidate dialog exposed: $sawCandidate. Expected title: $sawExpectedTitle. Largest control tree: $largestControlTree. Filename control: $sawFilename. Confirm control: $sawAccept."
+throw "The isolated ${Mode} dialog could not be automated. Process window visible to UI Automation: $sawWindow. Candidate dialog exposed: $sawCandidate. Expected title: $sawExpectedTitle. Largest control tree: $largestControlTree. Filename control: $sawFilename. Filename entered: $filenameEntered. Confirm matches: $(ConvertTo-Json -InputObject $confirmMatches -Compress)."
