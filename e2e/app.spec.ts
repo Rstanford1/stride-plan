@@ -157,6 +157,49 @@ for (const fixture of ["valid-1.2-40.json", "valid-workout.json"]) {
     await expect(
       page.getByRole("button", { name: "Save as draft" }),
     ).toBeDisabled();
+    if (fixture === "valid-workout.json") {
+      const schedule = page.getByRole("region", { name: "Draft schedule" });
+      await expect(schedule).toBeVisible();
+      const next = schedule.getByRole("button", {
+        name: "Synthetic optional second run",
+      });
+      for (const width of [1366, 680]) {
+        await page.setViewportSize({ width, height: 768 });
+        const current = schedule.getByRole("button", {
+          name: "Synthetic workout",
+          exact: true,
+        });
+        await current.press("Enter");
+        await expect(
+          page.getByText("Workout structure: complete"),
+        ).toBeVisible();
+        await current.press("Tab");
+        await expect(next).toBeFocused();
+        expect(
+          await next.evaluate((element) => element.matches(":focus-visible")),
+        ).toBe(true);
+        await next.press("Enter");
+        const detail = page.getByRole("region", {
+          name: "Synthetic optional second run",
+        });
+        await expect(
+          detail.getByText("Optional 2 mile second run."),
+        ).toBeVisible();
+        const scheduleBox = await schedule.boundingBox();
+        const detailBox = await detail.boundingBox();
+        expect(scheduleBox).not.toBeNull();
+        expect(detailBox).not.toBeNull();
+        if (width > 900) {
+          expect(detailBox!.x).toBeGreaterThan(scheduleBox!.x);
+          expect(
+            scheduleBox!.width / (scheduleBox!.width + detailBox!.width),
+          ).toBeCloseTo(0.4, 1);
+        } else {
+          expect(detailBox!.y).toBeGreaterThan(scheduleBox!.y);
+          expect(detailBox!.width).toBeCloseTo(scheduleBox!.width, 0);
+        }
+      }
+    }
   });
 }
 

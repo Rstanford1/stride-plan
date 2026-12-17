@@ -1,3 +1,4 @@
+import type { Quantity } from "../domain/training-plan-contract";
 import type { PlanQuantity } from "../domain/types";
 
 export function formatMiles(value: number | null): string {
@@ -21,6 +22,13 @@ export function formatMileageRange(
     range,
   );
 }
+export function formatPlanQuantity(value: Quantity | undefined): string {
+  if (!value) return "Not specified";
+  return "value" in value
+    ? `${value.value} ${value.unit}`
+    : `${value.min}–${value.max} ${value.unit}`;
+}
+
 export function formatPrescription(
   miles: number | null,
   quantity?: PlanQuantity,
