@@ -438,7 +438,21 @@ try {
     .click();
   const portableArchive = join(artifacts, "portable-recovery.zip");
   await page.getByRole("button", { name: "Export portable backup" }).click();
-  await chooseBackup("Save", portableArchive);
+  try {
+    await chooseBackup("Save", portableArchive);
+  } catch (error) {
+    const state = await page.evaluate(() => {
+      const root = document.getElementById("root");
+      return {
+        preparingBackup: root?.textContent.includes(
+          "Preparing and verifying the backup",
+        ),
+        errorPresented: Boolean(root?.querySelector('[role="alert"]')),
+      };
+    });
+    console.error("Isolated portable export view", state);
+    throw error;
+  }
   await expect(
     page.getByRole("status").filter({ hasText: "Verified backup saved" }),
   ).toBeVisible({ timeout: 15_000 });

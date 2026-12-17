@@ -26,31 +26,48 @@ $pattern = [System.Windows.Automation.ValuePattern]::Pattern
 $invoke = [System.Windows.Automation.InvokePattern]::Pattern
 $process = [System.Windows.Automation.PropertyCondition]::new($automation::ProcessIdProperty, $AppProcessId)
 $title = if ($Mode -eq 'Save') { @('Export portable backup', 'Save As') } else { @('Choose portable backup', 'Open') }
+$dialogType = [System.Windows.Automation.PropertyCondition]::new(
+    $automation::ControlTypeProperty,
+    [System.Windows.Automation.ControlType]::Window
+)
+$ownedWindow = [System.Windows.Automation.AndCondition]::new($process, $dialogType)
 $deadline = [DateTime]::UtcNow.AddSeconds(25)
+$sawWindow = $false
+$sawCandidate = $false
 do {
-    $window = $automation::RootElement.FindAll($scope::Children, $process) |
-        Where-Object { $_.Current.Name -cin $title } |
-        Select-Object -First 1
-    if ($window) { break }
+    $roots = $automation::RootElement.FindAll($scope::Children, $process)
+    if ($roots.Count -gt 0) { $sawWindow = $true }
+    $windows = foreach ($root in $roots) {
+        $root
+        $root.FindAll($scope::Descendants, $ownedWindow)
+    }
+    foreach ($window in $windows) {
+        $info = $window.Current
+        if ($info.IsOffscreen -or ($info.Name -cnotin $title -and $info.ClassName -ne '#32770')) {
+            continue
+        }
+        $sawCandidate = $true
+        $controls = $window.FindAll($scope::Descendants, $process)
+        $filename = $controls |
+            Where-Object {
+                $_.Current.IsEnabled -and -not $_.Current.IsOffscreen -and
+                $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit -and
+                ($_.Current.AutomationId -eq '1001' -or $_.Current.Name -like 'File name*')
+            } |
+            Select-Object -First 1
+        $accept = $controls |
+            Where-Object {
+                $_.Current.IsEnabled -and -not $_.Current.IsOffscreen -and
+                $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and
+                ($_.Current.AutomationId -eq '1' -or $_.Current.Name -ceq $Mode)
+            } |
+            Select-Object -First 1
+        if ($filename -and $accept) {
+            $filename.GetCurrentPattern($pattern).SetValue($ArchivePath)
+            $accept.GetCurrentPattern($invoke).Invoke()
+            return
+        }
+    }
     Start-Sleep -Milliseconds 200
 } while ([DateTime]::UtcNow -lt $deadline)
-if (-not $window) { throw "The isolated application did not open its $Mode dialog." }
-
-$controls = $window.FindAll($scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
-$filename = $controls |
-    Where-Object {
-        $_.Current.IsEnabled -and -not $_.Current.IsOffscreen -and
-        $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit -and
-        ($_.Current.AutomationId -eq '1001' -or $_.Current.Name -like 'File name*')
-    } |
-    Select-Object -First 1
-$accept = $controls |
-    Where-Object {
-        $_.Current.IsEnabled -and -not $_.Current.IsOffscreen -and
-        $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and
-        ($_.Current.AutomationId -eq '1' -or $_.Current.Name -ceq $Mode)
-    } |
-    Select-Object -First 1
-if (-not $filename -or -not $accept) { throw "The isolated $Mode dialog controls are unavailable." }
-$filename.GetCurrentPattern($pattern).SetValue($ArchivePath)
-$accept.GetCurrentPattern($invoke).Invoke()
+throw "The isolated ${Mode} dialog could not be automated. Process window visible to UI Automation: $sawWindow. Candidate dialog exposed: $sawCandidate."
