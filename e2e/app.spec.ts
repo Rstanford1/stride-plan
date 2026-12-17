@@ -395,10 +395,9 @@ test("confirms, retries and corrects one manual run without double-crediting sho
 
   async function reopen() {
     await navigation.getByRole("button", { name: /^Today,/ }).click();
-    await page
-      .getByRole("button", { name: /^Expand / })
-      .first()
-      .click();
+    await expect(
+      page.getByRole("button", { name: /^Collapse / }).first(),
+    ).toHaveAttribute("aria-expanded", "true");
     await page.getByRole("button", { name: "Update entry" }).click();
   }
 

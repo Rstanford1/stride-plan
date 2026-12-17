@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -92,6 +93,143 @@ describe("Today navigation", () => {
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
     expect(addDays("2026-03-08", 1)).toBe("2026-03-09");
     expect(weekDates("2027-01-01")[0]).toBe("2026-12-28");
+  });
+});
+
+describe("Today after confirmation", () => {
+  const hour = 60 * 60 * 1000;
+
+  function fixture() {
+    const date = "2026-11-04";
+    const time = new Date().toISOString();
+    const easy = createSeedSessions().find(
+      (session) => session.kind === "easy",
+    )!;
+    const main = {
+      ...easy,
+      id: "main",
+      title: "Morning run",
+      scheduledDate: date,
+    };
+    const remaining = {
+      ...easy,
+      id: "remaining",
+      title: "Evening run",
+      scheduledDate: date,
+      status: "moved",
+    };
+    state.data.sessions = [
+      main,
+      { ...easy, id: "rest", kind: "rest", scheduledDate: date },
+      remaining,
+    ];
+    const command: ConfirmationCommand = {
+      commandId: "workout-save",
+      activityId: "workout-result",
+      eventId: "workout-confirmation",
+      expectedRevision: null,
+      assignedDate: date,
+      plannedSessionId: main.id,
+      sources: [
+        {
+          kind: "fit",
+          sourceId: "fit-source:synthetic",
+          activityId: "synthetic-run",
+          sourceHash: "a".repeat(64),
+          occurredAt: time,
+          localDate: date,
+          timezone: null,
+        },
+      ],
+      recorded: {
+        distanceMiles: 4.25,
+        durationSeconds: 2400,
+        averageHr: null,
+        outcome: "completed",
+        note: null,
+        shoeAllocations: [],
+      },
+      duplicateDecisions: [],
+    };
+    const confirmed = applyConfirmation(
+      { activities: [], commands: [] },
+      command,
+      time,
+    );
+    if (confirmed.status !== "confirmed")
+      throw new Error("Synthetic workout was not confirmed.");
+    return { command, time, confirmed: confirmed.state };
+  }
+
+  function showToday() {
+    return render(
+      <TodayDashboard openPlan={vi.fn()} openActivityReview={vi.fn()} />,
+    );
+  }
+
+  it("opens the confirmed workout and changes emphasis after an hour, including after reopen", () => {
+    state.data.logicalActivities = fixture().confirmed;
+    const view = showToday();
+    const day = screen.getByRole("heading", { level: 1 }).textContent;
+    const titles = () =>
+      screen
+        .getAllByRole("heading", { level: 2 })
+        .map((heading) => heading.textContent);
+    const order = titles();
+    const collapsedMorning = () =>
+      screen.getByRole("button", { name: "Expand Morning run" });
+    expect(
+      screen.getByRole("button", { name: "Collapse Morning run" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    act(() => vi.advanceTimersByTime(hour - 1));
+    expect(
+      screen.getByRole("button", { name: "Expand Evening run" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    act(() => vi.advanceTimersByTime(1));
+    expect(collapsedMorning()).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.getByRole("button", { name: "Collapse Evening run" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    expect(titles()).toEqual(order);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(day!);
+    view.unmount();
+    showToday();
+    expect(collapsedMorning()).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Collapse Evening run" }),
+    ).toBeVisible();
+  });
+
+  it("preserves an explicit expansion choice through the deadline", () => {
+    state.data.logicalActivities = fixture().confirmed;
+    showToday();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Collapse Morning run" }),
+    );
+    act(() => vi.advanceTimersByTime(hour));
+    expect(
+      screen.getByRole("button", { name: "Expand Morning run" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Expand Evening run" }),
+    ).toBeVisible();
+  });
+
+  it("does not start the timer for a pending review", () => {
+    const { command, time } = fixture();
+    state.data.logicalActivities = {
+      activities: [],
+      commands: [],
+      pending: [{ id: "pending-fit", command, createdAt: time }],
+    };
+    showToday();
+    act(() => vi.advanceTimersByTime(hour));
+    expect(
+      screen.getByRole("button", { name: "Expand Morning run" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Expand Evening run" }),
+    ).toBeVisible();
   });
 });
 
