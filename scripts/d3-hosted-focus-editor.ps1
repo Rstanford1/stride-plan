@@ -51,6 +51,35 @@ public static class StrideAcceptanceSaveEditor
     [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW", CharSet = CharSet.Unicode)]
     private static extern IntPtr ReadText(IntPtr window, uint message, IntPtr capacity, StringBuilder text, uint flags, uint timeout, out IntPtr result);
 
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetDlgItem(IntPtr dialog, int id);
+
+    public static object ObserveSaveButton(IntPtr dialog, uint processId)
+    {
+        IntPtr button = GetDlgItem(dialog, 1);
+        if (button == IntPtr.Zero) return new { Found = false };
+        uint owner;
+        GetWindowThreadProcessId(button, out owner);
+        var nativeClass = new StringBuilder(64);
+        GetClassName(button, nativeClass, nativeClass.Capacity);
+        var caption = new StringBuilder(64);
+        IntPtr result;
+        bool readCaption = ReadText(button, WmGetText, new IntPtr(caption.Capacity),
+            caption, BoundedSend, SendTimeoutMs, out result) != IntPtr.Zero;
+        return new {
+            Found = true,
+            Handle = button.ToInt64().ToString("X"),
+            DialogChild = IsChild(dialog, button),
+            SameProcess = owner == processId,
+            Class = nativeClass.ToString(),
+            Id = GetDlgCtrlID(button),
+            Visible = IsWindowVisible(button),
+            Enabled = IsWindowEnabled(button),
+            CaptionRead = readCaption,
+            CaptionIsSave = readCaption && String.Equals(caption.ToString().Replace("&", ""), "Save", StringComparison.Ordinal)
+        };
+    }
+
     private const uint BoundedSend = 0x22; // SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT
     private const uint SendTimeoutMs = 500;
     private const uint EmSetSel = 0x00B1;
@@ -292,6 +321,33 @@ do {
             $filenameEntered = $true
             $selectedDialogId = $runtimeId
             $controls = $window.FindAll($scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+        }
+
+        if ($Mode -eq 'Save') {
+            [StrideAcceptanceSaveEditor]::Verify(
+                $dialogHandle, $editorHandle, $AppProcessId, $info.Name, $expectedArchive
+            )
+            $button = [StrideAcceptanceSaveEditor]::ObserveSaveButton($dialogHandle, $AppProcessId)
+            Write-Host "D3 native IDOK observation: $(ConvertTo-Json -InputObject $button -Compress)"
+            $uiaCandidates = @(foreach ($control in $controls) {
+                $properties = $control.Current
+                if ($properties.AutomationId -ceq '1' -or $properties.Name.Trim('&') -ceq 'Save' -or
+                    $properties.ClassName -ceq 'Button') {
+                    [ordered]@{
+                        AutomationId = $properties.AutomationId
+                        Class = $properties.ClassName
+                        ControlType = $properties.ControlType.ProgrammaticName
+                        NameIsSave = $properties.Name.Trim('&') -ceq 'Save'
+                        NativeHandle = '{0:X}' -f $properties.NativeWindowHandle
+                        Enabled = $properties.IsEnabled
+                        Offscreen = $properties.IsOffscreen
+                        Patterns = @($control.GetSupportedPatterns() | ForEach-Object ProgrammaticName)
+                    }
+                }
+            })
+            Write-Host "D3 UI Automation Save observations: $(ConvertTo-Json -InputObject $uiaCandidates -Compress)"
+            Write-Host 'D3 focused Save observation completed without invoking Save.'
+            return
         }
 
         $confirmButtons = @($controls | Where-Object {
