@@ -23,6 +23,7 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $automation = [System.Windows.Automation.AutomationElement]
 $scope = [System.Windows.Automation.TreeScope]
 $pattern = [System.Windows.Automation.ValuePattern]::Pattern
+$editType = [System.Windows.Automation.ControlType]::Edit
 $invoke = [System.Windows.Automation.InvokePattern]::Pattern
 $process = [System.Windows.Automation.PropertyCondition]::new($automation::ProcessIdProperty, $AppProcessId)
 $title = if ($Mode -eq 'Save') { @('Export portable backup', 'Save As') } else { @('Choose portable backup', 'Open') }
@@ -35,7 +36,8 @@ $deadline = [DateTime]::UtcNow.AddSeconds(25)
 $sawWindow = $false
 $sawCandidate = $false
 $sawExpectedTitle = $false
-$sawFilename = $false
+$filenameMatches = @()
+$enteredPattern = $null
 $filenameEntered = $false
 $selectedDialogId = $null
 $confirmMatches = @()
@@ -64,16 +66,44 @@ do {
         $controls = $window.FindAll($scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
         $largestControlTree = [Math]::Max($largestControlTree, $controls.Count)
         if (-not $filenameEntered) {
-            $filename = $controls |
-                Where-Object {
-                    $_.Current.IsEnabled -and
-                    ($_.Current.AutomationId -in @('1001', '1148') -or $_.Current.Name -match '^File\s*name\b') -and
-                    $_.GetCurrentPropertyValue($automation::IsValuePatternAvailableProperty) -eq $true
-                } |
-                Select-Object -First 1
-            if (-not $filename) { continue }
-            $sawFilename = $true
-            $filename.GetCurrentPattern($pattern).SetValue($ArchivePath)
+            $editable = @()
+            $filenameMatches = @(foreach ($control in $controls) {
+                $properties = $control.Current
+                if ($properties.AutomationId -notin @('1001', '1148') -and $properties.Name -notmatch '^File\s*name\b') {
+                    continue
+                }
+                $valuePattern = $null
+                $hasValuePattern = $control.TryGetCurrentPattern($pattern, [ref]$valuePattern)
+                $readOnly = if ($hasValuePattern) { $valuePattern.Current.IsReadOnly } else { $null }
+                [ordered]@{
+                    AutomationId = $properties.AutomationId
+                    ControlType = $properties.ControlType.ProgrammaticName
+                    ClassName = $properties.ClassName
+                    NameMatches = $properties.Name -match '^File\s*name\b'
+                    Enabled = $properties.IsEnabled
+                    Offscreen = $properties.IsOffscreen
+                    Patterns = @($control.GetSupportedPatterns() | ForEach-Object { $_.ProgrammaticName })
+                    ReadOnly = $readOnly
+                }
+                if ($properties.IsEnabled -and $hasValuePattern -and -not $readOnly) {
+                    $rank = if ($properties.ControlType -eq $editType) {
+                        if ($properties.AutomationId -eq '1001') { 0 } else { 1 }
+                    } else { 2 }
+                    $editable += [pscustomobject]@{ Rank = $rank; Pattern = $valuePattern }
+                }
+            })
+            $preferred = @($editable | Group-Object Rank | Sort-Object { [int]$_.Name } | Select-Object -First 1)
+            if ($preferred.Count -ne 1 -or $preferred[0].Count -ne 1) { continue }
+            $enteredPattern = $preferred[0].Group[0].Pattern
+            if ($enteredPattern.Current.IsReadOnly) { continue }
+            try {
+                $enteredPattern.SetValue($expectedArchive)
+            } catch {
+                throw "The isolated filename could not be set. Failure: $($_.Exception.GetBaseException().GetType().Name). Filename matches: $(ConvertTo-Json -InputObject $filenameMatches -Compress)."
+            }
+            if (-not [string]::Equals($enteredPattern.Current.Value, $expectedArchive, [StringComparison]::OrdinalIgnoreCase)) {
+                throw "The isolated filename did not read back as the expected path. Filename matches: $(ConvertTo-Json -InputObject $filenameMatches -Compress)."
+            }
             $filenameEntered = $true
             $selectedDialogId = $runtimeId
             $controls = $window.FindAll($scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
@@ -92,10 +122,13 @@ do {
             }
         })
         if ($confirmButtons.Count -eq 1 -and $confirmMatches[0].Enabled -and $confirmMatches[0].InvokeAvailable) {
+            if (-not [string]::Equals($enteredPattern.Current.Value, $expectedArchive, [StringComparison]::OrdinalIgnoreCase)) {
+                throw "The isolated filename changed before confirmation. Filename matches: $(ConvertTo-Json -InputObject $filenameMatches -Compress)."
+            }
             $confirmButtons[0].GetCurrentPattern($invoke).Invoke()
             return
         }
     }
     Start-Sleep -Milliseconds 200
 } while ([DateTime]::UtcNow -lt $deadline)
-throw "The isolated ${Mode} dialog could not be automated. Process window visible to UI Automation: $sawWindow. Candidate dialog exposed: $sawCandidate. Expected title: $sawExpectedTitle. Largest control tree: $largestControlTree. Filename control: $sawFilename. Filename entered: $filenameEntered. Confirm matches: $(ConvertTo-Json -InputObject $confirmMatches -Compress)."
+throw "The isolated ${Mode} dialog could not be automated. Process window visible to UI Automation: $sawWindow. Candidate dialog exposed: $sawCandidate. Expected title: $sawExpectedTitle. Largest control tree: $largestControlTree. Filename matches: $(ConvertTo-Json -InputObject $filenameMatches -Compress). Filename entered: $filenameEntered. Confirm matches: $(ConvertTo-Json -InputObject $confirmMatches -Compress)."
