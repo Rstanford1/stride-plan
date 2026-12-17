@@ -30,13 +30,15 @@ function renderWorkflow(
   onSaved = vi.fn(),
   repository?: AppRepository,
   pendingId?: string,
-  plannedSession = session,
+  plannedSession: typeof session | null = session,
 ) {
   render(
     <AppProvider repository={repository}>
       <ReadyGate>
         <RunEntryWorkflow
-          session={plannedSession}
+          {...(plannedSession
+            ? { session: plannedSession }
+            : { unplannedDate: session.scheduledDate })}
           onSaved={onSaved}
           onCancel={vi.fn()}
           pendingId={pendingId}
@@ -410,61 +412,83 @@ describe("manual run entry workflow", () => {
     expect(activity.versions[1].recorded.note).toBe("New note");
     expect(activity.confirmed.confirmedAt).toBe("2026-11-24T12:00:00Z");
   });
-  it("reopens a review-later manual entry without crediting it until confirmed", async () => {
-    const data = createInitialData();
-    data.journals.push({
-      id: "older-unplanned",
-      date: session.scheduledDate,
-      actualDistanceMiles: 3,
-      updatedAt: "2026-11-24T12:00:00Z",
-    });
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    const saved = renderWorkflow();
-    fireEvent.click(await screen.findByRole("tab", { name: "Enter manually" }));
-    fireEvent.change(
-      screen.getByRole("spinbutton", { name: /Actual distance/ }),
-      { target: { value: "4" } },
-    );
-    fireEvent.change(screen.getByRole("textbox", { name: /^Duration/ }), {
-      target: { value: "40:00" },
-    });
-    fireEvent.change(screen.getByRole("textbox", { name: /^Note/ }), {
-      target: { value: "Keep this draft" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Review entry" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
-    const decision = await screen.findByRole("combobox", {
-      name: /Manual journal/,
-    });
-    fireEvent.change(decision, { target: { value: "review-later" } });
-    fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      /Saved for review later/,
-    );
-    expect(saved).not.toHaveBeenCalled();
-    let stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY)!);
-    expect(stored.logicalActivities.activities).toHaveLength(0);
-    expect(stored.logicalActivities.pending).toHaveLength(1);
-    cleanup();
-    const confirmed = renderWorkflow(
-      vi.fn(),
-      undefined,
-      stored.logicalActivities.pending[0].id,
-    );
-    fireEvent.click(await screen.findByRole("tab", { name: "Enter manually" }));
-    expect(screen.getByRole("textbox", { name: /^Note/ })).toHaveValue(
-      "Keep this draft",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Review entry" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
-    fireEvent.change(
-      await screen.findByRole("combobox", { name: /Manual journal/ }),
-      { target: { value: "keep-both" } },
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
-    await waitFor(() => expect(confirmed).toHaveBeenCalledOnce());
-    stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY)!);
-    expect(stored.logicalActivities.pending).toHaveLength(0);
-    expect(stored.logicalActivities.activities).toHaveLength(1);
-  });
+  it.each([
+    ["planned", session],
+    ["unplanned", null],
+  ] as const)(
+    "reopens a review-later %s entry without crediting it until confirmed",
+    async (_label, plannedSession) => {
+      const data = createInitialData();
+      data.journals.push({
+        id: "older-unplanned",
+        date: session.scheduledDate,
+        actualDistanceMiles: 3,
+        updatedAt: "2026-11-24T12:00:00Z",
+      });
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      const saved = renderWorkflow(
+        vi.fn(),
+        undefined,
+        undefined,
+        plannedSession,
+      );
+      if (plannedSession)
+        fireEvent.click(
+          await screen.findByRole("tab", { name: "Enter manually" }),
+        );
+      fireEvent.change(
+        await screen.findByRole("spinbutton", { name: /Actual distance/ }),
+        { target: { value: "4" } },
+      );
+      fireEvent.change(screen.getByRole("textbox", { name: /^Duration/ }), {
+        target: { value: "40:00" },
+      });
+      fireEvent.change(screen.getByRole("textbox", { name: /^Note/ }), {
+        target: { value: "Keep this draft" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Review entry" }));
+      fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
+      const decision = await screen.findByRole("combobox", {
+        name: /Manual journal/,
+      });
+      fireEvent.change(decision, { target: { value: "review-later" } });
+      fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        /Saved for review later/,
+      );
+      expect(saved).not.toHaveBeenCalled();
+      let stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY)!);
+      expect(stored.logicalActivities.activities).toHaveLength(0);
+      expect(stored.logicalActivities.pending).toHaveLength(1);
+      cleanup();
+      const confirmed = renderWorkflow(
+        vi.fn(),
+        undefined,
+        stored.logicalActivities.pending[0].id,
+        plannedSession,
+      );
+      if (plannedSession)
+        fireEvent.click(
+          await screen.findByRole("tab", { name: "Enter manually" }),
+        );
+      expect(await screen.findByRole("textbox", { name: /^Note/ })).toHaveValue(
+        "Keep this draft",
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Review entry" }));
+      fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
+      fireEvent.change(
+        await screen.findByRole("combobox", { name: /Manual journal/ }),
+        { target: { value: "keep-both" } },
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
+      await waitFor(() => expect(confirmed).toHaveBeenCalledOnce());
+      stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY)!);
+      expect(stored.logicalActivities.pending).toHaveLength(0);
+      expect(stored.logicalActivities.activities).toHaveLength(1);
+      expect(stored.logicalActivities.activities[0].versions[0]).toMatchObject({
+        plannedSessionId: plannedSession?.id ?? null,
+        recorded: { outcome: plannedSession ? "completed" : "unplanned" },
+      });
+    },
+  );
 });

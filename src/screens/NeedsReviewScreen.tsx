@@ -1,14 +1,13 @@
 import { useRef, useState } from "react";
 import { FitReviewMatch } from "../components/FitReviewMatch";
 import { Modal } from "../components/Modal";
-import { RunEntryWorkflow } from "../components/RunEntryWorkflow";
+import {
+  RunEntryWorkflow,
+  type RunEntryAssignment,
+} from "../components/RunEntryWorkflow";
 import { useAppData } from "../data/app-context";
 import { logicalActivityCredits } from "../domain/logical-activity-accounting";
-import type {
-  AppData,
-  FitSourceActivity,
-  PlannedSession,
-} from "../domain/types";
+import type { AppData, FitSourceActivity } from "../domain/types";
 import {
   formatDate,
   formatDuration,
@@ -24,7 +23,7 @@ type ReviewItem = {
   distanceMiles: number | null;
   durationSeconds?: number;
   recording?: FitSourceActivity;
-  manual?: { pendingId: string; session: PlannedSession };
+  manual?: { pendingId: string } & RunEntryAssignment;
 };
 
 function reviewItems(data: AppData): ReviewItem[] {
@@ -47,10 +46,13 @@ function reviewItems(data: AppData): ReviewItem[] {
     for (const source of command.sources) {
       if (source.kind === "fit") representedFit.add(source.activityId);
     }
-    const manual =
-      session && command.sources.some((source) => source.kind === "manual")
+    const manual = command.sources.some((source) => source.kind === "manual")
+      ? session
         ? { pendingId: id, session }
-        : undefined;
+        : command.plannedSessionId === null
+          ? { pendingId: id, unplannedDate: command.assignedDate }
+          : undefined
+      : undefined;
     return {
       id: `pending:${id}`,
       date: command.assignedDate,
@@ -220,8 +222,7 @@ export function NeedsReviewScreen({
       {open && (
         <Modal title="Review deferred run" onClose={() => setOpen(undefined)}>
           <RunEntryWorkflow
-            session={open.session}
-            pendingId={open.pendingId}
+            {...open}
             initialMethod="manual"
             onCancel={() => setOpen(undefined)}
             onSaved={() => setOpen(undefined)}

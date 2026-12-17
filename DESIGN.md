@@ -929,6 +929,7 @@ does not establish packaged WebView2/SQL-plugin acceptance. A3 is not Complete.
 ### Run-entry workflow
 
 - Today and Training open ordinary run entry on the manual tab. The FIT tab uses the same import and preservation workflow as Settings. After importing a batch, the user can open its first new recording in Needs Review. Imports stay pending until separately confirmed.
+- **Log unplanned run** records an activity on the selected Today date without attaching it to a planned session. It uses the same review, durable save, and deferred duplicate review as planned manual logging. The result appears under Other activities and leaves Rest and planned workout outcomes intact.
 - Manual entry preserves the original prescription and records actual results separately. Outcomes are Completed, Modified, or Skipped; Modified requires a plain-language explanation.
 - Actual distance starts blank for a new result. **Use planned distance** explicitly copies a single current prescription into the editable actual-distance field. Ranges and missing distances stay separate from the actual.
 - Distance and average HR are optional validated numeric values. Time may be entered as duration or average pace. Ambiguous one/two-part durations expose a compact interpretation selector; unambiguous h:mm:ss displays the same control geometry without a misleading arrow.

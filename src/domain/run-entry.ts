@@ -122,11 +122,11 @@ export function formatDuration(seconds: number): string {
 }
 
 export function validateRunEntry(
-  session: PlannedSession,
+  session: PlannedSession | undefined,
   draft: RunEntryDraft,
 ): Record<string, string> {
   const errors: Record<string, string> = {};
-  if (session.kind === "rest" && draft.status === "completed")
+  if (session?.kind === "rest" && draft.status === "completed")
     errors.status = "Rest days cannot be recorded as completed planned runs.";
   if (draft.status === "modified" && !draft.modification.trim())
     errors.modification = "Describe what changed from the original plan.";
