@@ -1,5 +1,5 @@
 import type { TrainingPlan } from "../domain/training-plan-contract";
-import type { Quantity } from "../../.generated/training-plan";
+import { formatPlanQuantity } from "../utils/format";
 const labels: Record<string, string> = {
   "fixed-date": "Fixed date",
   "movable-within-week": "Movable within this week",
@@ -7,12 +7,6 @@ const labels: Record<string, string> = {
   supporting: "Supporting",
   unspecified: "Not specified",
 };
-function quantity(value: Quantity | undefined) {
-  if (!value) return "Not specified";
-  return "value" in value
-    ? `${value.value} ${value.unit}`
-    : `${value.min}–${value.max} ${value.unit}`;
-}
 export function PlanContractPreview({ plan }: { plan: TrainingPlan }) {
   const extended = plan.schemaVersion === "1.2" ? plan : undefined;
   function basis(path: string) {
@@ -44,7 +38,7 @@ export function PlanContractPreview({ plan }: { plan: TrainingPlan }) {
           </h4>
           <p>
             Total mileage target:{" "}
-            {quantity(extended?.weeks[wi].totalMileageTarget)}
+            {formatPlanQuantity(extended?.weeks[wi].totalMileageTarget)}
             {extended?.weeks[wi].totalMileageTarget
               ? ` · ${basis(`/weeks/${wi}/totalMileageTarget`)}`
               : ""}

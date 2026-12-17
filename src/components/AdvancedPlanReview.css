@@ -1,0 +1,57 @@
+.plan-review-warning-action {
+  display: block;
+}
+.plan-review-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--space-4);
+  margin-block: var(--space-3);
+}
+.plan-review-workspace > section {
+  min-width: 0;
+}
+.plan-review-workspace h4 {
+  margin-top: 0;
+}
+.plan-review-schedule {
+  border-collapse: collapse;
+  width: 100%;
+}
+.plan-review-schedule th,
+.plan-review-schedule td {
+  text-align: left;
+  vertical-align: top;
+  padding: var(--space-1);
+  border-bottom: 1px solid var(--line);
+}
+.plan-review-schedule button {
+  display: block;
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  padding: var(--space-1);
+  overflow-wrap: anywhere;
+}
+.plan-review-schedule button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.plan-review-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.plan-review-facts dd {
+  margin-inline-start: 0;
+}
+.plan-review-coach {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .plan-review-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
