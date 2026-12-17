@@ -232,8 +232,77 @@ function WorkoutCard({
         )}
       </section>
     );
+  const planDetails = expanded ? (
+    <>
+      {projected?.source?.workout && (
+        <StructuredWorkout
+          workout={projected.source.workout}
+          references={sourcePlan?.paceReferences}
+        />
+      )}
+      {projected?.sourcePlanId && (
+        <p>
+          Source plan: {projected.sourcePlanId} · version{" "}
+          {projected.sourceVersionId}
+        </p>
+      )}
+      {projected?.source &&
+        sourcePlan?.progressions
+          .filter((item) => item.workoutSessionId === projected.sourceSessionId)
+          .map((item) => (
+            <div key={item.id}>
+              <strong>Progression ({item.scope})</strong>
+              {item.coachText.map((text, i) => (
+                <p key={i}>{text}</p>
+              ))}
+              {item.parameters?.paceIncrement && (
+                <p>
+                  Pace increment: {item.parameters.paceIncrement.value}{" "}
+                  {item.parameters.paceIncrement.unit}
+                </p>
+              )}
+              {item.parameters?.quantityIncrement && (
+                <p>
+                  Quantity increment: {item.parameters.quantityIncrement.value}{" "}
+                  {item.parameters.quantityIncrement.unit}
+                </p>
+              )}
+            </div>
+          ))}
+      {projected?.source && sourcePlan && (
+        <p>
+          Plan sources:{" "}
+          {sourcePlan.sources
+            .map((source) =>
+              source.kind === "authored" ? "Authored source" : source.fileName,
+            )
+            .join(", ")}
+        </p>
+      )}
+      {projected?.role === "double" && (
+        <p>
+          Linked to primary session:{" "}
+          {sourcePlan?.weeks
+            .flatMap((week) => week.days)
+            .flatMap((day) => day.sessions)
+            .find((item) => item.id === projected.primarySessionId)?.title ??
+            "Unavailable"}
+        </p>
+      )}
+      <p>Original instructions: {originalInstructions || "Not available."}</p>
+      {instructionRevision && (
+        <p>Revised instructions: {session.instructions || "Not available."}</p>
+      )}
+    </>
+  ) : null;
   return (
-    <section className="primary-panel f2-card">
+    <section
+      className={
+        projected?.role === "double" && !expanded && !hasConfirmedResults
+          ? "primary-panel f2-card f2-linked-collapsed"
+          : "primary-panel f2-card"
+      }
+    >
       <div className="session-heading">
         <div>
           <span className="session-kind">
@@ -270,7 +339,7 @@ function WorkoutCard({
           <StatusBadge status={session.status} />
         )}
       </div>
-      <p>
+      <p className="f2-workout-prescription">
         <strong>
           {session.plannedDistanceMiles === null && !session.plannedDistance
             ? "Distance not prescribed"
@@ -281,7 +350,7 @@ function WorkoutCard({
         </strong>
         {session.guidance && <> · {session.guidance}</>}
       </p>
-      {projected?.source?.workout && (
+      {!hasConfirmedResults && projected?.source?.workout && (
         <StructuredWorkoutSummary
           workout={projected.source.workout}
           references={sourcePlan?.paceReferences}
@@ -354,66 +423,6 @@ function WorkoutCard({
           onFocusCapture={onManualDetail}
           onPointerDownCapture={onManualDetail}
         >
-          {projected?.source?.workout && (
-            <StructuredWorkout
-              workout={projected.source.workout}
-              references={sourcePlan?.paceReferences}
-            />
-          )}
-          {projected?.sourcePlanId && (
-            <p>
-              Source plan: {projected.sourcePlanId} · version{" "}
-              {projected.sourceVersionId}
-            </p>
-          )}
-          {projected?.source &&
-            sourcePlan?.progressions
-              .filter(
-                (item) => item.workoutSessionId === projected.sourceSessionId,
-              )
-              .map((item) => (
-                <div key={item.id}>
-                  <strong>Progression ({item.scope})</strong>
-                  {item.coachText.map((text, i) => (
-                    <p key={i}>{text}</p>
-                  ))}
-                  {item.parameters?.paceIncrement && (
-                    <p>
-                      Pace increment: {item.parameters.paceIncrement.value}{" "}
-                      {item.parameters.paceIncrement.unit}
-                    </p>
-                  )}
-                  {item.parameters?.quantityIncrement && (
-                    <p>
-                      Quantity increment:{" "}
-                      {item.parameters.quantityIncrement.value}{" "}
-                      {item.parameters.quantityIncrement.unit}
-                    </p>
-                  )}
-                </div>
-              ))}
-          {projected?.source && sourcePlan && (
-            <p>
-              Plan sources:{" "}
-              {sourcePlan.sources
-                .map((source) =>
-                  source.kind === "authored"
-                    ? "Authored source"
-                    : source.fileName,
-                )
-                .join(", ")}
-            </p>
-          )}
-          {projected?.role === "double" && (
-            <p>
-              Linked to primary session:{" "}
-              {sourcePlan?.weeks
-                .flatMap((week) => week.days)
-                .flatMap((day) => day.sessions)
-                .find((item) => item.id === projected.primarySessionId)
-                ?.title ?? "Unavailable"}
-            </p>
-          )}
           {session.originalDate !== session.scheduledDate && (
             <p>
               Scheduled: {formatDate(session.scheduledDate)} · Original date:{" "}
@@ -426,13 +435,13 @@ function WorkoutCard({
               {formatPrescription(null, projected.originalDuration)}
             </p>
           )}
-          <p>
-            Original instructions: {originalInstructions || "Not available."}
-          </p>
-          {instructionRevision && (
-            <p>
-              Revised instructions: {session.instructions || "Not available."}
-            </p>
+          {hasConfirmedResults && projected?.source?.workout ? (
+            <details>
+              <summary>Original workout details</summary>
+              {planDetails}
+            </details>
+          ) : (
+            planDetails
           )}
           <p>
             Original prescription:{" "}
@@ -442,30 +451,33 @@ function WorkoutCard({
             )}{" "}
             on {formatDate(session.originalDate)}
           </p>
-          {projected?.source && moveSession && !historical && (
-            <div>
-              <label>
-                Move {session.title}{" "}
-                <input
-                  type="date"
-                  value={moveDate}
-                  onChange={(event) => setMoveDate(event.target.value)}
-                />
-              </label>{" "}
-              <button
-                type="button"
-                className="button secondary"
-                disabled={!moveDate || moveDate === session.scheduledDate}
-                onClick={() => {
-                  const error = moveSession(session.id, moveDate);
-                  setMoveMessage(error ?? "Move requested.");
-                }}
-              >
-                Move session
-              </button>
-              {moveMessage && <p role="status">{moveMessage}</p>}
-            </div>
-          )}
+          {projected?.source &&
+            moveSession &&
+            !historical &&
+            !hasConfirmedResults && (
+              <div>
+                <label>
+                  Move {session.title}{" "}
+                  <input
+                    type="date"
+                    value={moveDate}
+                    onChange={(event) => setMoveDate(event.target.value)}
+                  />
+                </label>{" "}
+                <button
+                  type="button"
+                  className="button secondary"
+                  disabled={!moveDate || moveDate === session.scheduledDate}
+                  onClick={() => {
+                    const error = moveSession(session.id, moveDate);
+                    setMoveMessage(error ?? "Move requested.");
+                  }}
+                >
+                  Move session
+                </button>
+                {moveMessage && <p role="status">{moveMessage}</p>}
+              </div>
+            )}
         </div>
       )}
     </section>
