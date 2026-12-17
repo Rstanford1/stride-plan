@@ -38,6 +38,29 @@ export function logicalActivityCredits(
   });
 }
 
+/** Recorded values are associated by their assigned date, once per current credit. */
+export function confirmedMileageWithin(
+  credits: LogicalActivityCredit[],
+  start: string,
+  end: string,
+): { miles: number | null; missingDistance: number } {
+  let miles = 0;
+  let knownDistance = 0;
+  let missingDistance = 0;
+  for (const credit of credits) {
+    if (credit.assignedDate < start || credit.assignedDate > end) continue;
+    if (credit.recorded.distanceMiles === null) missingDistance += 1;
+    else {
+      knownDistance += 1;
+      miles += credit.recorded.distanceMiles;
+    }
+  }
+  return {
+    miles: knownDistance === 0 && missingDistance > 0 ? null : miles,
+    missingDistance,
+  };
+}
+
 /** Raw allocations only; existing shoe balances need separately verified attribution. */
 export function logicalShoeCredits(
   state: LogicalActivityState | undefined,
