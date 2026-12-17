@@ -366,6 +366,84 @@ describe("Today states", () => {
     expect(openConfirmedActivity).toHaveBeenLastCalledWith("confirmed-fit");
   });
 
+  it("shows only confirmed unassociated activities on their assigned date and preserves Rest", () => {
+    const date = "2026-11-04";
+    const time = `${date}T12:00:00Z`;
+    const rest = createSeedSessions().find((item) => item.kind === "rest")!;
+    state.data.sessions = [{ ...rest, scheduledDate: date }];
+    const command: ConfirmationCommand = {
+      commandId: "confirm-other-run",
+      activityId: "other-run",
+      eventId: "other-run-saved",
+      expectedRevision: null,
+      assignedDate: date,
+      plannedSessionId: null,
+      sources: [
+        {
+          kind: "fit",
+          sourceId: "fit-source:synthetic",
+          activityId: "recorded-extra-run",
+          sourceHash: "a".repeat(64),
+          occurredAt: time,
+          localDate: date,
+          timezone: null,
+        },
+      ],
+      recorded: {
+        distanceMiles: 2.5,
+        durationSeconds: 1320,
+        averageHr: null,
+        outcome: "unplanned",
+        note: null,
+        shoeAllocations: [],
+      },
+      duplicateDecisions: [],
+    };
+    const result = applyConfirmation(
+      { activities: [], commands: [] },
+      command,
+      time,
+    );
+    if (result.status !== "confirmed")
+      throw new Error("Synthetic workout was not confirmed.");
+    state.data.logicalActivities = {
+      ...result.state,
+      pending: [
+        {
+          id: "pending-extra-run",
+          createdAt: time,
+          command: {
+            ...command,
+            commandId: "pending",
+            activityId: "pending-run",
+            eventId: "pending-saved",
+            recorded: { ...command.recorded, distanceMiles: 7 },
+          },
+        },
+      ],
+    };
+    const openConfirmedActivity = vi.fn();
+    render(
+      <TodayDashboard
+        openPlan={vi.fn()}
+        openActivityReview={vi.fn()}
+        openConfirmedActivity={openConfirmedActivity}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "Rest day" })).toBeVisible();
+    const other = screen.getByRole("region", { name: "Other activities" });
+    expect(within(other).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(other).getByText("Recorded: 2.50 mi · 22:00")).toBeVisible();
+    fireEvent.click(
+      within(other).getByRole("button", { name: "View other activity" }),
+    );
+    expect(openConfirmedActivity).toHaveBeenCalledWith("other-run");
+    fireEvent.click(screen.getByRole("button", { name: /November 5, 2026/ }));
+    expect(
+      screen.queryByRole("region", { name: "Other activities" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("shows rest without failure and distinguishes missing dates", () => {
     const rest = createSeedSessions().find((s) => s.kind === "rest")!;
     state.data.sessions = [{ ...rest, scheduledDate: "2026-11-04" }];
