@@ -2025,6 +2025,20 @@ label textarea {
   margin: var(--space-2) 0 0;
   padding-inline-start: var(--space-3);
 }
+.f2-week-progress {
+  margin-top: var(--space-2);
+}
+.f2-week-progress .section-heading {
+  margin-bottom: var(--space-2);
+}
+.f2-week-progress .metrics-row {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+@media (max-width: 800px) {
+  .f2-week-progress .metrics-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 .f2-next {
   margin-top: 20px;
 }

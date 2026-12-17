@@ -473,6 +473,11 @@ test("confirms, retries and corrects one manual run without double-crediting sho
   await expect(
     page.getByText("Daily trainer · 4.50 mi", { exact: true }),
   ).toBeVisible();
+  const weeklyProgress = page.getByRole("region", { name: "Week progress" });
+  await expect(weeklyProgress.getByText("Confirmed mileage")).toBeVisible();
+  await expect(
+    weeklyProgress.getByText("4.5 mi", { exact: true }),
+  ).toBeVisible();
 
   await navigation.getByRole("button", { name: /^Shoes,/ }).click();
   await expect(daily).toContainText("4.5 mi");
@@ -492,10 +497,15 @@ test("confirms, retries and corrects one manual run without double-crediting sho
   await expect(daily).toContainText("0 mi");
   await expect(workout).toContainText("4.5 mi");
 
-  for (const width of [680, 1366]) {
-    await page.setViewportSize({ width, height: 768 });
+  for (const [width, height] of [
+    [680, 768],
+    [1366, 768],
+    [1440, 900],
+    [1920, 1080],
+  ]) {
+    await page.setViewportSize({ width, height });
     await navigation.getByRole("button", { name: /^Today,/ }).press("Enter");
-    if (width === 1366) {
+    if (width >= 1366) {
       const scrollRoom = await page.evaluate(
         () => document.scrollingElement!.scrollHeight - window.innerHeight,
       );

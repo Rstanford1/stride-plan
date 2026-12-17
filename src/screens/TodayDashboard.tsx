@@ -12,6 +12,7 @@ import { useLocalDate } from "../utils/use-local-date";
 import { Modal } from "../components/Modal";
 import { RunEntryWorkflow } from "../components/RunEntryWorkflow";
 import { StatusBadge } from "../components/StatusBadge";
+import { TodayWeekProgress } from "../components/TodayWeekProgress";
 import {
   journalForSession,
   logicalActivityCredits,
@@ -477,7 +478,7 @@ export function TodayDashboard({
   openPlan: () => void;
   openConfirmedActivity?: (id: string) => void;
 }) {
-  const { data, activeProjection, moveSession } = useAppData();
+  const { data, activePlan, activeProjection, moveSession } = useAppData();
   const confirmed = logicalActivityCredits(data.logicalActivities);
   const shoeNames = new Map(data.shoes.map((shoe) => [shoe.id, shoe.name]));
   const confirmedBySession = new Map<string, LogicalActivityCredit[]>();
@@ -488,7 +489,8 @@ export function TodayDashboard({
     else confirmedBySession.set(credit.plannedSessionId, [credit]);
   }
   const sourceDays = activeProjection?.days ?? [];
-  const today = isoDate(useLocalDate());
+  const localDate = useLocalDate();
+  const today = isoDate(localDate);
   const [selectedDate, setSelectedDate] = useState(today);
   const [displayedWeek, setDisplayedWeek] = useState(today);
   const [editing, setEditing] = useState<PlannedSession | null>(null);
@@ -629,6 +631,15 @@ export function TodayDashboard({
         : [];
     });
   const sourceDay = sourceDays.find((day) => day.originalDate === selectedDate);
+  const sourceWeek =
+    !activePlan || selectedDate >= activePlan.effectiveDate
+      ? activeProjection?.sourcePlan?.weeks.find(
+          (week) =>
+            selectedDate >= week.startDate && selectedDate <= week.endDate,
+        )
+      : undefined;
+  const selectedWeek = weekDates(selectedDate);
+
   const next = visibleSessions
     .filter(
       (item) =>
@@ -741,7 +752,7 @@ export function TodayDashboard({
           );
         })}
       </nav>
-      <div className="f2-cards">
+      <section className="f2-cards" aria-label="Daily plan">
         {sessions.length > 0 && sourceDay && sourceDay.kind !== "training" && (
           <p className="f2-source-day-note">
             The source classifies this date as{" "}
@@ -812,7 +823,7 @@ export function TodayDashboard({
             </button>
           </section>
         )}
-      </div>
+      </section>
       {historical.length > 0 && (
         <section aria-label="Historical sessions">
           <h2>Historical sessions</h2>
@@ -870,6 +881,14 @@ export function TodayDashboard({
           </ul>
         </section>
       )}
+      <TodayWeekProgress
+        start={sourceWeek?.startDate ?? selectedWeek[0]}
+        end={sourceWeek?.endDate ?? selectedWeek[6]}
+        hasSourceWeek={sourceWeek !== undefined}
+        sessions={visibleSessions}
+        confirmed={confirmed}
+        today={localDate}
+      />
       {next && (
         <p className="f2-next">
           Next scheduled · {formatDate(next.scheduledDate)} · {next.title}{" "}
