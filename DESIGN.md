@@ -937,6 +937,10 @@ does not establish packaged WebView2/SQL-plugin acceptance. A3 is not Complete.
 
 Acceptance criteria: the workflow can record completed, modified, and skipped results; accepts supported time formats and pace units; exposes conditional soreness/sleep fields without layout shift; reviews before save; persists after reload; and has pure domain plus rendered component tests.
 
+### Advanced plan review
+
+The approved Review tab uses a read-only split of about 40% schedule and 60% detail on desktop. Narrow windows stack both panels. The week selector and dated schedule lead to the selected day or workout, its structured prescription, and the original source wording. A warning with a schedule path opens that entry without changing the draft. Plan-level warnings remain visible. Save as draft continues to preserve the validated source. Activation remains a separate explicit action in Training.
+
 ### FIT import and Activity Review
 
 Status: **Approved**. This specification reconciles the previously approved timeline-and-segmentation workspace with the later engineering investigation. It supersedes the unmerged activity-level timeline proposal; import batches and safety states support this interface but do not replace its selected-activity pace timeline.

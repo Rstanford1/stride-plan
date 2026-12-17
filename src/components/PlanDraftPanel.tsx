@@ -1,3 +1,4 @@
+import { AdvancedPlanReview } from "./AdvancedPlanReview";
 import { PlanContractPreview } from "./PlanContractPreview";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -445,49 +446,14 @@ export function PlanDraftPanel({
                   </div>
                 </div>
                 <PlanContractPreview plan={valid} />
-                <details>
-                  <summary>Sessions and original coach instructions</summary>
-                  {valid.weeks.flatMap((week) =>
-                    week.days.map((day) => (
-                      <div key={day.id}>
-                        <h4>
-                          {day.date} · {day.kind}
-                        </h4>
-                        {day.coachText.map((text, index) => (
-                          <pre className="plan-draft-source" key={index}>
-                            {text}
-                          </pre>
-                        ))}
-                        {day.sessions.map((session) => (
-                          <div key={session.id}>
-                            <p>
-                              {session.title} · {session.completionClass} ·{" "}
-                              {session.participation}
-                            </p>
-                            {session.coachText.map((text, index) => (
-                              <pre className="plan-draft-source" key={index}>
-                                {text}
-                              </pre>
-                            ))}
-                          </div>
-                        ))}
-                      </div>
-                    )),
-                  )}
-                </details>
-              </>
-            )}
-            {preview.validation.diagnostics.length > 0 ? (
-              <>
-                <p>
-                  Warnings are nonblocking. Review them against the coach’s
-                  original; this plan can be saved as a draft.
-                </p>
-                <PlanValidationIssues
+                <AdvancedPlanReview
+                  key={preview.sourceHash}
+                  plan={valid}
                   diagnostics={preview.validation.diagnostics}
                 />
               </>
-            ) : (
+            )}
+            {preview.validation.diagnostics.length === 0 && (
               <p>No validation warnings.</p>
             )}
             <details>
