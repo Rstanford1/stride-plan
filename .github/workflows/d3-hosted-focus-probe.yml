@@ -1,0 +1,69 @@
+name: D3 hosted focus and FIT test diagnostics
+on:
+  push:
+    branches: [codex/d3-hosted-focus-probe]
+
+permissions:
+  contents: read
+
+jobs:
+  focus-probe:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      actions: read
+    env:
+      D3_SOURCE_SHA: 92316248a80731b5d94dcddbdf7d1d9d383b3ba9
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v6
+        with:
+          run_install: false
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@v8
+        with:
+          name: stride-plan-d3-i09-92316248a80731b5d94dcddbdf7d1d9d383b3ba9
+          path: ${{ runner.temp }}/d3-package
+          run-id: 50000058075
+          github-token: ${{ github.token }}
+      - name: Install and verify isolated package on the disposable runner
+        run: |
+          if ($env:CI -cne 'true' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted') { throw 'This probe requires a disposable hosted runner.' }
+          $manifest = Get-Content -Raw -LiteralPath "$env:RUNNER_TEMP/d3-package/build-manifest.json" | ConvertFrom-Json
+          if ($manifest.sourceCommit -cne $env:D3_SOURCE_SHA -or $manifest.identifier -cne 'com.strideplan.d3i09test' -or $manifest.productName -cne 'Stride Plan D3 I09 Acceptance') { throw 'Incorrect package identity.' }
+          $installer = Join-Path "$env:RUNNER_TEMP/d3-package" $manifest.installerName
+          if ((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -cne $manifest.installerSha256) { throw 'Installer hash mismatch.' }
+          foreach ($path in @((Join-Path $env:LOCALAPPDATA 'Stride Plan D3 I09 Acceptance'), (Join-Path $env:APPDATA 'com.strideplan.d3i09test'), (Join-Path $env:LOCALAPPDATA 'com.strideplan.d3i09test'))) { if (Test-Path -LiteralPath $path) { throw 'Test location is not fresh.' } }
+          $process = Start-Process -FilePath $installer -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw 'Test installer failed.' }
+          $exe = Join-Path $env:LOCALAPPDATA 'Stride Plan D3 I09 Acceptance/stride-plan-d3-i09-acceptance.exe'
+          if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -cne $manifest.binarySha256) { throw 'Installed executable hash mismatch.' }
+      - name: Exercise only the hosted Save As fixture
+        run: node scripts/d3-hosted-focus-probe.mjs
+
+  fit-suite:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3eb46c5751d57ce6c996e7307243d3ecab8060ec
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.5
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Verify checkout and run only the FIT integration suite
+        run: |
+          if ((git rev-parse HEAD) -cne '3eb46c5751d57ce6c996e7307243d3ecab8060ec') { throw 'Unexpected source revision.' }
+          node --version
+          pnpm --version
+          pnpm exec vitest run src/data/fit-import-integration.test.tsx
