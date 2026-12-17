@@ -462,8 +462,17 @@ test("confirms, retries and corrects one manual run without double-crediting sho
   await expect(distance).not.toHaveValue("");
   await distance.fill("4.5");
   await dialog.getByRole("textbox", { name: /^Duration/ }).fill("42:21");
+  await dialog
+    .getByRole("spinbutton", { name: /^Average heart rate/ })
+    .fill("155");
+  await dialog.getByRole("button", { name: /^Easy 4$/ }).click();
   await shoe.selectOption("shoe-daily-trainer");
   await confirm();
+  await expect(page.getByText("155 bpm", { exact: true })).toBeVisible();
+  await expect(page.getByText("4/10", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Daily trainer · 4.50 mi", { exact: true }),
+  ).toBeVisible();
   const weeklyProgress = page.getByRole("region", { name: "Week progress" });
   await expect(weeklyProgress.getByText("Confirmed mileage")).toBeVisible();
   await expect(
@@ -488,9 +497,20 @@ test("confirms, retries and corrects one manual run without double-crediting sho
   await expect(daily).toContainText("0 mi");
   await expect(workout).toContainText("4.5 mi");
 
-  for (const width of [680, 1366]) {
-    await page.setViewportSize({ width, height: 768 });
+  for (const [width, height] of [
+    [680, 768],
+    [1366, 768],
+    [1440, 900],
+    [1920, 1080],
+  ]) {
+    await page.setViewportSize({ width, height });
     await navigation.getByRole("button", { name: /^Today,/ }).press("Enter");
+    if (width >= 1366) {
+      const scrollRoom = await page.evaluate(
+        () => document.scrollingElement!.scrollHeight - window.innerHeight,
+      );
+      expect(scrollRoom).toBeLessThanOrEqual(0);
+    }
     const viewActivity = page.getByRole("button", {
       name: /^View activity for /,
     });
