@@ -59,7 +59,7 @@ do {
         $filename = $controls |
             Where-Object {
                 $_.Current.IsEnabled -and
-                ($_.Current.AutomationId -in @('1001', '1148') -or $_.Current.Name -match '^File\s*name') -and
+                ($_.Current.AutomationId -in @('1001', '1148') -or $_.Current.Name -match '^File\s*name\b') -and
                 $_.GetCurrentPropertyValue($automation::IsValuePatternAvailableProperty) -eq $true
             } |
             Select-Object -First 1
