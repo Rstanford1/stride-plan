@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import {
@@ -14,6 +14,7 @@ import { basename, join, resolve } from "node:path";
 import { backup, DatabaseSync } from "node:sqlite";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { chromium, expect } from "@playwright/test";
 import { createFitFixture } from "../src/test/fit-fixture.ts";
 
@@ -219,8 +220,12 @@ async function launch(mode = "existing") {
   return page;
 }
 
-function chooseBackup(mode, archivePath) {
-  execFileSync(
+const runDialogAutomation = promisify(execFile);
+
+async function chooseBackup(mode, archivePath) {
+  // Playwright routes the WebView's loopback IPC on this event loop.
+  // Keep it available while the native dialog opens and waits for input.
+  await runDialogAutomation(
     "powershell.exe",
     [
       "-NoProfile",
@@ -433,7 +438,7 @@ try {
     .click();
   const portableArchive = join(artifacts, "portable-recovery.zip");
   await page.getByRole("button", { name: "Export portable backup" }).click();
-  chooseBackup("Save", portableArchive);
+  await chooseBackup("Save", portableArchive);
   await expect(
     page.getByRole("status").filter({ hasText: "Verified backup saved" }),
   ).toBeVisible({ timeout: 15_000 });
@@ -461,7 +466,7 @@ try {
   page = await launch("restore");
   const choose = page.getByRole("button", { name: "Choose portable backup" });
   await choose.click();
-  chooseBackup("Open", portableArchive);
+  await chooseBackup("Open", portableArchive);
   await expect(
     page.getByRole("region", { name: "Portable backup preview" }),
   ).toContainText("Original FIT files: 1", { timeout: 15_000 });
@@ -471,7 +476,7 @@ try {
   await assert.rejects(access(database), { code: "ENOENT" });
 
   await choose.click();
-  chooseBackup("Open", portableArchive);
+  await chooseBackup("Open", portableArchive);
   await page
     .getByRole("button", { name: "Restore into this profile" })
     .press("Enter");
