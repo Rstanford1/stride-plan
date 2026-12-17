@@ -10,7 +10,10 @@ import {
 import { formatDuration } from "../domain/run-entry";
 import { useLocalDate } from "../utils/use-local-date";
 import { Modal } from "../components/Modal";
-import { RunEntryWorkflow } from "../components/RunEntryWorkflow";
+import {
+  RunEntryWorkflow,
+  type RunEntryAssignment,
+} from "../components/RunEntryWorkflow";
 import { StatusBadge } from "../components/StatusBadge";
 import { TodayWeekProgress } from "../components/TodayWeekProgress";
 import {
@@ -508,7 +511,7 @@ export function TodayDashboard({
   const today = isoDate(localDate);
   const [selectedDate, setSelectedDate] = useState(today);
   const [displayedWeek, setDisplayedWeek] = useState(today);
-  const [editing, setEditing] = useState<PlannedSession | null>(null);
+  const [editing, setEditing] = useState<RunEntryAssignment | null>(null);
   const [manualAttention, setManualAttention] = useState<string>();
   const [activeAttention, setActiveAttention] = useState<string>();
   const otherActivities = confirmed.filter(
@@ -693,9 +696,22 @@ export function TodayDashboard({
                 })}
           </h1>
         </div>
-        <button type="button" className="button secondary" onClick={resetToday}>
-          Today
-        </button>
+        <div className="f2-day-actions">
+          <button
+            type="button"
+            className="button secondary"
+            onClick={() => setEditing({ unplannedDate: selectedDate })}
+          >
+            Log unplanned run
+          </button>
+          <button
+            type="button"
+            className="button secondary"
+            onClick={resetToday}
+          >
+            Today
+          </button>
+        </div>
       </header>
       <div className="f2-week-controls">
         <button
@@ -797,7 +813,7 @@ export function TodayDashboard({
               }
               onOpenActivity={openConfirmedActivity}
               past={selectedDate < today}
-              onLog={() => setEditing(session)}
+              onLog={() => setEditing({ session })}
               projected={projectedById.get(session.id)}
               moveSession={moveSession}
               sourcePlan={activeProjection?.sourcePlan}
@@ -918,11 +934,15 @@ export function TodayDashboard({
       )}
       {editing && (
         <Modal
-          title={`${formatDate(editing.scheduledDate)} · ${editing.title}`}
+          title={
+            editing.session
+              ? `${formatDate(editing.session.scheduledDate)} · ${editing.session.title}`
+              : `Unplanned run · ${formatDate(editing.unplannedDate)}`
+          }
           onClose={() => setEditing(null)}
         >
           <RunEntryWorkflow
-            session={editing}
+            {...editing}
             initialMethod="manual"
             onReviewImported={openActivityReview}
             onSaved={() => setEditing(null)}

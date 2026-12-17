@@ -12,7 +12,7 @@ import type {
   CorrectionCommand,
   RecordedValues,
 } from "../domain/logical-activity";
-import { formatPrescription } from "../utils/format";
+import { formatDate, formatPrescription } from "../utils/format";
 import {
   durationFromPace,
   formatDuration,
@@ -60,15 +60,25 @@ function sleepMinutes(value: string): number | undefined {
   return undefined;
 }
 
+export type RunEntryAssignment =
+  | {
+      session: PlannedSession;
+      unplannedDate?: never;
+    }
+  | {
+      session?: never;
+      unplannedDate: string;
+    };
+
 export function RunEntryWorkflow({
   session,
+  unplannedDate,
   onSaved,
   onCancel,
   initialMethod = "fit",
   pendingId,
   onReviewImported,
-}: {
-  session: PlannedSession;
+}: RunEntryAssignment & {
   onSaved: () => void;
   onCancel?: () => void;
   initialMethod?: "fit" | "manual";
@@ -77,17 +87,23 @@ export function RunEntryWorkflow({
 }) {
   const { data, saveRunEntry, confirmLogicalActivity, correctLogicalActivity } =
     useAppData();
-  const deferred = data.logicalActivities?.pending?.find(
-    (item) =>
-      item.command.plannedSessionId === session.id &&
-      (pendingId === undefined || item.id === pendingId) &&
-      item.command.sources.some((source) => source.kind === "manual"),
-  );
+  const plannedSessionId = session?.id ?? null;
+  const assignedDate = session ? session.scheduledDate : unplannedDate;
+  const unplannedJournalId = useRef<string | null>(null);
+  const deferred =
+    session || pendingId !== undefined
+      ? data.logicalActivities?.pending?.find(
+          (item) =>
+            item.command.plannedSessionId === plannedSessionId &&
+            (pendingId === undefined || item.id === pendingId) &&
+            item.command.sources.some((source) => source.kind === "manual"),
+        )
+      : undefined;
   const existing =
     deferred?.command.recorded.manualEntry ??
-    journalForSession(data, session.id);
+    (session ? journalForSession(data, session.id) : undefined);
   const existingLogical =
-    pendingId === undefined
+    session && pendingId === undefined
       ? data.logicalActivities?.activities.find((activity) => {
           const version = activity.versions.at(-1);
           return (
@@ -99,20 +115,22 @@ export function RunEntryWorkflow({
           );
         })
       : undefined;
-  const [method, setMethod] = useState<"fit" | "manual">(initialMethod);
+  const [method, setMethod] = useState<"fit" | "manual">(
+    session ? initialMethod : "manual",
+  );
   const [step, setStep] = useState<"entry" | "review">("entry");
   const [status, setStatus] = useState<"completed" | "modified" | "skipped">(
     pendingId !== undefined
       ? deferred?.command.recorded.outcome === "modified"
         ? "modified"
         : "completed"
-      : session.status === "modified" || session.status === "skipped"
+      : session?.status === "modified" || session?.status === "skipped"
         ? session.status
         : "completed",
   );
   const [modification, setModification] = useState(
     existingLogical?.versions.at(-1)?.recorded.replacementDescription ??
-      session.replacementDescription ??
+      session?.replacementDescription ??
       "",
   );
   const [distance, setDistance] = useState(
@@ -156,7 +174,9 @@ export function RunEntryWorkflow({
       : "",
   );
   const [shoeId, setShoeId] = useState(existing?.shoeId ?? "");
-  const [note, setNote] = useState(existing?.note ?? session.outcomeNote ?? "");
+  const [note, setNote] = useState(
+    existing?.note ?? session?.outcomeNote ?? "",
+  );
   const savingRef = useRef(false);
   const mounted = useRef(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -272,9 +292,13 @@ export function RunEntryWorkflow({
     }
     const now = new Date().toISOString();
     const entry: JournalEntry = {
-      id: existing?.id ?? `journal-${session.id}`,
-      sessionId: session.id,
-      date: session.scheduledDate,
+      id:
+        existing?.id ??
+        (session
+          ? `journal-${session.id}`
+          : (unplannedJournalId.current ??= crypto.randomUUID())),
+      sessionId: session?.id,
+      date: assignedDate,
       actualDistanceMiles: draft.distanceMiles,
       durationSeconds: draft.durationSeconds,
       timeEntryMode: draft.timeEntryMode,
@@ -297,6 +321,7 @@ export function RunEntryWorkflow({
       updatedAt: now,
     };
     if (draft.status === "skipped") {
+      if (!session) return;
       const hasConfirmedActivity = data.logicalActivities?.activities.some(
         (activity) => activity.versions.at(-1)?.plannedSessionId === session.id,
       );
@@ -320,7 +345,7 @@ export function RunEntryWorkflow({
       distanceMiles: draft.distanceMiles ?? null,
       durationSeconds: draft.durationSeconds ?? null,
       averageHr: draft.averageHr ?? null,
-      outcome: draft.status,
+      outcome: session ? draft.status : "unplanned",
       note: draft.note.trim() || null,
       ...(draft.status === "modified"
         ? { replacementDescription: draft.modification.trim() }
@@ -338,7 +363,7 @@ export function RunEntryWorkflow({
             activityId: existingLogical.id,
             expectedRevision: existingLogical.versions.at(-1)!.revision,
             assignedDate: entry.date,
-            plannedSessionId: session.id,
+            plannedSessionId,
             recorded,
             reason: "Manual run correction",
           }
@@ -347,7 +372,7 @@ export function RunEntryWorkflow({
               ...structuredClone(deferred.command),
               recorded,
               assignedDate: entry.date,
-              plannedSessionId: session.id,
+              plannedSessionId,
               duplicateDecisions: [],
               legacyDuplicateDecisions: [],
             }
@@ -357,7 +382,7 @@ export function RunEntryWorkflow({
               eventId: crypto.randomUUID(),
               expectedRevision: null,
               assignedDate: entry.date,
-              plannedSessionId: session.id,
+              plannedSessionId,
               sources: [
                 manualEvidence(
                   data.journals.find((item) => item.id === entry.id) ?? entry,
@@ -531,7 +556,7 @@ export function RunEntryWorkflow({
     }, true);
   }
 
-  const methodTabs = (
+  const methodTabs = session && (
     <div className="entry-method-tabs" role="tablist" aria-label="Entry method">
       <button
         type="button"
@@ -593,7 +618,7 @@ export function RunEntryWorkflow({
           <dl>
             <div>
               <dt>Outcome</dt>
-              <dd>{draft.status}</dd>
+              <dd>{session ? draft.status : "Unplanned"}</dd>
             </div>
             <div>
               <dt>Distance</dt>
@@ -776,14 +801,14 @@ export function RunEntryWorkflow({
   }
 
   const skipped = status === "skipped";
-  const plannedMiles = session.plannedDistanceMiles;
+  const plannedMiles = session?.plannedDistanceMiles ?? null;
   const canCopyDistance =
-    session.plannedDistance?.kind !== "range" &&
+    session?.plannedDistance?.kind !== "range" &&
     plannedMiles !== null &&
     plannedMiles >= 0 &&
     plannedMiles <= 100;
   const plannedDistance =
-    session.plannedDistance ??
+    session?.plannedDistance ??
     (plannedMiles === null
       ? undefined
       : ({ kind: "exact", unit: "mi", value: plannedMiles } as const));
@@ -791,36 +816,44 @@ export function RunEntryWorkflow({
     <form className="run-entry-shell" onSubmit={review} noValidate>
       {methodTabs}
       <div className="run-entry-body">
-        <section className="outcome-row" aria-labelledby="outcome-title">
-          <h3 id="outcome-title">What happened?</h3>
-          <SegmentedControl
-            label="Run outcome"
-            value={status}
-            onChange={setStatus}
-            options={[
-              { value: "completed", label: "Completed" },
-              { value: "modified", label: "Modified" },
-              ...(pendingId === undefined
-                ? [{ value: "skipped", label: "Skipped" } as const]
-                : []),
-            ]}
-          />
-        </section>
-        {errors.status && (
-          <p className="field-error standalone" role="alert">
-            {errors.status}
+        {session ? (
+          <>
+            <section className="outcome-row" aria-labelledby="outcome-title">
+              <h3 id="outcome-title">What happened?</h3>
+              <SegmentedControl
+                label="Run outcome"
+                value={status}
+                onChange={setStatus}
+                options={[
+                  { value: "completed", label: "Completed" },
+                  { value: "modified", label: "Modified" },
+                  ...(pendingId === undefined
+                    ? [{ value: "skipped", label: "Skipped" } as const]
+                    : []),
+                ]}
+              />
+            </section>
+            {errors.status && (
+              <p className="field-error standalone" role="alert">
+                {errors.status}
+              </p>
+            )}
+            <div className="original-prescription">
+              <span>Original prescription remains unchanged</span>
+              <strong>
+                {formatPrescription(
+                  session.originalDistanceMiles,
+                  session.originalDistance,
+                )}{" "}
+                · {session.guidance}
+              </strong>
+            </div>
+          </>
+        ) : (
+          <p className="original-prescription">
+            Unplanned run · {formatDate(assignedDate)}
           </p>
         )}
-        <div className="original-prescription">
-          <span>Original prescription remains unchanged</span>
-          <strong>
-            {formatPrescription(
-              session.originalDistanceMiles,
-              session.originalDistance,
-            )}{" "}
-            · {session.guidance}
-          </strong>
-        </div>
         {status === "modified" && (
           <FormField
             label="What changed?"
@@ -841,7 +874,11 @@ export function RunEntryWorkflow({
           <div>
             <FormField
               label="Actual distance"
-              hint={`Planned: ${formatPrescription(plannedMiles, plannedDistance)}`}
+              hint={
+                session
+                  ? `Planned: ${formatPrescription(plannedMiles, plannedDistance)}`
+                  : undefined
+              }
               error={errors.distanceMiles}
             >
               <div className="unit-input">
@@ -872,7 +909,7 @@ export function RunEntryWorkflow({
           <FormField
             label="Average heart rate"
             optional
-            hint={`Target: ${session.guidance}`}
+            hint={session?.guidance ? `Target: ${session.guidance}` : undefined}
             error={errors.averageHr}
           >
             <div className="unit-input">
