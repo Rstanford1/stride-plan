@@ -1,10 +1,13 @@
+import type { ReactNode } from "react";
 import type { PlanDiagnostic } from "../domain/training-plan-contract";
 import { validationDescription } from "../domain/plan-conversion";
 
 export function PlanValidationIssues({
   diagnostics,
+  inspectAction,
 }: {
   diagnostics: PlanDiagnostic[];
+  inspectAction?: (diagnostic: PlanDiagnostic) => ReactNode;
 }) {
   return (
     <ul className="validation-list">
@@ -21,6 +24,7 @@ export function PlanValidationIssues({
           </strong>
           {" · "}
           {validationDescription(item)}
+          {inspectAction?.(item)}
           <details>
             <summary>Technical details</summary>
             <p className="plan-draft-identity">

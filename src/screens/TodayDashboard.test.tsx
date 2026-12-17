@@ -71,7 +71,9 @@ describe("Today navigation", () => {
     ];
     render(<TodayDashboard openPlan={vi.fn()} openActivityReview={vi.fn()} />);
     expect(
-      screen.getAllByRole("heading", { level: 2 }).map((x) => x.textContent),
+      within(screen.getByRole("region", { name: "Daily plan" }))
+        .getAllByRole("heading", { level: 2 })
+        .map((x) => x.textContent),
     ).toEqual(["First", "Second"]);
     fireEvent.click(screen.getByRole("button", { name: "Expand First" }));
     expect(
@@ -434,6 +436,9 @@ describe("Today states", () => {
     const other = screen.getByRole("region", { name: "Other activities" });
     expect(within(other).getAllByRole("listitem")).toHaveLength(1);
     expect(within(other).getByText("Recorded: 2.50 mi · 22:00")).toBeVisible();
+    const week = screen.getByRole("region", { name: "Week progress" });
+    expect(within(week).getByText("2.5 mi")).toBeVisible();
+
     fireEvent.click(
       within(other).getByRole("button", { name: "View other activity" }),
     );
@@ -478,9 +483,16 @@ describe("Today states", () => {
 
 it("browses the previous week without changing the selected session", () => {
   render(<TodayDashboard openPlan={vi.fn()} openActivityReview={vi.fn()} />);
-  const title = screen.getByRole("heading", { level: 2 }).textContent;
+  const title = within(
+    screen.getByRole("region", { name: "Daily plan" }),
+  ).getByRole("heading", { level: 2 }).textContent;
   fireEvent.click(screen.getByRole("button", { name: "Previous week" }));
-  expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(title!);
+  expect(
+    within(screen.getByRole("region", { name: "Daily plan" })).getByRole(
+      "heading",
+      { level: 2 },
+    ),
+  ).toHaveTextContent(title!);
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Today");
   expect(
     screen.getByRole("button", { name: /October 28, 2026/ }),

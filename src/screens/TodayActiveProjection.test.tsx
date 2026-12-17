@@ -13,6 +13,7 @@ import { activationCandidate } from "../domain/active-plan";
 import { createInitialData } from "../domain/seed";
 import { validateTrainingPlan } from "../domain/training-plan";
 import fixture from "../domain/__fixtures__/training-plan/valid-1.2-40.json";
+import partialWeek from "../domain/__fixtures__/training-plan/valid-workout.json";
 import { TodayDashboard } from "./TodayDashboard";
 
 const state = vi.hoisted(() => ({
@@ -267,4 +268,28 @@ it("retains a recorded historical outcome alongside the Historical status", () =
     within(card).getByText("Historical", { selector: ".status" }),
   ).toBeInTheDocument();
   expect(within(card).getByText("Completed")).toBeInTheDocument();
+});
+
+it("reports the exact active source-week bounds for a partial plan week", () => {
+  const validation = validateTrainingPlan(partialWeek);
+  if (!validation.ok) throw new Error("Invalid synthetic partial-week fixture");
+  state.data = activationCandidate(
+    validation.plan,
+    createInitialData(),
+    "partial-week",
+    "2026-11-16",
+    "2026-11-16T12:00:00Z",
+  );
+  state.activeProjection = projectActivePlan(
+    state.data,
+    validation.plan,
+    "2026-11-16",
+    "partial-week",
+  );
+  render(<TodayDashboard openPlan={vi.fn()} openActivityReview={vi.fn()} />);
+
+  const progress = screen.getByRole("region", { name: "Week progress" });
+  expect(progress).toHaveTextContent("Nov 16 – Nov 17, 2026");
+  fireEvent.click(screen.getByRole("button", { name: "Next week" }));
+  expect(progress).toHaveTextContent("Nov 16 – Nov 17, 2026");
 });
