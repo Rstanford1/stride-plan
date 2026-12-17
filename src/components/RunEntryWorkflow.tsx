@@ -776,6 +776,17 @@ export function RunEntryWorkflow({
   }
 
   const skipped = status === "skipped";
+  const plannedMiles = session.plannedDistanceMiles;
+  const canCopyDistance =
+    session.plannedDistance?.kind !== "range" &&
+    plannedMiles !== null &&
+    plannedMiles >= 0 &&
+    plannedMiles <= 100;
+  const plannedDistance =
+    session.plannedDistance ??
+    (plannedMiles === null
+      ? undefined
+      : ({ kind: "exact", unit: "mi", value: plannedMiles } as const));
   return (
     <form className="run-entry-shell" onSubmit={review} noValidate>
       {methodTabs}
@@ -804,8 +815,8 @@ export function RunEntryWorkflow({
           <span>Original prescription remains unchanged</span>
           <strong>
             {formatPrescription(
-              session.plannedDistanceMiles,
-              session.plannedDistance,
+              session.originalDistanceMiles,
+              session.originalDistance,
             )}{" "}
             · {session.guidance}
           </strong>
@@ -827,25 +838,37 @@ export function RunEntryWorkflow({
           className={`objective-fields ${skipped ? "fields-disabled" : ""}`}
           aria-disabled={skipped}
         >
-          <FormField
-            label="Actual distance"
-            hint={`Planned: ${formatPrescription(session.plannedDistanceMiles, session.plannedDistance)}`}
-            error={errors.distanceMiles}
-          >
-            <div className="unit-input">
-              <input
-                type="number"
-                inputMode="decimal"
-                min="0"
-                max="100"
-                step="0.01"
-                value={distance}
-                onChange={(event) => setDistance(event.target.value)}
+          <div>
+            <FormField
+              label="Actual distance"
+              hint={`Planned: ${formatPrescription(plannedMiles, plannedDistance)}`}
+              error={errors.distanceMiles}
+            >
+              <div className="unit-input">
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  value={distance}
+                  onChange={(event) => setDistance(event.target.value)}
+                  disabled={skipped}
+                />
+                <span>mi</span>
+              </div>
+            </FormField>
+            {canCopyDistance && (
+              <button
+                type="button"
+                className="text-button"
                 disabled={skipped}
-              />
-              <span>mi</span>
-            </div>
-          </FormField>
+                onClick={() => setDistance(String(plannedMiles))}
+              >
+                Use planned distance
+              </button>
+            )}
+          </div>
           <FormField
             label="Average heart rate"
             optional

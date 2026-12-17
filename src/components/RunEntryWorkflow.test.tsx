@@ -30,12 +30,13 @@ function renderWorkflow(
   onSaved = vi.fn(),
   repository?: AppRepository,
   pendingId?: string,
+  plannedSession = session,
 ) {
   render(
     <AppProvider repository={repository}>
       <ReadyGate>
         <RunEntryWorkflow
-          session={session}
+          session={plannedSession}
           onSaved={onSaved}
           onCancel={vi.fn()}
           pendingId={pendingId}
@@ -50,6 +51,44 @@ beforeEach(() => window.localStorage.clear());
 afterEach(cleanup);
 
 describe("manual run entry workflow", () => {
+  it("copies the current exact prescription only on request and leaves the result editable", async () => {
+    renderWorkflow(vi.fn(), undefined, undefined, {
+      ...session,
+      originalDistanceMiles: 5,
+      plannedDistanceMiles: 4.25,
+    });
+    fireEvent.click(await screen.findByRole("tab", { name: "Enter manually" }));
+    const actual = screen.getByRole("spinbutton", { name: /Actual distance/ });
+    expect(actual).toHaveValue(null);
+    expect(screen.getByText("Planned: 4.25 mi")).toBeVisible();
+    expect(screen.getByText(/^5 mi ·/)).toBeVisible();
+    const copy = screen.getByRole("button", { name: "Use planned distance" });
+    fireEvent.click(copy);
+    expect(actual).toHaveValue(4.25);
+    expect(screen.getByRole("combobox", { name: /^Shoes/ })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: /^Duration/ })).toHaveValue("");
+    fireEvent.change(actual, { target: { value: "4.1" } });
+    expect(actual).toHaveValue(4.1);
+    fireEvent.click(screen.getByRole("button", { name: "Skipped" }));
+    expect(copy).toBeDisabled();
+  });
+
+  it("does not choose a distance from a prescribed range", async () => {
+    renderWorkflow(vi.fn(), undefined, undefined, {
+      ...session,
+      plannedDistanceMiles: null,
+      plannedDistance: { kind: "range", min: 4, max: 6, unit: "mi" },
+    });
+    fireEvent.click(await screen.findByRole("tab", { name: "Enter manually" }));
+    expect(screen.getByText("Planned: 4–6 mi")).toBeVisible();
+    expect(
+      screen.getByRole("spinbutton", { name: /Actual distance/ }),
+    ).toHaveValue(null);
+    expect(
+      screen.queryByRole("button", { name: "Use planned distance" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("opens on FIT import and supports the manual review-and-save flow", async () => {
     const onSaved = renderWorkflow();
     expect(

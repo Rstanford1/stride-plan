@@ -408,7 +408,17 @@ test("confirms, retries and corrects one manual run without double-crediting sho
     .click();
   await page.getByRole("button", { name: "Log this run" }).click();
   await expect(shoe).toHaveValue("");
-  await dialog.getByRole("spinbutton", { name: /Actual distance/ }).fill("4.5");
+  const distance = dialog.getByRole("spinbutton", { name: /Actual distance/ });
+  await expect(distance).toHaveValue("");
+  const copy = dialog.getByRole("button", { name: "Use planned distance" });
+  await distance.press("Tab");
+  await expect(copy).toBeFocused();
+  expect(
+    await copy.evaluate((button) => button.matches(":focus-visible")),
+  ).toBe(true);
+  await copy.press("Enter");
+  await expect(distance).not.toHaveValue("");
+  await distance.fill("4.5");
   await dialog.getByRole("textbox", { name: /^Duration/ }).fill("42:21");
   await shoe.selectOption("shoe-daily-trainer");
   await confirm();
