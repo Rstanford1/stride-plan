@@ -190,6 +190,22 @@ function WorkoutCard({
   const [moveDate, setMoveDate] = useState(session.scheduledDate);
   const [moveMessage, setMoveMessage] = useState("");
   const hasConfirmedResults = confirmedActivities.length > 0;
+  function viewActivity(activity: LogicalActivityCredit, index?: number) {
+    if (!onOpenActivity) return null;
+    const label =
+      index === undefined ? "View activity" : `View activity ${index + 1}`;
+    return (
+      <button
+        type="button"
+        className="button secondary"
+        aria-label={`${label} for ${session.title}`}
+        onClick={() => onOpenActivity(activity.logicalActivityId)}
+      >
+        {label}
+      </button>
+    );
+  }
+
   const expanded =
     expansionChoice?.confirmed === hasConfirmedResults
       ? expansionChoice.expanded
@@ -286,22 +302,7 @@ function WorkoutCard({
               shoeNames={shoeNames}
             />
           )}
-          {onOpenActivity && (
-            <button
-              type="button"
-              className="button secondary"
-              aria-label={
-                confirmedActivities.length === 1
-                  ? "View activity for " + session.title
-                  : `View activity ${index + 1} for ${session.title}`
-              }
-              onClick={() => onOpenActivity(activity.logicalActivityId)}
-            >
-              {confirmedActivities.length === 1
-                ? "View activity"
-                : `View activity ${index + 1}`}
-            </button>
-          )}
+          {confirmedActivities.length > 1 && viewActivity(activity, index)}
         </div>
       ))}
       {!hasConfirmedResults && journal && (
@@ -335,6 +336,8 @@ function WorkoutCard({
         >
           {expanded ? "Collapse" : "Expand"} {session.title}
         </button>
+        {confirmedActivities.length === 1 &&
+          viewActivity(confirmedActivities[0])}
         {canEditJournal && (
           <button
             type="button"
