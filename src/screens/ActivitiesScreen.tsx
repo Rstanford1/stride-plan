@@ -11,6 +11,7 @@ import {
 } from "../utils/format";
 import { FitFeedbackCorrection } from "../components/FitFeedbackCorrection";
 import { Modal } from "../components/Modal";
+import { RunEntryWorkflow } from "../components/RunEntryWorkflow";
 import { NeedsReviewScreen } from "./NeedsReviewScreen";
 
 import "./ActivitiesScreen.css";
@@ -76,6 +77,7 @@ function ActivityHistory({
   const [correction, setCorrection] = useState<{
     id: string;
     version: ActivityVersion;
+    kind: "fit" | "manual";
   }>();
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
@@ -83,9 +85,12 @@ function ActivityHistory({
   const trigger = useRef<HTMLButtonElement>(null);
 
   function closeCorrection(saved = false) {
-    if (busy.current) return;
+    if (busy.current && !saved) return;
     setCorrection(undefined);
-    if (saved) setNotice("Correction saved.");
+    if (saved) {
+      onBusyChange(false);
+      setNotice("Correction saved.");
+    }
     requestAnimationFrame(() =>
       trigger.current?.focus({ preventScroll: true }),
     );
@@ -139,6 +144,24 @@ function ActivityHistory({
     );
   }
   const { recorded } = selected.version;
+  const canCorrectFit = selected.version.sources.some(
+    ({ kind }) => kind === "fit",
+  );
+  const canCorrectManual =
+    selected.version.plannedSessionId === null &&
+    selected.version.sources.length === 1 &&
+    selected.version.sources[0].kind === "manual" &&
+    recorded.manualEntry?.id === selected.version.sources[0].sourceId;
+  const correctionKind = canCorrectFit
+    ? "fit"
+    : canCorrectManual
+      ? "manual"
+      : undefined;
+
+  function onBusyChange(value: boolean) {
+    busy.current = value;
+    setSaving(value);
+  }
   return (
     <div className="screen activity-history">
       <div className="review-layout">
@@ -251,17 +274,23 @@ function ActivityHistory({
             )}
           </dl>
           {notice && <p role="status">{notice}</p>}
-          {selected.version.sources.some(({ kind }) => kind === "fit") && (
+          {correctionKind && (
             <button
               ref={trigger}
               className="button"
               onClick={() => {
                 select(selected.id);
                 setNotice("");
-                setCorrection({ id: selected.id, version: selected.version });
+                setCorrection({
+                  id: selected.id,
+                  version: selected.version,
+                  kind: correctionKind,
+                });
               }}
             >
-              Correct FIT feedback
+              {correctionKind === "fit"
+                ? "Correct FIT feedback"
+                : "Correct manual run"}
             </button>
           )}
           {recorded.note && <p className="history-note">{recorded.note}</p>}
@@ -282,7 +311,7 @@ function ActivityHistory({
           )}
         </section>
       </div>
-      {correction && (
+      {correction?.kind === "fit" && (
         <Modal
           title="Correct FIT feedback"
           closeDisabled={saving}
@@ -295,13 +324,30 @@ function ActivityHistory({
             correct={correctLogicalActivity}
             onClose={() => closeCorrection()}
             onSaved={() => closeCorrection(true)}
-            onBusyChange={(value) => {
-              busy.current = value;
-              setSaving(value);
-            }}
+            onBusyChange={onBusyChange}
           />
         </Modal>
       )}
+      {correction?.kind === "manual" &&
+        correction.version.recorded.manualEntry && (
+          <Modal
+            title="Correct manual run"
+            closeDisabled={saving}
+            onClose={() => closeCorrection()}
+          >
+            <RunEntryWorkflow
+              unplannedDate={correction.version.assignedDate}
+              unplannedCorrection={{
+                activityId: correction.id,
+                expectedRevision: correction.version.revision,
+                entry: correction.version.recorded.manualEntry,
+              }}
+              onCancel={() => closeCorrection()}
+              onSaved={() => closeCorrection(true)}
+              onBusyChange={onBusyChange}
+            />
+          </Modal>
+        )}
     </div>
   );
 }

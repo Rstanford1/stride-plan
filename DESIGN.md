@@ -1110,6 +1110,15 @@ to remove and the replacement FIT shoe distance. Bound the historical
 deduction by the remaining saved balance and acknowledge only after the
 existing atomic confirmation completes.
 
+#### Correct a manual unplanned run in Activity History
+
+Open the existing manual entry form for the selected confirmed unplanned
+activity. Preload its current values and review the correction before saving.
+Keep its date, unplanned association, original manual evidence, and
+confirmation identity. Save a new revision and update shoe credit from the
+current values. Return to the same History record after saving or canceling.
+Use the existing FIT correction action for activities containing FIT evidence.
+
 #### Correct FIT feedback in Activity History
 
 Activity History opens a deliberate correction for a confirmed FIT activity.
