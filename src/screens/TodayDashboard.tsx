@@ -414,8 +414,9 @@ export function TodayDashboard({
   openConfirmedActivity?: (id: string) => void;
 }) {
   const { data, activeProjection, moveSession } = useAppData();
+  const confirmed = logicalActivityCredits(data.logicalActivities);
   const confirmedBySession = new Map<string, LogicalActivityCredit[]>();
-  for (const credit of logicalActivityCredits(data.logicalActivities)) {
+  for (const credit of confirmed) {
     if (credit.plannedSessionId === null) continue;
     const linked = confirmedBySession.get(credit.plannedSessionId);
     if (linked) linked.push(credit);
@@ -428,6 +429,11 @@ export function TodayDashboard({
   const [editing, setEditing] = useState<PlannedSession | null>(null);
   const [manualAttention, setManualAttention] = useState<string>();
   const [activeAttention, setActiveAttention] = useState<string>();
+  const otherActivities = confirmed.filter(
+    (activity) =>
+      activity.assignedDate === selectedDate &&
+      activity.plannedSessionId === null,
+  );
   const dates = weekDates(displayedWeek);
   const projectedSessions = activeProjection
     ? [
@@ -757,6 +763,44 @@ export function TodayDashboard({
               onLog={() => {}}
             />
           ))}
+        </section>
+      )}
+      {otherActivities.length > 0 && (
+        <section
+          className="primary-panel f2-card"
+          aria-label="Other activities"
+        >
+          <h2>Other activities</h2>
+          <ul className="f2-other-activity-list">
+            {otherActivities.map((activity, index) => (
+              <li key={activity.logicalActivityId}>
+                <div className="button-row">
+                  <span>
+                    {recordedSummary(
+                      activity.recorded.distanceMiles,
+                      activity.recorded.durationSeconds,
+                    )}
+                  </span>
+                  {openConfirmedActivity && (
+                    <button
+                      type="button"
+                      className="button secondary"
+                      aria-label={
+                        otherActivities.length === 1
+                          ? "View other activity"
+                          : `View other activity ${index + 1}`
+                      }
+                      onClick={() =>
+                        openConfirmedActivity(activity.logicalActivityId)
+                      }
+                    >
+                      View activity
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
       {next && (

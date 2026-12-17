@@ -726,6 +726,7 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   const data = createInitialData();
   const date = "2026-11-24";
   const time = `${date}T12:00:00Z`;
+  await page.clock.setFixedTime(new Date(`${date}T12:00:00`));
   const sourceHash = "a".repeat(64);
   data.fitSources = [
     {
@@ -840,8 +841,20 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   await expect(page.getByText("Correction saved.")).toBeVisible();
 
   await page.reload();
-  await activity.click();
-  await page.getByRole("button", { name: "History", exact: true }).click();
+  const other = page.getByRole("region", { name: "Other activities" });
+  await expect(other.getByText("Recorded: 5.00 mi · 40:00")).toBeVisible();
+  const openOther = other.getByRole("button", { name: "View other activity" });
+  await openOther.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(openOther).toBeFocused();
+  expect(
+    await openOther.evaluate((button) => button.matches(":focus-visible")),
+  ).toBe(true);
+  await openOther.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: "History", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
   await expect(page.getByText("Even effort for the full run")).toBeVisible();
   await expect(page.getByText("Workout shoe · 5.00 mi")).toBeVisible();
   await page.getByText("Correction history").click();
