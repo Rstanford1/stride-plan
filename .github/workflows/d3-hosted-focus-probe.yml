@@ -1,4 +1,4 @@
-name: D3 hosted focus and FIT test diagnostics
+name: First usable Windows candidate acceptance
 on:
   push:
     branches: [codex/d3-hosted-focus-probe]
@@ -7,17 +7,19 @@ permissions:
   contents: read
 
 jobs:
-  focus-probe:
+  integrated-installed-acceptance:
     runs-on: windows-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     permissions:
       contents: read
       actions: read
     env:
-      D3_SOURCE_SHA: 92316248a80731b5d94dcddbdf7d1d9d383b3ba9
+      D3_FIRST_CANDIDATE: "true"
+      D3_SOURCE_SHA: 58184fb5e4e068dcfd7f49e04e0eb5ed19a083ee
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: eb7e874324101e3ea9a15c90724f6f4e0d7c780e
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -28,9 +30,9 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - uses: actions/download-artifact@v8
         with:
-          name: stride-plan-d3-i09-92316248a80731b5d94dcddbdf7d1d9d383b3ba9
+          name: stride-plan-d3-i09-58184fb5e4e068dcfd7f49e04e0eb5ed19a083ee
           path: ${{ runner.temp }}/d3-package
-          run-id: 50000058075
+          run-id: 50241901802
           github-token: ${{ github.token }}
       - name: Install and verify isolated package on the disposable runner
         run: |
@@ -44,5 +46,12 @@ jobs:
           if ($process.ExitCode -ne 0) { throw 'Test installer failed.' }
           $exe = Join-Path $env:LOCALAPPDATA 'Stride Plan D3 I09 Acceptance/stride-plan-d3-i09-acceptance.exe'
           if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -cne $manifest.binarySha256) { throw 'Installed executable hash mismatch.' }
-      - name: Exercise only the hosted Save As fixture
-        run: node scripts/d3-hosted-focus-probe.mjs
+          Write-Output "Installed candidate revision $($manifest.sourceCommit)"
+          Write-Output "Installer SHA-256 $($manifest.installerSha256)"
+          Write-Output "Installed executable SHA-256 $($manifest.binarySha256)"
+      - name: Verify the pinned acceptance harness
+        run: |
+          if ((git rev-parse HEAD) -cne 'eb7e874324101e3ea9a15c90724f6f4e0d7c780e') { throw 'Acceptance harness revision mismatch.' }
+          Write-Output "Acceptance harness revision $(git rev-parse HEAD)"
+      - name: Run installed synthetic daily-use acceptance
+        run: node --experimental-strip-types scripts/d3-i09-packaged-smoke.mjs
