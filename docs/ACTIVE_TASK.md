@@ -7,12 +7,20 @@ If a listed PR has merged or closed, use its record as evidence and move to the
 next open authorized task. If no entry applies, inspect the open drafts and then
 select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
+## First Usable Windows Candidate
+
+Integrate portable recovery [PR #56](https://github.com/Rstanford1/stride-plan/pull/56)
+before the [integrated installed acceptance](D3_I09_PACKAGED_ACCEPTANCE.md).
+Keep new feature work paused from this checkpoint through the readiness report.
+Collect acceptance evidence on the isolated Windows candidate and distinguish it
+from automated checks, owner visual acceptance, and permission for a trial.
+
 ## Current queue
 
-| Work                  | Where to resume                                             | Next decision or criterion                                                                                         |
-| --------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| I05 portable recovery | [PR #56](https://github.com/Rstanford1/stride-plan/pull/56) | Verify archive selection, preview cancellation, clean-profile restore, and reopen in the isolated Windows package. |
-| Recorded FIT timeline | `codex/recorded-fit-timeline`                               | Verify source-paced chart and keyboard lap selection in the existing FIT Match preview.                            |
+| Work                            | Where to resume                                             | Next decision or criterion                                                                                         |
+| ------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| I05 portable recovery           | [PR #56](https://github.com/Rstanford1/stride-plan/pull/56) | Verify archive selection, preview cancellation, clean-profile restore, and reopen in the isolated Windows package. |
+| Integrated installed acceptance | `codex/first-windows-candidate`                             | Exercise the complete synthetic daily-use flow and capture exact artifact and recovery evidence.                   |
 
 Portable ZIP export [#54](https://github.com/Rstanford1/stride-plan/pull/54)
 merged as `4caeb0f`. The restore PR tracks exact-revision Windows evidence and
@@ -44,6 +52,10 @@ merged as `24b97ae` after frontend verification, Chromium, and Windows Rust CI.
 
 Manual run details [#67](https://github.com/Rstanford1/stride-plan/pull/67)
 merged as `aa72647` after frontend verification, Chromium, and Windows Rust CI.
+
+Recorded FIT timeline [#68](https://github.com/Rstanford1/stride-plan/pull/68)
+merged as `8424830` after frontend verification, Chromium, and Windows Rust CI.
+The metric-overlay worktree is parked during the Windows candidate checkpoint.
 
 FIT feedback correction [#53](https://github.com/Rstanford1/stride-plan/pull/53)
 merged as `dfed543` after local verification, Chromium, and Windows Rust CI.
