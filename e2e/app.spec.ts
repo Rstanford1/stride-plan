@@ -719,9 +719,34 @@ test("carries FIT review through Feedback and safely previews confirmation", asy
       sport: "running",
       distanceMeters: 8_000,
       durationSeconds: 2_400,
-      recordCount: 0,
-      laps: [],
-      samples: [],
+      elapsedDurationSeconds: 2_400,
+      recordCount: 5,
+      laps: [
+        {
+          id: "lap-1",
+          sourceIndex: 0,
+          startTime: occurredAt,
+          distanceMeters: 3900,
+          durationSeconds: 1200,
+        },
+        {
+          id: "lap-2",
+          sourceIndex: 1,
+          startTime: new Date(Date.parse(occurredAt) + 1_200_000).toISOString(),
+          distanceMeters: 4100,
+          durationSeconds: 1200,
+          averageHr: 150,
+        },
+      ],
+      samples: [0, 600, 1200, 1800, 2400].map(
+        (elapsedSeconds, sourceIndex) => ({
+          id: "pace-sample-" + sourceIndex,
+          sourceIndex,
+          elapsedSeconds,
+          speedMetersPerSecond:
+            sourceIndex === 1 ? undefined : 3 + sourceIndex / 5,
+        }),
+      ),
     },
   ];
   data.fitSources.push({
@@ -735,6 +760,9 @@ test("carries FIT review through Feedback and safely previews confirmation", asy
     id: "synthetic-warmup-activity",
     sourceId: "synthetic-warmup-source",
     distanceMeters: 1500,
+    recordCount: 0,
+    laps: [],
+    samples: [],
   });
   data.journals = [
     {
@@ -774,6 +802,29 @@ test("carries FIT review through Feedback and safely previews confirmation", asy
     await expect(
       dialog.getByRole("definition").filter({ hasText: "synthetic-match.fit" }),
     ).toBeVisible();
+    const details = dialog
+      .locator("summary")
+      .filter({ hasText: "Review activity details" });
+    const laps = dialog.getByRole("table", { name: "Recorded FIT laps" });
+    await expect(laps).toBeHidden();
+    await details.press("Enter");
+    await expect(laps).toBeVisible();
+    await expect(
+      dialog.locator(".fit-pace-chart .recharts-line"),
+    ).toBeVisible();
+    const secondLap = laps.getByRole("button", { name: "Lap 2" });
+    await secondLap.press("Enter");
+    await expect(secondLap).toBeFocused();
+    await expect(secondLap).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      dialog
+        .getByRole("status")
+        .filter({ hasText: "Recorded lap 2 selected." }),
+    ).toBeVisible();
+    await expect(
+      dialog.locator(".fit-pace-chart .recharts-reference-area"),
+    ).toHaveCount(1);
+    await details.press("Enter");
     const match = dialog.getByRole("combobox", { name: "Planned session" });
     await expect(match).toBeDisabled();
     await expect(

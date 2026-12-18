@@ -1,0 +1,83 @@
+import { expect, it } from "vitest";
+import { recordedFitTimeline } from "./fit-recorded-timeline";
+import type { FitSourceActivity } from "./types";
+
+const recording: FitSourceActivity = {
+  id: "synthetic-activity",
+  sourceId: "synthetic-fit",
+  sourceIndex: 0,
+  sport: "running",
+  occurredAt: "2026-11-18T12:00:00Z",
+  distanceMeters: 2_000,
+  timerDurationSeconds: 600,
+  elapsedDurationSeconds: 900,
+  recordCount: 5,
+  samples: [
+    { id: "unknown-start", sourceIndex: 0, speedMetersPerSecond: 2 },
+    { id: "start", sourceIndex: 1, elapsedSeconds: 0, speedMetersPerSecond: 2 },
+    { id: "missing-speed", sourceIndex: 2, elapsedSeconds: 200 },
+    {
+      id: "out-of-order",
+      sourceIndex: 3,
+      elapsedSeconds: 100,
+      speedMetersPerSecond: 3,
+    },
+    {
+      id: "stopped",
+      sourceIndex: 4,
+      elapsedSeconds: 400,
+      speedMetersPerSecond: 0,
+    },
+  ],
+  laps: [
+    {
+      id: "lap-1",
+      sourceIndex: 0,
+      startTime: "2026-11-18T12:00:00Z",
+      distanceMeters: 1_000,
+      durationSeconds: 240,
+    },
+    {
+      id: "lap-2",
+      sourceIndex: 1,
+      startTime: "2026-11-18T12:06:00Z",
+      distanceMeters: 1_000,
+      durationSeconds: 360,
+      averageHr: 150,
+    },
+  ],
+};
+
+it("plots recorded speed at usable elapsed timestamps and preserves gaps", () => {
+  expect(recordedFitTimeline(recording, "km")).toMatchObject({
+    points: [
+      { elapsed: 0, pace: 500 },
+      { elapsed: 200, pace: null },
+      { elapsed: 400, pace: null },
+    ],
+    unplacedSamples: 2,
+  });
+  expect(recordedFitTimeline(recording, "mi").points[0].pace).toBeCloseTo(
+    804.672,
+  );
+});
+
+it("uses elapsed lap anchors and never substitutes timer duration for the end", () => {
+  expect(recordedFitTimeline(recording, "km").laps).toMatchObject([
+    { start: 0, end: 360, distance: 1, duration: 240, pace: 240 },
+    {
+      start: 360,
+      end: 900,
+      distance: 1,
+      duration: 360,
+      pace: 360,
+      averageHr: 150,
+    },
+  ]);
+  expect(
+    recordedFitTimeline(
+      { ...recording, elapsedDurationSeconds: undefined },
+      "km",
+    ).laps[1].end,
+  ).toBeUndefined();
+});

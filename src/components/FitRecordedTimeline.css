@@ -1,0 +1,28 @@
+.fit-recorded-timeline {
+  min-width: 0;
+}
+
+.fit-recorded-timeline summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.fit-pace-chart,
+.fit-lap-table {
+  min-width: 0;
+  width: 100%;
+}
+
+.fit-lap-table {
+  overflow-x: auto;
+}
+
+.fit-lap-table caption {
+  text-align: left;
+  font-weight: 650;
+  padding-block: var(--space-2);
+}
+
+.fit-lap-table .selected {
+  background: var(--wash);
+}
