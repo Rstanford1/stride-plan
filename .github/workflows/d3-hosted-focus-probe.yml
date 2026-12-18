@@ -15,12 +15,11 @@ jobs:
       actions: read
     env:
       D3_FIRST_CANDIDATE: "true"
-      D3_ACTIVATION_DIAGNOSTIC: 'true'
-      D3_SOURCE_SHA: 58184fb5e4e068dcfd7f49e04e0eb5ed19a083ee
+      D3_SOURCE_SHA: 56dfa742396e61754351a53d4f6a6a7e102a243c
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ffcb6fe16d39f961c007c55c261a7f900235f32d
+          ref: 56dfa742396e61754351a53d4f6a6a7e102a243c
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -31,9 +30,9 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - uses: actions/download-artifact@v8
         with:
-          name: stride-plan-d3-i09-58184fb5e4e068dcfd7f49e04e0eb5ed19a083ee
+          name: stride-plan-d3-i09-56dfa742396e61754351a53d4f6a6a7e102a243c
           path: ${{ runner.temp }}/d3-package
-          run-id: 50241901802
+          run-id: 50244667907
           github-token: ${{ github.token }}
       - name: Install and verify isolated package on the disposable runner
         run: |
@@ -52,7 +51,22 @@ jobs:
           Write-Output "Installed executable SHA-256 $($manifest.binarySha256)"
       - name: Verify the pinned acceptance harness
         run: |
-          if ((git rev-parse HEAD) -cne 'ffcb6fe16d39f961c007c55c261a7f900235f32d') { throw 'Acceptance harness revision mismatch.' }
+          if ((git rev-parse HEAD) -cne '56dfa742396e61754351a53d4f6a6a7e102a243c') { throw 'Acceptance harness revision mismatch.' }
           Write-Output "Acceptance harness revision $(git rev-parse HEAD)"
+      - name: Apply and verify the two-line PR acceptance correction
+        run: |
+          $file = 'scripts/d3-i09-daily-use.mjs'
+          $source = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $file))
+          $anchor = '  await expect(rest).toContainText("Prescribed easy mileage");'
+          if ([regex]::Matches($source, [regex]::Escape($anchor)).Count -ne 1) { throw 'Expected one insertion point.' }
+          $nl = if ($source.Contains("`r`n")) { "`r`n" } else { "`n" }
+          $lines = @(
+            $anchor
+            '  await page.getByRole("button", { name: "Done", exact: true }).press("Enter");'
+            '  await expect(page.getByRole("combobox", { name: "Week" })).toBeVisible();'
+          )
+          [IO.File]::WriteAllText((Resolve-Path -LiteralPath $file), $source.Replace($anchor, ($lines -join $nl)))
+          if ((git hash-object -- $file) -cne 'f5b9b7a3dadb829ff51ba7a0b0d086aa9f8ff6be') { throw 'Corrected harness hash mismatch.' }
+          Write-Output 'Corrected harness matches 3d2fcd44c250146b1d9132c4bccb8fe66ce949a8'
       - name: Run installed synthetic daily-use acceptance
         run: node --experimental-strip-types scripts/d3-i09-packaged-smoke.mjs
