@@ -119,3 +119,14 @@ exact filename readback, ZIP creation, preview cancellation, restore into a
 clean profile, and restart with a synthetic journal. Verify FIT bytes and the
 exact release candidate separately in the full packaged workflow.
 [Hosted disposable verification](https://github.com/Rstanford1/stride-plan/actions/runs/50239798061/job/154949400355).
+
+On the installed `58184fb` candidate, two attempts reached the Training Plan
+preview and then entered the application's writes-disabled recovery screen.
+The second used the actual native date. An activation-only diagnostic found
+SQLite `user_version = 0` with zero activation rows after the failure.
+A fresh journal legitimately starts at version zero. Its direct native
+activation path accepted versions 3–5 only. The change installs the existing
+draft DDL through the same checked safety-copy and activation transaction.
+[Same-installer portable recovery pass](https://github.com/Rstanford1/stride-plan/actions/runs/50241901802/job/154959481669) ·
+[Native-date activation failure](https://github.com/Rstanford1/stride-plan/actions/runs/50243845900/job/154962594984) ·
+[Activation-only SQLite evidence](https://github.com/Rstanford1/stride-plan/actions/runs/50244103426/job/154963449286).
