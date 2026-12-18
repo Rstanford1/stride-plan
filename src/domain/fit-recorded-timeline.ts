@@ -1,0 +1,69 @@
+import type { FitSourceActivity } from "./types";
+
+export function recordedFitTimeline(
+  recording: FitSourceActivity,
+  distanceUnit: "mi" | "km",
+) {
+  const metersPerUnit = distanceUnit === "mi" ? 1609.344 : 1000;
+  let lastElapsed = -1;
+  let unplacedSamples = 0;
+  const points = recording.samples.flatMap((sample) => {
+    const elapsed = sample.elapsedSeconds;
+    if (
+      elapsed === undefined ||
+      !Number.isFinite(elapsed) ||
+      elapsed < 0 ||
+      elapsed <= lastElapsed
+    ) {
+      unplacedSamples += 1;
+      return [];
+    }
+    lastElapsed = elapsed;
+    const speed = sample.speedMetersPerSecond;
+    return [
+      {
+        elapsed,
+        pace:
+          speed !== undefined && Number.isFinite(speed) && speed > 0
+            ? metersPerUnit / speed
+            : null,
+      },
+    ];
+  });
+  const startedAt = Date.parse(recording.occurredAt);
+  const starts = recording.laps.map((lap) => {
+    if (!lap.startTime) return undefined;
+    const elapsed = (Date.parse(lap.startTime) - startedAt) / 1000;
+    return Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : undefined;
+  });
+  const laps = recording.laps.map((lap, index) => {
+    const start = starts[index];
+    const end =
+      index === starts.length - 1
+        ? recording.elapsedDurationSeconds
+        : starts[index + 1];
+    const distance =
+      lap.distanceMeters > 0 ? lap.distanceMeters / metersPerUnit : undefined;
+    const duration = lap.durationSeconds > 0 ? lap.durationSeconds : undefined;
+    return {
+      id: lap.id,
+      number: index + 1,
+      start,
+      end:
+        start !== undefined &&
+        end !== undefined &&
+        Number.isFinite(end) &&
+        end > start
+          ? end
+          : undefined,
+      distance,
+      duration,
+      pace:
+        distance !== undefined && duration !== undefined
+          ? duration / distance
+          : undefined,
+      averageHr: lap.averageHr,
+    };
+  });
+  return { points, unplacedSamples, laps };
+}

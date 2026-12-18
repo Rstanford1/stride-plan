@@ -10,6 +10,7 @@ import { fitReviewMatches } from "../domain/fit-review-match";
 import type { AppData, FitSourceActivity } from "../domain/types";
 import { formatDate, formatPrescription } from "../utils/format";
 import { FitDuplicateChoices } from "./FitDuplicateChoices";
+import { FitRecordedTimeline } from "./FitRecordedTimeline";
 import {
   confirmedManualFitMerge,
   fitReviewDuplicates,
@@ -329,6 +330,11 @@ export function FitReviewMatch({
               </dd>
             </div>
           </dl>
+          <FitRecordedTimeline
+            key={recording.id}
+            recording={recording}
+            distanceUnit={data.settings.distanceUnit}
+          />
           <label className="form-field full">
             Training date
             <input
