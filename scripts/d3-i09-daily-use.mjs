@@ -192,6 +192,17 @@ export function assertIntegratedSnapshot(snapshot, fitHash) {
   assert.deepEqual(fit.versions[1].sources, fit.versions[0].sources);
   assert.equal(fit.versions[0].sources[0].sourceHash, fitHash);
   assert.equal(fit.versions[1].assignedDate, checkpointFitDate);
+  const fitSession = snapshot.sessions.find(
+    (session) => session.id === fit.versions[1].plannedSessionId,
+  );
+  assert.equal(fitSession?.sourceSessionId, "session-4");
+  const manual = activities.find((item) =>
+    item.versions[0].sources.some((source) => source.kind === "manual"),
+  );
+  const manualSession = snapshot.sessions.find(
+    (session) => session.id === manual?.versions.at(-1)?.plannedSessionId,
+  );
+  assert.equal(manualSession?.sourceSessionId, "session-3");
   assert.equal(fit.versions[1].recorded.note, "Synthetic FIT correction");
   assert.equal(fit.versions[1].recorded.outcome, "completed");
   assert.equal(fit.versions[1].recorded.shoeAllocations.length, 1);
