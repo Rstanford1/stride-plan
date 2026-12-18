@@ -405,211 +405,305 @@ try {
     } finally {
       db.close();
     }
-    await importActivateAndRearrange(page, fixture);
-  }
-  stage = "confirmation";
-  let dialog = await openEntry(page);
-  await dialog.getByRole("spinbutton", { name: /Actual distance/ }).fill("4.5");
-  await dialog.getByRole("textbox", { name: /^Duration/ }).fill("42:21");
-  await dialog
-    .getByRole("combobox", { name: /^Shoes/ })
-    .selectOption("shoe-daily-trainer");
-  await saveEntry(dialog);
-  await closeApp();
-  const original = activity(await snapshot(), 1, null);
-  await verifyActivePlanSource();
-  console.log("Manual confirmation and receipt persisted.");
-
-  stage = "restart and correction";
-  page = await launch();
-  dialog = await openEntry(page);
-  await expect(
-    dialog.getByRole("spinbutton", { name: /Actual distance/ }),
-  ).toHaveValue("4.5");
-  await dialog
-    .getByRole("textbox", { name: /^Note/ })
-    .fill("synthetic correction");
-  await dialog
-    .getByRole("combobox", { name: /^Shoes/ })
-    .selectOption("shoe-workout");
-  await saveEntry(dialog);
-  const navigation = page.getByRole("navigation", { name: "Main navigation" });
-  await navigation.getByRole("button", { name: /^Shoes,/ }).click();
-  await expect(
-    page.getByRole("button", { name: /Daily trainer/ }),
-  ).toContainText("0 mi");
-  await expect(
-    page.getByRole("button", { name: /Workout shoe/ }),
-  ).toContainText("4.5 mi");
-
-  stage = "synthetic FIT source preservation";
-  await navigation.getByRole("button", { name: /^Settings,/ }).click();
-  await page.locator('input[type="file"][accept=".fit"]').setInputFiles({
-    name: fitName,
-    mimeType: "application/octet-stream",
-    buffer: syntheticFit,
-  });
-  await expect(
-    page.getByRole("status").filter({ hasText: "1 ready to review" }),
-  ).toBeVisible();
-  await expect
-    .poll(async () =>
-      (await readSnapshot()).fitSources.map((source) => source.sourceHash),
-    )
-    .toEqual([fitHash]);
-  if (integrated) {
-    stage = "integrated FIT review, confirmation and correction";
-    await reviewAndCorrectFit(page, fitName, fixture);
-  }
-  await closeApp();
-  const baseline = await snapshot();
-  if (integrated) assertIntegratedSnapshot(baseline, fitHash, fixture);
-  await verifyActivePlanSource();
-  const corrected = activity(baseline, 2, "synthetic correction");
-  assert.equal(corrected.id, original.id);
-  assert.deepEqual(corrected.confirmed, original.confirmed);
-  assert.deepEqual(corrected.versions[0], original.versions[0]);
-  assert.deepEqual(corrected.versions[1].sources, original.versions[0].sources);
-  assert.equal(baseline.fitSources.length, 1);
-  assert.equal(baseline.fitSources[0].sourceHash, fitHash);
-  await checkOwnedFile(fitPath);
-
-  stage = "complete safety copy and recovery";
-  const safety = join(artifacts, "safety.sqlite");
-  const savedFit = join(artifacts, basename(fitPath));
-  await copyDatabase(database, safety);
-  await copyFile(fitPath, savedFit);
-  page = await launch();
-  dialog = await openEntry(page);
-  await dialog
-    .getByRole("textbox", { name: /^Note/ })
-    .fill("later synthetic correction");
-  await saveEntry(dialog);
-  await closeApp();
-  activity(await snapshot(), 3, "later synthetic correction");
-  await copyDatabase(database, join(artifacts, "later.sqlite"));
-  await checkOwnedFile(fitPath);
-  // A rename must stay on the same volume as the test profile.
-  const laterFit = fitPath + ".pre-recovery";
-  await assert.rejects(access(laterFit), { code: "ENOENT" });
-  await rename(fitPath, laterFit);
-  assert.equal(hash(await readFile(laterFit)).toLowerCase(), fitHash);
-  await copyDatabase(safety, database);
-  await copyFile(savedFit, fitPath);
-  assert.equal(hash(await readFile(fitPath)).toLowerCase(), fitHash);
-  assert.deepEqual(await snapshot(), baseline);
-
-  page = await launch();
-  dialog = await openEntry(page);
-  await expect(dialog.getByRole("textbox", { name: /^Note/ })).toHaveValue(
-    "synthetic correction",
-  );
-  await closeApp();
-  assert.deepEqual(await snapshot(), baseline);
-  console.log(
-    "Packaged confirmation, correction, restart, single credit and SQLite/FIT recovery passed.",
-  );
-
-  stage = "packaged portable backup export";
-  page = await launch();
-  await page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("button", { name: /^Settings,/ })
-    .click();
-  const portableArchive = join(artifacts, "portable-recovery.zip");
-  await page.getByRole("button", { name: "Export portable backup" }).click();
-  try {
-    await chooseBackup("Save", portableArchive);
-  } catch (error) {
-    const state = await page.evaluate(() => {
-      const root = document.getElementById("root");
-      return {
-        preparingBackup: root?.textContent.includes(
-          "Preparing and verifying the backup",
-        ),
-        errorPresented: Boolean(root?.querySelector('[role="alert"]')),
-      };
-    });
-    console.error("Isolated portable export view", state);
-    throw error;
-  }
-  await expect(
-    page.getByRole("status").filter({ hasText: "Verified backup saved" }),
-  ).toBeVisible({ timeout: 15_000 });
-  await checkOwnedFile(portableArchive);
-  const archiveBytes = await readFile(portableArchive);
-  assert.deepEqual(
-    archiveBytes.subarray(0, 4),
-    Buffer.from([0x50, 0x4b, 0x03, 0x04]),
-    "The isolated export did not create a ZIP file.",
-  );
-  console.log("Verified portable ZIP created at the isolated path.");
-  await closeApp();
-
-  stage = "clean-profile portable restore and restart";
-  // Keep both pre-restore trees on their original volumes and guard the test
-  // identity before moving them. Only synthetic runner data is eligible.
-  for (const path of [config, profile]) {
-    await checkOwnedFile(path);
-    const retained = path + ".before-portable-restore";
-    await assert.rejects(access(retained), { code: "ENOENT" });
-    for (let attempt = 0; ; attempt++) {
+    if (process.env.D3_ACTIVATION_DIAGNOSTIC === "true") {
+      page.on("console", (message) => {
+        if (message.text().startsWith("D3 activation boundary "))
+          console.log(message.text());
+      });
+      await page.evaluate(() => {
+        const bridge = window.__TAURI_INTERNALS__;
+        const original = bridge.invoke.bind(bridge);
+        const safeCodes = new Set([
+          "invalid",
+          "unsupported",
+          "conflict",
+          "backup",
+          "storage",
+          "corrupt",
+          "recovery",
+          "unavailable",
+          "inaccessible",
+        ]);
+        bridge.invoke = async (command, ...args) => {
+          if (command !== "activate_training_plan")
+            return original(command, ...args);
+          try {
+            const result = await original(command, ...args);
+            console.log("D3 activation boundary acknowledged");
+            return result;
+          } catch (error) {
+            const code = error?.code;
+            const text = typeof error === "string" ? error.toLowerCase() : "";
+            const hint = safeCodes.has(code)
+              ? code
+              : text.includes("not allowed")
+                ? "command-denied"
+                : text.includes("not found")
+                  ? "command-not-found"
+                  : text.includes("invalid args")
+                    ? "invalid-arguments"
+                    : "unclassified-" + typeof error;
+            console.log("D3 activation boundary rejected " + hint);
+            throw error;
+          }
+        };
+      });
+      await page.getByRole("button", { name: /^Training,/ }).click();
+      const plan = page.getByRole("region", { name: "Active training plan" });
+      await plan.getByLabel("Choose training plan JSON").setInputFiles({
+        name: "synthetic-first-windows-candidate.json",
+        mimeType: "application/json",
+        buffer: fixture.planBytes,
+      });
+      await plan
+        .getByRole("button", { name: "Confirm activation from today" })
+        .press("Enter");
       try {
-        await rename(path, retained);
-        break;
-      } catch (error) {
-        if (attempt === 9 || !["EPERM", "EBUSY"].includes(error.code))
-          throw error;
-        await delay(300);
+        await expect(plan.getByRole("status")).toContainText(
+          "Plan activated and saved",
+        );
+      } finally {
+        const db = new DatabaseSync(database, { readOnly: true });
+        try {
+          const table = db
+            .prepare(
+              "SELECT 1 FROM sqlite_schema WHERE name='active_plan_records'",
+            )
+            .get();
+          const count = table
+            ? db
+                .prepare(
+                  "SELECT count(*) AS n FROM active_plan_records WHERE record_kind='activation'",
+                )
+                .get().n
+            : 0;
+          const version = db.prepare("PRAGMA user_version").get().user_version;
+          console.log("D3 observed post-activation SQLite state", {
+            version,
+            activationRows: count,
+          });
+        } finally {
+          db.close();
+        }
       }
+      await closeApp();
+      process.exitCode = 0;
+    } else {
+      await importActivateAndRearrange(page, fixture);
     }
   }
-  page = await launch("restore");
-  const choose = page.getByRole("button", { name: "Choose portable backup" });
-  await choose.click();
-  await chooseBackup("Open", portableArchive);
-  await expect(
-    page.getByRole("region", { name: "Portable backup preview" }),
-  ).toContainText("Original FIT files: 1", { timeout: 15_000 });
-  await assert.rejects(access(database), { code: "ENOENT" });
-  await page.getByRole("button", { name: "Cancel restore" }).click();
-  await expect(choose).toBeVisible();
-  await assert.rejects(access(database), { code: "ENOENT" });
+  if (process.env.D3_ACTIVATION_DIAGNOSTIC !== "true") {
+    stage = "confirmation";
+    let dialog = await openEntry(page);
+    await dialog
+      .getByRole("spinbutton", { name: /Actual distance/ })
+      .fill("4.5");
+    await dialog.getByRole("textbox", { name: /^Duration/ }).fill("42:21");
+    await dialog
+      .getByRole("combobox", { name: /^Shoes/ })
+      .selectOption("shoe-daily-trainer");
+    await saveEntry(dialog);
+    await closeApp();
+    const original = activity(await snapshot(), 1, null);
+    await verifyActivePlanSource();
+    console.log("Manual confirmation and receipt persisted.");
 
-  await choose.click();
-  await chooseBackup("Open", portableArchive);
-  await page
-    .getByRole("button", { name: "Restore into this profile" })
-    .press("Enter");
-  await expect(
-    page
-      .getByRole("status")
-      .filter({ hasText: "Portable backup restored and verified" }),
-  ).toBeVisible({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Open restored journal" }).click();
-  dialog = await openEntry(page);
-  await expect(dialog.getByRole("textbox", { name: /^Note/ })).toHaveValue(
-    "synthetic correction",
-  );
-  await closeApp();
-  assert.deepEqual(await snapshot(), baseline);
-  await checkOwnedFile(fitPath);
-  assert.deepEqual(await readFile(fitPath), syntheticFit);
+    stage = "restart and correction";
+    page = await launch();
+    dialog = await openEntry(page);
+    await expect(
+      dialog.getByRole("spinbutton", { name: /Actual distance/ }),
+    ).toHaveValue("4.5");
+    await dialog
+      .getByRole("textbox", { name: /^Note/ })
+      .fill("synthetic correction");
+    await dialog
+      .getByRole("combobox", { name: /^Shoes/ })
+      .selectOption("shoe-workout");
+    await saveEntry(dialog);
+    const navigation = page.getByRole("navigation", {
+      name: "Main navigation",
+    });
+    await navigation.getByRole("button", { name: /^Shoes,/ }).click();
+    await expect(
+      page.getByRole("button", { name: /Daily trainer/ }),
+    ).toContainText("0 mi");
+    await expect(
+      page.getByRole("button", { name: /Workout shoe/ }),
+    ).toContainText("4.5 mi");
 
-  page = await launch();
-  await closeApp();
-  const restored = await snapshot();
-  assert.deepEqual(restored, baseline);
-  await verifyActivePlanSource();
-  if (integrated) {
-    assertIntegratedSnapshot(restored, fitHash, fixture);
+    stage = "synthetic FIT source preservation";
+    await navigation.getByRole("button", { name: /^Settings,/ }).click();
+    await page.locator('input[type="file"][accept=".fit"]').setInputFiles({
+      name: fitName,
+      mimeType: "application/octet-stream",
+      buffer: syntheticFit,
+    });
+    await expect(
+      page.getByRole("status").filter({ hasText: "1 ready to review" }),
+    ).toBeVisible();
+    await expect
+      .poll(async () =>
+        (await readSnapshot()).fitSources.map((source) => source.sourceHash),
+      )
+      .toEqual([fitHash]);
+    if (integrated) {
+      stage = "integrated FIT review, confirmation and correction";
+      await reviewAndCorrectFit(page, fitName, fixture);
+    }
+    await closeApp();
+    const baseline = await snapshot();
+    if (integrated) assertIntegratedSnapshot(baseline, fitHash, fixture);
+    await verifyActivePlanSource();
+    const corrected = activity(baseline, 2, "synthetic correction");
+    assert.equal(corrected.id, original.id);
+    assert.deepEqual(corrected.confirmed, original.confirmed);
+    assert.deepEqual(corrected.versions[0], original.versions[0]);
+    assert.deepEqual(
+      corrected.versions[1].sources,
+      original.versions[0].sources,
+    );
+    assert.equal(baseline.fitSources.length, 1);
+    assert.equal(baseline.fitSources[0].sourceHash, fitHash);
+    await checkOwnedFile(fitPath);
+
+    stage = "complete safety copy and recovery";
+    const safety = join(artifacts, "safety.sqlite");
+    const savedFit = join(artifacts, basename(fitPath));
+    await copyDatabase(database, safety);
+    await copyFile(fitPath, savedFit);
+    page = await launch();
+    dialog = await openEntry(page);
+    await dialog
+      .getByRole("textbox", { name: /^Note/ })
+      .fill("later synthetic correction");
+    await saveEntry(dialog);
+    await closeApp();
+    activity(await snapshot(), 3, "later synthetic correction");
+    await copyDatabase(database, join(artifacts, "later.sqlite"));
+    await checkOwnedFile(fitPath);
+    // A rename must stay on the same volume as the test profile.
+    const laterFit = fitPath + ".pre-recovery";
+    await assert.rejects(access(laterFit), { code: "ENOENT" });
+    await rename(fitPath, laterFit);
+    assert.equal(hash(await readFile(laterFit)).toLowerCase(), fitHash);
+    await copyDatabase(safety, database);
+    await copyFile(savedFit, fitPath);
+    assert.equal(hash(await readFile(fitPath)).toLowerCase(), fitHash);
+    assert.deepEqual(await snapshot(), baseline);
+
+    page = await launch();
+    dialog = await openEntry(page);
+    await expect(dialog.getByRole("textbox", { name: /^Note/ })).toHaveValue(
+      "synthetic correction",
+    );
+    await closeApp();
+    assert.deepEqual(await snapshot(), baseline);
     console.log(
-      "First usable Windows candidate daily-use and recovery evidence passed.",
+      "Packaged confirmation, correction, restart, single credit and SQLite/FIT recovery passed.",
+    );
+
+    stage = "packaged portable backup export";
+    page = await launch();
+    await page
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("button", { name: /^Settings,/ })
+      .click();
+    const portableArchive = join(artifacts, "portable-recovery.zip");
+    await page.getByRole("button", { name: "Export portable backup" }).click();
+    try {
+      await chooseBackup("Save", portableArchive);
+    } catch (error) {
+      const state = await page.evaluate(() => {
+        const root = document.getElementById("root");
+        return {
+          preparingBackup: root?.textContent.includes(
+            "Preparing and verifying the backup",
+          ),
+          errorPresented: Boolean(root?.querySelector('[role="alert"]')),
+        };
+      });
+      console.error("Isolated portable export view", state);
+      throw error;
+    }
+    await expect(
+      page.getByRole("status").filter({ hasText: "Verified backup saved" }),
+    ).toBeVisible({ timeout: 15_000 });
+    await checkOwnedFile(portableArchive);
+    const archiveBytes = await readFile(portableArchive);
+    assert.deepEqual(
+      archiveBytes.subarray(0, 4),
+      Buffer.from([0x50, 0x4b, 0x03, 0x04]),
+      "The isolated export did not create a ZIP file.",
+    );
+    console.log("Verified portable ZIP created at the isolated path.");
+    await closeApp();
+
+    stage = "clean-profile portable restore and restart";
+    // Keep both pre-restore trees on their original volumes and guard the test
+    // identity before moving them. Only synthetic runner data is eligible.
+    for (const path of [config, profile]) {
+      await checkOwnedFile(path);
+      const retained = path + ".before-portable-restore";
+      await assert.rejects(access(retained), { code: "ENOENT" });
+      for (let attempt = 0; ; attempt++) {
+        try {
+          await rename(path, retained);
+          break;
+        } catch (error) {
+          if (attempt === 9 || !["EPERM", "EBUSY"].includes(error.code))
+            throw error;
+          await delay(300);
+        }
+      }
+    }
+    page = await launch("restore");
+    const choose = page.getByRole("button", { name: "Choose portable backup" });
+    await choose.click();
+    await chooseBackup("Open", portableArchive);
+    await expect(
+      page.getByRole("region", { name: "Portable backup preview" }),
+    ).toContainText("Original FIT files: 1", { timeout: 15_000 });
+    await assert.rejects(access(database), { code: "ENOENT" });
+    await page.getByRole("button", { name: "Cancel restore" }).click();
+    await expect(choose).toBeVisible();
+    await assert.rejects(access(database), { code: "ENOENT" });
+
+    await choose.click();
+    await chooseBackup("Open", portableArchive);
+    await page
+      .getByRole("button", { name: "Restore into this profile" })
+      .press("Enter");
+    await expect(
+      page
+        .getByRole("status")
+        .filter({ hasText: "Portable backup restored and verified" }),
+    ).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Open restored journal" }).click();
+    dialog = await openEntry(page);
+    await expect(dialog.getByRole("textbox", { name: /^Note/ })).toHaveValue(
+      "synthetic correction",
+    );
+    await closeApp();
+    assert.deepEqual(await snapshot(), baseline);
+    await checkOwnedFile(fitPath);
+    assert.deepEqual(await readFile(fitPath), syntheticFit);
+
+    page = await launch();
+    await closeApp();
+    const restored = await snapshot();
+    assert.deepEqual(restored, baseline);
+    await verifyActivePlanSource();
+    if (integrated) {
+      assertIntegratedSnapshot(restored, fitHash, fixture);
+      console.log(
+        "First usable Windows candidate daily-use and recovery evidence passed.",
+      );
+    }
+    console.log(
+      "Packaged ZIP export, preview cancellation, clean-profile restore, and restart passed.",
     );
   }
-  console.log(
-    "Packaged ZIP export, preview cancellation, clean-profile restore, and restart passed.",
-  );
 } catch (error) {
   throw new Error("Packaged verification stopped at: " + stage, {
     cause: error,
