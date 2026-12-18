@@ -93,3 +93,9 @@ As and Open dialogs to export, cancel a restore preview, and restore into a
 fresh test profile. The prior test profile stays on its original volumes and
 the probe checks the journal and original FIT bytes after reopening. A passing
 run on the exact PR revision is required as evidence of this workflow.
+
+The pinned installer from `9231624` verified both guarded native dialogs,
+exact filename readback, ZIP creation, preview cancellation, restore into a
+clean profile, and restart with a synthetic journal. Verify FIT bytes and the
+exact release candidate separately in the full packaged workflow.
+[Hosted disposable verification](https://github.com/Rstanford1/stride-plan/actions/runs/50239798061/job/154949400355).

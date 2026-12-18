@@ -225,7 +225,7 @@ const runDialogAutomation = promisify(execFile);
 async function chooseBackup(mode, archivePath) {
   // Playwright routes the WebView's loopback IPC on this event loop.
   // Keep it available while the native dialog opens and waits for input.
-  await runDialogAutomation(
+  const { stdout } = await runDialogAutomation(
     "powershell.exe",
     [
       "-NoProfile",
@@ -242,6 +242,7 @@ async function chooseBackup(mode, archivePath) {
     ],
     { encoding: "utf8", timeout: 35000, windowsHide: true },
   );
+  console.log(stdout.trim());
 }
 
 async function closeApp() {
@@ -457,6 +458,13 @@ try {
     page.getByRole("status").filter({ hasText: "Verified backup saved" }),
   ).toBeVisible({ timeout: 15_000 });
   await checkOwnedFile(portableArchive);
+  const archiveBytes = await readFile(portableArchive);
+  assert.deepEqual(
+    archiveBytes.subarray(0, 4),
+    Buffer.from([0x50, 0x4b, 0x03, 0x04]),
+    "The isolated export did not create a ZIP file.",
+  );
+  console.log("Verified portable ZIP created at the isolated path.");
   await closeApp();
 
   stage = "clean-profile portable restore and restart";
