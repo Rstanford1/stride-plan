@@ -1136,16 +1136,24 @@ activity after a durable save.
 
 The owner approved a versioned ZIP carrying a verified SQLite snapshot,
 original FIT bytes, and provenance receipts. Preserve saved plans and drafts
-with the snapshot and verify any referenced original plan files needed by
-those records. Credentials stay in Windows Credential Manager. Use the
+with the snapshot. Verify on-disk draft sources and each activation's original
+bytes embedded in SQLite. Credentials stay in Windows Credential Manager. Use the
 existing locked ZIP dependency and a native Save As action. Verify the copied
 SQLite database, every source, and the staged archive before publishing.
 Include preserved FIT originals and receipts even when retrieval has not yet
 created a journal entry. A missing or damaged original prevents a complete export.
 
-Clean-profile restore is a subsequent step of the approved contract. Validate
-the version, member paths, manifest and bytes, and show the recovery preview
-before writing into an empty isolated profile.
+Clean-profile restore is the next step of the approved contract. Inspect portable
+backup validates the ZIP version, member paths, digests, source identity, and
+SQLite integrity, then checks that the archive includes its database references.
+The Windows preview shows format and source counts using temporary storage.
+On a fresh Windows profile the user can start a new journal or choose and
+preview a portable backup before explicit restore. Recovery reserves the
+profile before publishing verified originals, then publishes SQLite last
+without replacing a database. Interrupted publication resumes with the same
+backup. The existing installed-profile load path and credential store are
+outside the restore path. Isolated Windows restart verification and owner
+acceptance are tracked in the restore PR.
 
 #### Validation and confirmation
 

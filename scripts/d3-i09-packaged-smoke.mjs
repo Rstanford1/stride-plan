@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import {
@@ -13,6 +13,8 @@ import {
 import { basename, join, resolve } from "node:path";
 import { backup, DatabaseSync } from "node:sqlite";
 import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { chromium, expect } from "@playwright/test";
 import { createFitFixture } from "../src/test/fit-fixture.ts";
 
@@ -80,7 +82,7 @@ await mkdir(artifacts);
 let child;
 let stage = "launch";
 
-async function launch() {
+async function launch(mode = "existing") {
   assert.deepEqual(
     listeners(),
     [],
@@ -139,11 +141,108 @@ async function launch() {
     await page.evaluate(() => "__TAURI_INTERNALS__" in window),
     true,
   );
-  await expect(
-    page.getByRole("navigation", { name: "Main navigation" }),
-  ).toBeVisible();
+  try {
+    if (mode === "restore") {
+      await expect(
+        page.getByRole("button", { name: "Choose portable backup" }),
+      ).toBeVisible();
+    } else {
+      if (mode === "new") {
+        const start = page.getByRole("button", { name: "Start a new journal" });
+        await start.focus();
+        await expect(start).toBeFocused();
+        await start.press("Enter");
+      }
+      await expect(
+        page.getByRole("navigation", { name: "Main navigation" }),
+      ).toBeVisible();
+    }
+  } catch (error) {
+    // These fixed labels and file-presence flags contain no journal data.
+    const state = await page.evaluate(() => {
+      const text = document.getElementById("root")?.textContent ?? "";
+      return {
+        hasContent: text.trim().length > 0,
+        checking: text.includes("Checking local journal storage"),
+        unavailable: text.includes("Retry checking storage"),
+        openJournal: text.includes("Open your journal"),
+        interrupted: text.includes("resume the interrupted restore"),
+        storageError: text.includes(
+          "Local plan and journal storage is unavailable",
+        ),
+        navigation: Boolean(
+          document.querySelector('nav[aria-label="Main navigation"]'),
+        ),
+      };
+    });
+    const databasePresent = await access(database).then(
+      () => true,
+      () => false,
+    );
+    const statusResult = await page.evaluate(async () => {
+      const expected = new Set(["empty", "existing", "interruptedRestore"]);
+      try {
+        const result = await window.__TAURI_INTERNALS__.invoke(
+          "portable_profile_status",
+          { request: { contractVersion: 1 } },
+        );
+        if (expected.has(result)) return result;
+        return typeof result === "string" &&
+          expected.has(result.replace(/^"|"$/g, ""))
+          ? "quoted-status"
+          : "unexpected-" + typeof result;
+      } catch (failure) {
+        const codes = new Set([
+          "storage",
+          "unsupported",
+          "portable_restore_profile",
+          "portable_restore_not_empty",
+        ]);
+        if (failure && codes.has(failure.code)) return failure.code;
+        const message =
+          typeof failure === "string" ? failure.toLowerCase() : "";
+        if (message.includes("not found")) return "command-not-found";
+        if (message.includes("not allowed") || message.includes("denied"))
+          return "command-denied";
+        if (message.includes("invalid args")) return "invalid-args";
+        return "failed-" + typeof failure;
+      }
+    });
+    console.error("Isolated startup state", {
+      mode,
+      databasePresent,
+      statusResult,
+      ...state,
+    });
+    throw error;
+  }
   console.log("Isolated packaged Tauri renderer attached over loopback.");
   return page;
+}
+
+const runDialogAutomation = promisify(execFile);
+
+async function chooseBackup(mode, archivePath) {
+  // Playwright routes the WebView's loopback IPC on this event loop.
+  // Keep it available while the native dialog opens and waits for input.
+  const { stdout } = await runDialogAutomation(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-STA",
+      "-File",
+      fileURLToPath(new URL("./d3-choose-native-backup.ps1", import.meta.url)),
+      "-AppProcessId",
+      String(child.pid),
+      "-Mode",
+      mode,
+      "-ArchivePath",
+      archivePath,
+    ],
+    { encoding: "utf8", timeout: 35000, windowsHide: true },
+  );
+  console.log(stdout.trim());
 }
 
 async function closeApp() {
@@ -235,7 +334,7 @@ function activity(data, revision, note) {
 }
 
 try {
-  let page = await launch();
+  let page = await launch("new");
   stage = "confirmation";
   let dialog = await openEntry(page);
   await dialog.getByRole("spinbutton", { name: /Actual distance/ }).fill("4.5");
@@ -330,6 +429,99 @@ try {
   assert.deepEqual(await snapshot(), baseline);
   console.log(
     "Packaged confirmation, correction, restart, single credit and SQLite/FIT recovery passed.",
+  );
+
+  stage = "packaged portable backup export";
+  page = await launch();
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: /^Settings,/ })
+    .click();
+  const portableArchive = join(artifacts, "portable-recovery.zip");
+  await page.getByRole("button", { name: "Export portable backup" }).click();
+  try {
+    await chooseBackup("Save", portableArchive);
+  } catch (error) {
+    const state = await page.evaluate(() => {
+      const root = document.getElementById("root");
+      return {
+        preparingBackup: root?.textContent.includes(
+          "Preparing and verifying the backup",
+        ),
+        errorPresented: Boolean(root?.querySelector('[role="alert"]')),
+      };
+    });
+    console.error("Isolated portable export view", state);
+    throw error;
+  }
+  await expect(
+    page.getByRole("status").filter({ hasText: "Verified backup saved" }),
+  ).toBeVisible({ timeout: 15_000 });
+  await checkOwnedFile(portableArchive);
+  const archiveBytes = await readFile(portableArchive);
+  assert.deepEqual(
+    archiveBytes.subarray(0, 4),
+    Buffer.from([0x50, 0x4b, 0x03, 0x04]),
+    "The isolated export did not create a ZIP file.",
+  );
+  console.log("Verified portable ZIP created at the isolated path.");
+  await closeApp();
+
+  stage = "clean-profile portable restore and restart";
+  // Keep both pre-restore trees on their original volumes and guard the test
+  // identity before moving them. Only synthetic runner data is eligible.
+  for (const path of [config, profile]) {
+    await checkOwnedFile(path);
+    const retained = path + ".before-portable-restore";
+    await assert.rejects(access(retained), { code: "ENOENT" });
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await rename(path, retained);
+        break;
+      } catch (error) {
+        if (attempt === 9 || !["EPERM", "EBUSY"].includes(error.code))
+          throw error;
+        await delay(300);
+      }
+    }
+  }
+  page = await launch("restore");
+  const choose = page.getByRole("button", { name: "Choose portable backup" });
+  await choose.click();
+  await chooseBackup("Open", portableArchive);
+  await expect(
+    page.getByRole("region", { name: "Portable backup preview" }),
+  ).toContainText("Original FIT files: 1", { timeout: 15_000 });
+  await assert.rejects(access(database), { code: "ENOENT" });
+  await page.getByRole("button", { name: "Cancel restore" }).click();
+  await expect(choose).toBeVisible();
+  await assert.rejects(access(database), { code: "ENOENT" });
+
+  await choose.click();
+  await chooseBackup("Open", portableArchive);
+  await page
+    .getByRole("button", { name: "Restore into this profile" })
+    .press("Enter");
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "Portable backup restored and verified" }),
+  ).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Open restored journal" }).click();
+  dialog = await openEntry(page);
+  await expect(dialog.getByRole("textbox", { name: /^Note/ })).toHaveValue(
+    "synthetic correction",
+  );
+  await closeApp();
+  assert.deepEqual(await snapshot(), baseline);
+  await checkOwnedFile(fitPath);
+  assert.deepEqual(await readFile(fitPath), syntheticFit);
+
+  page = await launch();
+  await closeApp();
+  assert.deepEqual(await snapshot(), baseline);
+  console.log(
+    "Packaged ZIP export, preview cancellation, clean-profile restore, and restart passed.",
   );
 } catch (error) {
   throw new Error("Packaged verification stopped at: " + stage, {

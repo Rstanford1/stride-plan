@@ -946,6 +946,20 @@ mod tests {
             )
             .unwrap();
             drop(archive);
+            let checked = crate::portable_backup::restore::preview_archive(archive_path.clone())
+                .await
+                .unwrap();
+            let preview = checked.preview;
+            assert_eq!(
+                serde_json::from_str::<Value>(&checked.snapshot).unwrap(),
+                after
+            );
+            assert_eq!(preview.snapshot_version, 7);
+            assert_eq!(preview.fit_files, 2);
+            assert_eq!(
+                preview.garmin_receipts,
+                if kind == "garmin" { 2 } else { 1 }
+            );
             let mut later = after.clone();
             later["history"] = json!("later synthetic edit");
             profile
@@ -958,49 +972,30 @@ mod tests {
                 .await
                 .unwrap();
 
-            let recovered = profile.0.join("complete-recovered");
-            fs::create_dir(&recovered).unwrap();
-            let mut archive = zip::ZipArchive::new(fs::File::open(archive_path).unwrap()).unwrap();
-            let source_base = format!("fit-sources/{}/{unreviewed_hash}", &unreviewed_hash[..2]);
-            for (path, expected) in [
-                (format!("{source_base}.fit"), unreviewed.to_vec()),
-                (
-                    format!("{source_base}.garmin-345.json"),
-                    crate::fit_source_store::garmin_receipt_bytes("345", &unreviewed_hash),
-                ),
-            ] {
-                let mut actual = Vec::new();
-                std::io::copy(&mut archive.by_name(&path).unwrap(), &mut actual).unwrap();
-                assert_eq!(actual, expected);
-            }
-            let mut archived_db = archive.by_name("stride-plan.sqlite").unwrap();
-            std::io::copy(
-                &mut archived_db,
-                &mut fs::File::create(recovered.join("snapshot.sqlite")).unwrap(),
-            )
-            .unwrap();
-            drop(archived_db);
-            let root = recovered.join("sources");
-            let relative = format!("fit-sources/{}/{hash}.fit", &hash[..2]);
-            fs::create_dir_all(root.join("fit-sources").join(&hash[..2])).unwrap();
-            let mut archived_source = archive.by_name(&relative).unwrap();
-            std::io::copy(
-                &mut archived_source,
-                &mut fs::File::create(root.join(relative)).unwrap(),
-            )
-            .unwrap();
-            drop(archived_source);
-            if kind == "garmin" {
-                let relative = format!("fit-sources/{}/{hash}.garmin-123.json", &hash[..2]);
-                std::io::copy(
-                    &mut archive.by_name(&relative).unwrap(),
-                    &mut fs::File::create(root.join(relative)).unwrap(),
-                )
+            let recovered = Store {
+                database: profile.0.join("recovered-config").join("stride-plan.db"),
+                sources: profile.0.join("recovered-sources"),
+                fault: None,
+            };
+            let prepared = crate::portable_backup::restore::prepare_archive(archive_path.clone())
+                .await
                 .unwrap();
-            }
+            use crate::portable_backup::restore::profile::{
+                profile_state, publish_profile, ProfileState,
+            };
+            assert_eq!(profile_state(&recovered).unwrap(), ProfileState::Empty);
+            publish_profile(&recovered, prepared).unwrap();
+            assert_eq!(profile_state(&recovered).unwrap(), ProfileState::Existing);
+            let attempt = crate::portable_backup::restore::prepare_archive(archive_path)
+                .await
+                .unwrap();
+            assert_eq!(
+                publish_profile(&recovered, attempt).unwrap_err().code,
+                "portable_restore_not_empty"
+            );
             let mut restored = sqlx::SqliteConnection::connect_with(
                 &SqliteConnectOptions::new()
-                    .filename(recovered.join("snapshot.sqlite"))
+                    .filename(&recovered.database)
                     .read_only(true),
             )
             .await
@@ -1018,8 +1013,12 @@ mod tests {
                 .unwrap();
             assert_eq!(serde_json::from_str::<Value>(&raw).unwrap(), after);
             restored.close().await.unwrap();
-            let restored_sources = FitSourceStorage::new(recovered.join("sources"));
+            let restored_sources = FitSourceStorage::new(recovered.sources);
             assert_eq!(restored_sources.read(&hash).unwrap(), bytes);
+            assert_eq!(restored_sources.read(&unreviewed_hash).unwrap(), unreviewed);
+            restored_sources
+                .verify_garmin_receipt("345", &unreviewed_hash)
+                .unwrap();
             if kind == "garmin" {
                 restored_sources
                     .verify_garmin_receipt("123", &hash)

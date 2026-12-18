@@ -12,8 +12,12 @@ import { BrowserRepository, STORAGE_KEY } from "../data/repository";
 import { createInitialData } from "../domain/seed";
 import { parseBackup, serializeBackup } from "../domain/backup";
 import { syntheticDraft } from "../test/plan-draft-fixture";
+import * as portableBackup from "../data/portable-backup";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 it("offers JSON-only plan intake without changing legacy imported sessions or training history", async () => {
   const legacy = createInitialData();
@@ -79,6 +83,9 @@ it("offers JSON-only plan intake without changing legacy imported sessions or tr
     screen.getByRole("button", { name: "Export portable backup" }),
   ).toBeDisabled();
   expect(
+    screen.getByRole("button", { name: "Inspect portable backup" }),
+  ).toBeDisabled();
+  expect(
     screen.getByText("Portable export uses the Windows app."),
   ).toBeVisible();
   fireEvent.change(screen.getByLabelText("JSON training-plan file"), {
@@ -105,4 +112,53 @@ it("offers JSON-only plan intake without changing legacy imported sessions or tr
   expect(storage.removeItem).not.toHaveBeenCalled();
   expect(await new BrowserRepository(storage).load()).toEqual(legacy);
   expect(parseBackup(serializeBackup(legacy))).toEqual(legacy);
+});
+
+it("previews a verified portable backup without changing the current journal", async () => {
+  vi.spyOn(portableBackup, "portableBackupAvailable").mockReturnValue(true);
+  const inspect = vi
+    .spyOn(portableBackup, "previewPortableBackup")
+    .mockResolvedValueOnce({
+      archiveVersion: 1,
+      snapshotVersion: 7,
+      databaseBytes: 65536,
+      fitFiles: 2,
+      planFiles: 1,
+      garminReceipts: 1,
+    })
+    .mockResolvedValueOnce(null);
+  const raw = serializeBackup(createInitialData());
+  const storage = {
+    getItem: (key: string) => (key === STORAGE_KEY ? raw : null),
+    setItem: vi.fn(),
+    removeItem: vi.fn(),
+  };
+  render(
+    <AppProvider repository={new BrowserRepository(storage)}>
+      <DataScreen />
+    </AppProvider>,
+  );
+
+  const button = screen.getByRole("button", {
+    name: "Inspect portable backup",
+  });
+  button.focus();
+  expect(button).toHaveFocus();
+  fireEvent.click(button);
+  const preview = await screen.findByRole("region", {
+    name: "Portable backup preview",
+  });
+  expect(preview).toHaveTextContent("Original FIT files: 2");
+  expect(preview).toHaveTextContent("Original plan files: 1");
+  expect(preview).toHaveTextContent("Garmin provenance receipts: 1");
+  expect(screen.getByText("Portable backup verified.")).toBeVisible();
+
+  fireEvent.click(button);
+  await waitFor(() => expect(button).toBeEnabled());
+  expect(inspect).toHaveBeenCalledTimes(2);
+  expect(
+    screen.queryByRole("region", { name: "Portable backup preview" }),
+  ).not.toBeInTheDocument();
+  expect(storage.setItem).not.toHaveBeenCalled();
+  expect(storage.removeItem).not.toHaveBeenCalled();
 });

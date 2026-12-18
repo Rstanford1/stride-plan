@@ -5,14 +5,17 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use sqlx::{sqlite::SqliteConnectOptions, Connection, SqliteConnection};
+use sqlx::{sqlite::SqliteConnectOptions, Connection, Row, SqliteConnection};
 use std::{
     collections::BTreeSet,
     fs::{File, OpenOptions},
-    io::{self, Read, Seek, SeekFrom, Write},
+    io::{self, Read, Seek, Write},
     path::PathBuf,
 };
 use zip::{write::SimpleFileOptions, ZipArchive, ZipWriter};
+
+#[path = "portable_restore.rs"]
+pub(crate) mod restore;
 
 const VERSION: u32 = 1;
 const MANIFEST: &str = "manifest.json";
@@ -114,6 +117,65 @@ fn references(snapshot: &Value) -> Result<(BTreeSet<String>, BTreeSet<(String, S
     Ok((fit, receipts))
 }
 
+struct SnapshotInventory {
+    fit: BTreeSet<String>,
+    plans: BTreeSet<String>,
+    required_receipts: BTreeSet<(String, String)>,
+    inline_plans: BTreeSet<String>,
+    snapshot_version: u64,
+    snapshot_json: String,
+}
+
+async fn snapshot_inventory(copy: &mut SqliteConnection) -> Result<SnapshotInventory> {
+    let revision = check_schema(copy).await?;
+    integrity(copy).await?;
+    let raw: String = sqlx::query_scalar("SELECT payload FROM app_state WHERE id=1")
+        .fetch_one(&mut *copy)
+        .await?;
+    let value = serde_json::from_str(&raw).map_err(|_| error("corrupt"))?;
+    let (fit, required_receipts) = references(&value)?;
+    let mut plans = BTreeSet::new();
+    if revision >= 3 {
+        plans.extend(
+            sqlx::query_scalar::<_, String>("SELECT source_hash FROM plan_draft_sources")
+                .fetch_all(&mut *copy)
+                .await?,
+        );
+    }
+    let mut inline_plans = BTreeSet::new();
+    if revision == 5 {
+        let rows = sqlx::query(
+            "SELECT source_hash,payload FROM active_plan_records WHERE record_kind='activation'",
+        )
+        .fetch_all(&mut *copy)
+        .await?;
+        for row in rows {
+            let hash: String = row.try_get("source_hash")?;
+            let payload: Value = serde_json::from_str(row.try_get::<&str, _>("payload")?)
+                .map_err(|_| error("portable_source"))?;
+            crate::active_plan_store::verified_activation_source(&payload, &hash)
+                .map_err(|_| error("portable_source"))?;
+            inline_plans.insert(hash);
+        }
+        if inline_plans.is_empty() {
+            return Err(error("portable_source"));
+        }
+    }
+    if !plans.iter().all(|hash| is_hash(hash)) {
+        return Err(error("portable_source"));
+    }
+    Ok(SnapshotInventory {
+        fit,
+        plans,
+        required_receipts,
+        inline_plans,
+        snapshot_version: value["schemaVersion"]
+            .as_u64()
+            .ok_or_else(|| error("corrupt"))?,
+        snapshot_json: raw,
+    })
+}
+
 impl Store {
     pub(crate) async fn prepare_portable_backup(&self) -> Result<PreparedBackup> {
         let _source = guard(&self.database, false)?;
@@ -148,40 +210,14 @@ impl Store {
                 .foreign_keys(true),
         )
         .await?;
-        let revision = check_schema(&mut copy).await?;
-        integrity(&mut copy).await?;
-        let raw: String = sqlx::query_scalar("SELECT payload FROM app_state WHERE id=1")
-            .fetch_one(&mut copy)
-            .await?;
-        let value = serde_json::from_str(&raw).map_err(|_| error("corrupt"))?;
-        let (fit, required_receipts) = references(&value)?;
-        let mut plans = BTreeSet::new();
-        if revision >= 3 {
-            plans.extend(
-                sqlx::query_scalar::<_, String>("SELECT source_hash FROM plan_draft_sources")
-                    .fetch_all(&mut copy)
-                    .await?,
-            );
-        }
-        if revision == 5 {
-            plans.extend(
-                sqlx::query_scalar::<_, String>(
-                    "SELECT source_hash FROM active_plan_records WHERE record_kind='activation'",
-                )
-                .fetch_all(&mut copy)
-                .await?,
-            );
-        }
-        if !plans.iter().all(|hash| is_hash(hash)) {
-            return Err(error("portable_source"));
-        }
+        let inventory = snapshot_inventory(&mut copy).await?;
         copy.close().await?;
         Ok(PreparedBackup {
             snapshot,
             root: self.sources.clone(),
-            fit,
-            plans,
-            required_receipts,
+            fit: inventory.fit,
+            plans: inventory.plans,
+            required_receipts: inventory.required_receipts,
         })
     }
 }
@@ -299,19 +335,26 @@ impl PreparedBackup {
     }
 }
 
-pub(crate) fn verify_archive(input: impl Read + Seek, expected: &Manifest) -> Result<()> {
-    let mut zip = ZipArchive::new(input).map_err(|_| error("export_verify"))?;
-    if zip.len() != expected.entries.len() + 1 {
-        return Err(error("export_verify"));
-    }
+fn read_manifest(zip: &mut ZipArchive<impl Read + Seek>) -> Result<Manifest> {
     let mut raw = Vec::new();
     zip.by_name(MANIFEST)
         .map_err(|_| error("export_verify"))?
         .take(MANIFEST_LIMIT + 1)
         .read_to_end(&mut raw)
         .map_err(|_| error("export_verify"))?;
-    let manifest: Manifest = serde_json::from_slice(&raw).map_err(|_| error("export_verify"))?;
-    if manifest != *expected || raw.len() as u64 > MANIFEST_LIMIT {
+    if raw.len() as u64 > MANIFEST_LIMIT {
+        return Err(error("export_verify"));
+    }
+    serde_json::from_slice(&raw).map_err(|_| error("export_verify"))
+}
+
+pub(crate) fn verify_archive(input: impl Read + Seek, expected: &Manifest) -> Result<()> {
+    let mut zip = ZipArchive::new(input).map_err(|_| error("export_verify"))?;
+    if zip.len() != expected.entries.len() + 1 {
+        return Err(error("export_verify"));
+    }
+    let manifest = read_manifest(&mut zip)?;
+    if manifest != *expected {
         return Err(error("export_verify"));
     }
     for entry in &manifest.entries {

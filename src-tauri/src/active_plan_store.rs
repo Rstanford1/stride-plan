@@ -30,6 +30,25 @@ pub struct SaveRequest {
     pub after: String,
 }
 
+pub(crate) fn verified_activation_source(payload: &Value, source_hash: &str) -> Result<Vec<u8>> {
+    let bytes = STANDARD
+        .decode(string(payload, "sourceBase64")?)
+        .map_err(|_| error("corrupt"))?;
+    if hash(&bytes) != source_hash {
+        return Err(error("corrupt"));
+    }
+    let header = source_value(&bytes)?;
+    if payload["schemaVersion"] != header.schema_version
+        || payload["planId"] != header.manifest.plan_id
+        || payload["versionId"] != header.manifest.version_id
+        || payload["validatorFingerprint"]
+            != crate::plan_draft_store::version_fingerprint(&header.schema_version, false)
+    {
+        return Err(error("corrupt"));
+    }
+    Ok(bytes)
+}
+
 fn same_source_identity(before: &Value, after: &Value) -> bool {
     [
         "id",
@@ -722,22 +741,8 @@ impl Store {
         for row in rows {
             let payload: Value = serde_json::from_str(&row.try_get::<String, _>("payload")?)
                 .map_err(|_| error("corrupt"))?;
-            let bytes = STANDARD
-                .decode(string(&payload, "sourceBase64")?)
-                .map_err(|_| error("corrupt"))?;
             let source_hash: String = row.try_get("source_hash")?;
-            if hash(&bytes) != source_hash {
-                return Err(error("corrupt"));
-            }
-            let header = source_value(&bytes)?;
-            if payload["schemaVersion"] != header.schema_version
-                || payload["planId"] != header.manifest.plan_id
-                || payload["versionId"] != header.manifest.version_id
-                || payload["validatorFingerprint"]
-                    != crate::plan_draft_store::version_fingerprint(&header.schema_version, false)
-            {
-                return Err(error("corrupt"));
-            }
+            let bytes = verified_activation_source(&payload, &source_hash)?;
             active = Some(ActiveInspection {
                 contract_version: 1,
                 activation_id: Some(row.try_get("record_id")?),
@@ -1199,6 +1204,37 @@ mod tests {
                 .unwrap(),
             original_source
         );
+    }
+
+    #[tokio::test]
+    async fn portable_restore_preserves_active_plan_and_exact_source() {
+        let profile = Profile::new().await;
+        let source = profile.store();
+        let (activation, projected) = input("backup-active", Profile::before()).await;
+        let original = activation.source_bytes.clone();
+        source.activate(activation).await.unwrap();
+        let restored = Store {
+            database: profile.0.join("recovered-config").join("stride-plan.db"),
+            sources: profile.0.join("recovered-sources"),
+            fault: None,
+        };
+        let preview_count = crate::portable_backup::restore::profile::round_trip_fixture(
+            &source,
+            &restored,
+            profile.0.join("active-plan-backup.zip"),
+        )
+        .await;
+        assert_eq!(preview_count, 1);
+        let active = restored.inspect_active().await.unwrap();
+        assert_eq!(active.activation_id.as_deref(), Some("backup-active"));
+        assert_eq!(active.source_bytes.unwrap(), original);
+        let mut db = restored.connect(true).await.unwrap();
+        let snapshot: String = sqlx::query_scalar("SELECT payload FROM app_state WHERE id=1")
+            .fetch_one(&mut db)
+            .await
+            .unwrap();
+        assert_eq!(snapshot, projected);
+        db.close().await.unwrap();
     }
 
     #[tokio::test]

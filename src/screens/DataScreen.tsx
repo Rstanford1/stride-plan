@@ -8,9 +8,12 @@ import { inspectLegacyRestore, type RestorePreview } from "../data/restore";
 import { FitImportPicker } from "../components/FitImportPicker";
 import { GarminIntegration } from "../components/GarminIntegration";
 import { PlanDraftPanel } from "../components/PlanDraftPanel";
+import { PortableBackupDetails } from "../components/PortableBackupDetails";
 import {
   exportPortableBackup,
   portableBackupAvailable,
+  previewPortableBackup,
+  type PortableBackupPreview,
 } from "../data/portable-backup";
 import { nativeDraftsAvailable } from "../data/plan-draft-store";
 
@@ -19,7 +22,11 @@ export function DataScreen() {
     useAppData();
   const [importingFit, setImportingFit] = useState(false);
   const [message, setMessage] = useState("");
-  const [exportingPortable, setExportingPortable] = useState(false);
+  const [portableAction, setPortableAction] = useState<
+    "export" | "preview" | null
+  >(null);
+  const [portablePreview, setPortablePreview] =
+    useState<PortableBackupPreview | null>(null);
   const [portableStatus, setPortableStatus] = useState("");
   const [portableError, setPortableError] = useState("");
   const portableInFlight = useRef(false);
@@ -33,13 +40,21 @@ export function DataScreen() {
   const [restoring, setRestoring] = useState(false);
   const restoreDialog = useRef<HTMLDialogElement>(null);
   const restoreInput = useRef<HTMLInputElement>(null);
-  async function exportPortable() {
+
+  async function runPortable(action: "export" | "preview") {
     if (portableInFlight.current) return;
     portableInFlight.current = true;
-    setExportingPortable(true);
+    setPortableAction(action);
+    setPortablePreview(null);
     setPortableStatus("");
     setPortableError("");
     try {
+      if (action === "preview") {
+        const preview = await previewPortableBackup();
+        setPortablePreview(preview);
+        if (preview) setPortableStatus("Portable backup verified.");
+        return;
+      }
       const result = await exportPortableBackup();
       if (result.status === "saved")
         setPortableStatus(`Verified backup saved to ${result.path}`);
@@ -55,7 +70,7 @@ export function DataScreen() {
       );
     } finally {
       portableInFlight.current = false;
-      setExportingPortable(false);
+      setPortableAction(null);
     }
   }
 
@@ -173,21 +188,41 @@ export function DataScreen() {
             </p>
             <button
               className="button secondary"
-              onClick={() => void exportPortable()}
+              onClick={() => void runPortable("export")}
               disabled={
-                !portableBackupAvailable() || exportingPortable || restoring
+                !portableBackupAvailable() ||
+                portableAction !== null ||
+                restoring
               }
             >
               <Download size={17} /> Export portable backup
             </button>
+            <button
+              className="button secondary"
+              onClick={() => void runPortable("preview")}
+              disabled={
+                !portableBackupAvailable() ||
+                portableAction !== null ||
+                restoring
+              }
+            >
+              <ShieldCheck size={17} /> Inspect portable backup
+            </button>
             {!portableBackupAvailable() && (
               <p>Portable export uses the Windows app.</p>
             )}
-            {exportingPortable && (
-              <p role="status">Preparing and verifying the backup…</p>
+            {portableAction && (
+              <p role="status">
+                {portableAction === "export"
+                  ? "Preparing and verifying the backup…"
+                  : "Checking the database and original files…"}
+              </p>
             )}
             {portableStatus && <p role="status">{portableStatus}</p>}
             {portableError && <p role="alert">{portableError}</p>}
+            {portablePreview && (
+              <PortableBackupDetails preview={portablePreview} />
+            )}
           </div>
         </section>
         <section className="panel settings-panel">
