@@ -3,7 +3,7 @@ import { execFile, execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { access, mkdir, readFile, realpath } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -256,8 +256,18 @@ try {
     console.error(error.stderr ?? "");
     throw error;
   }
-  await assert.rejects(access(archive), { code: "ENOENT" });
-  console.log("The diagnostic left the synthetic destination absent.");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Verified backup saved" }),
+  ).toBeVisible({ timeout: 15000 });
+  assert.equal(await realpath(archive), resolve(archive));
+  assert.deepEqual(
+    (await readFile(archive)).subarray(0, 4),
+    Buffer.from([0x50, 0x4b, 0x03, 0x04]),
+  );
+  console.log(
+    "D3 hosted synthetic journal produced the verified ZIP at the exact path.",
+  );
+  await closeApp();
 } finally {
   if (child?.exitCode === null) child.kill();
 }

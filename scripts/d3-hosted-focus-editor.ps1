@@ -54,6 +54,35 @@ public static class StrideAcceptanceSaveEditor
     [DllImport("user32.dll")]
     private static extern IntPtr GetDlgItem(IntPtr dialog, int id);
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+
+    private const uint BmClick = 0x00F5;
+
+    public static void ClickSave(IntPtr dialog, IntPtr editor, uint processId, string title, string path)
+    {
+        Verify(dialog, editor, processId, title, path);
+        IntPtr button = GetDlgItem(dialog, 1);
+        if (button == IntPtr.Zero)
+            throw new InvalidOperationException("No native Save control");
+        uint owner;
+        GetWindowThreadProcessId(button, out owner);
+        var windowClass = new StringBuilder(64);
+        GetClassName(button, windowClass, windowClass.Capacity);
+        var caption = new StringBuilder(64);
+        IntPtr result;
+        if (owner != processId || !IsChild(dialog, button) || GetDlgCtrlID(button) != 1 ||
+            !IsWindowEnabled(button) || !IsWindowVisible(button) ||
+            !String.Equals(windowClass.ToString(), "Button", StringComparison.Ordinal) ||
+            ReadText(button, WmGetText, new IntPtr(caption.Capacity), caption, BoundedSend, SendTimeoutMs, out result) == IntPtr.Zero ||
+            !String.Equals(caption.ToString().Replace("&", ""), "Save", StringComparison.Ordinal))
+            throw new InvalidOperationException("Native Save control identity mismatch");
+
+        Verify(dialog, editor, processId, title, path);
+        if (GetDlgItem(dialog, 1) != button || !PostMessage(button, BmClick, IntPtr.Zero, IntPtr.Zero))
+            throw new InvalidOperationException("The verified Save control did not accept the click");
+    }
+
     public static object ObserveSaveButton(IntPtr dialog, uint processId)
     {
         IntPtr button = GetDlgItem(dialog, 1);
@@ -346,7 +375,11 @@ do {
                 }
             })
             Write-Host "D3 UI Automation Save observations: $(ConvertTo-Json -InputObject $uiaCandidates -Compress)"
-            Write-Host 'D3 focused Save observation completed without invoking Save.'
+            if (Test-Path -LiteralPath $expectedArchive) { throw 'The isolated ZIP destination appeared before Save.' }
+            [StrideAcceptanceSaveEditor]::ClickSave(
+                $dialogHandle, $editorHandle, $AppProcessId, $info.Name, $expectedArchive
+            )
+            Write-Host 'D3 clicked the verified native Save button after exact filename readback.'
             return
         }
 

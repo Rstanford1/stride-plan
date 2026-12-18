@@ -46,24 +46,3 @@ jobs:
           if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -cne $manifest.binarySha256) { throw 'Installed executable hash mismatch.' }
       - name: Exercise only the hosted Save As fixture
         run: node scripts/d3-hosted-focus-probe.mjs
-
-  fit-suite:
-    runs-on: windows-latest
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 3eb46c5751d57ce6c996e7307243d3ecab8060ec
-          persist-credentials: false
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22.23.5
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Compare the FIT test under a small parallel workload
-        run: |
-          if ((git rev-parse HEAD) -cne '3eb46c5751d57ce6c996e7307243d3ecab8060ec') { throw 'Unexpected source revision.' }
-          node --version
-          pnpm --version
-          pnpm exec vitest run --reporter=verbose src/data/fit-import-integration.test.tsx src/data/sqlite-safety.test.mjs src/data/plan-migration-sql.test.mjs src/components/RunEntryWorkflow.test.tsx src/components/PlanDraftPanel.test.tsx src/components/PlanConversionFlow.test.tsx

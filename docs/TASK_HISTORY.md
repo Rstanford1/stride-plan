@@ -49,3 +49,28 @@ This technique was reviewed against the upstream MIT-licensed
 [Superpowers systematic-debugging skill](https://github.com/obra/superpowers/tree/main/skills/systematic-debugging).
 The upstream skill is a reference. The repository's existing debugging and
 checkpoint guidance remains the entry point.
+
+## Hosted Windows and FIT regression evidence
+
+- **D3 I09 portable backup, PR #56.** The hosted Save As dialog exposed the
+  filename label with a read-only ValuePattern and the native `1001` Edit and
+  `1` Button as UI Automation panes with no patterns. Read the actual pattern
+  capabilities and native handles. Log foreground identity, the GUI-thread
+  query, the active window and editor focus separately. A disposable competing
+  dialog briefly left the original dialog foreground without editor focus, then
+  took foreground itself. Scope interaction to the verified process, exact
+  dialog and named child controls. Fail closed on competing windows, keep the
+  destination in the isolated runner directory, and read the exact value back
+  before confirmation. Reusing the pinned acceptance artifact established this
+  evidence without rebuilding it.
+  [Hosted native-control observations](https://github.com/Rstanford1/stride-plan/actions/runs/50008247873/job/154151002330).
+- **FIT import status test, PR #67.** The full frontend gate missed the
+  invalidated-import status assertion. The focused local and hosted suites
+  passed, and the same test passed with a bounded parallel hosted workload.
+  Match the checked-out tree, runner image, Node and pnpm before comparing
+  results. Check the assertion's asynchronous prerequisites and whether any
+  fixture state is shared before changing product behavior or wait budgets.
+  Load and shared state remain hypotheses for this failure.
+  [Original gate](https://github.com/Rstanford1/stride-plan/actions/runs/50004964377/job/154140068925) ·
+  [Focused hosted comparison](https://github.com/Rstanford1/stride-plan/actions/runs/50007491590/job/154148490199) ·
+  [Parallel hosted comparison](https://github.com/Rstanford1/stride-plan/actions/runs/50008247873/job/154151002784).
