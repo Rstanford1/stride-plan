@@ -19,8 +19,8 @@ import { chromium, expect } from "@playwright/test";
 import { createFitFixture } from "../src/test/fit-fixture.ts";
 import {
   assertIntegratedSnapshot,
-  checkpointDate,
-  checkpointFitStart,
+  checkpointManualTitle,
+  dailyUseFixture,
   importActivateAndRearrange,
   reviewAndCorrectFit,
 } from "./d3-i09-daily-use.mjs";
@@ -36,12 +36,15 @@ const port = 9228;
 const integrated = process.env.D3_FIRST_CANDIDATE === "true";
 if (process.env.GITHUB_HEAD_REF === "codex/first-windows-candidate")
   assert.equal(integrated, true);
-const planBytes = integrated
-  ? await readFile(
-      new URL(
-        "../src/domain/__fixtures__/training-plan/valid-1.2-40.json",
-        import.meta.url,
+const fixture = integrated
+  ? dailyUseFixture(
+      await readFile(
+        new URL(
+          "../src/domain/__fixtures__/training-plan/valid-1.2-40.json",
+          import.meta.url,
+        ),
       ),
+      new Date(),
     )
   : null;
 const manifest = JSON.parse(
@@ -88,7 +91,7 @@ const listeners = () =>
     .split(/\s+/)
     .filter(Boolean);
 const syntheticFit = Buffer.from(
-  createFitFixture(integrated ? { start: checkpointFitStart } : undefined),
+  createFitFixture(fixture ? { start: fixture.fitStart } : undefined),
 );
 const fitName = "synthetic-native-recovery.fit";
 const fitHash = hash(syntheticFit).toLowerCase();
@@ -162,10 +165,7 @@ async function launch(mode = "existing") {
     await page.evaluate(() => "__TAURI_INTERNALS__" in window),
     true,
   );
-  if (integrated) {
-    await page.clock.setFixedTime(checkpointDate);
-    await page.reload({ waitUntil: "domcontentloaded" });
-  }
+
   try {
     if (mode === "restore") {
       await expect(
@@ -311,7 +311,7 @@ async function snapshot() {
 }
 
 async function verifyActivePlanSource() {
-  if (!planBytes) return;
+  if (!fixture) return;
   assert.equal(child, undefined);
   await checkOwnedFile(database);
   const db = new DatabaseSync(database, { readOnly: true });
@@ -323,9 +323,12 @@ async function verifyActivePlanSource() {
       .all();
     assert.equal(rows.length, 1);
     const activation = JSON.parse(rows[0].payload);
-    assert.equal(activation.effectiveDate, "2026-11-18");
-    assert.deepEqual(Buffer.from(activation.sourceBase64, "base64"), planBytes);
-    assert.equal(rows[0].source_hash.toUpperCase(), hash(planBytes));
+    assert.equal(activation.effectiveDate, fixture.effectiveDate);
+    assert.deepEqual(
+      Buffer.from(activation.sourceBase64, "base64"),
+      fixture.planBytes,
+    );
+    assert.equal(rows[0].source_hash.toUpperCase(), hash(fixture.planBytes));
   } finally {
     db.close();
   }
@@ -351,7 +354,7 @@ async function openEntry(page) {
   const row = page
     .getByRole("table", { name: "Week 1 schedule" })
     .getByRole("row", {
-      name: integrated ? /Nov 18.*Prescribed easy mileage/ : /Nov 3/,
+      name: integrated ? new RegExp(checkpointManualTitle) : /Nov 3/,
     });
   await row.getByRole("button", { name: /^Log result/ }).click();
   return page.getByRole("dialog");
@@ -383,9 +386,26 @@ function activity(data, revision, note) {
 
 try {
   let page = await launch("new");
-  if (planBytes) {
+  if (fixture) {
     stage = "integrated plan activation, Today, Training and rearrangement";
-    await importActivateAndRearrange(page, planBytes);
+    await checkOwnedFile(database);
+    const db = new DatabaseSync(database, { readOnly: true });
+    try {
+      const nativeDate = db
+        .prepare("SELECT date('now','localtime') AS today")
+        .get().today;
+      assert.equal(
+        fixture.effectiveDate,
+        nativeDate,
+        "The acceptance scenario must use the native local date.",
+      );
+      console.log(
+        "Synthetic plan effective date matches native date " + nativeDate + ".",
+      );
+    } finally {
+      db.close();
+    }
+    await importActivateAndRearrange(page, fixture);
   }
   stage = "confirmation";
   let dialog = await openEntry(page);
@@ -439,11 +459,11 @@ try {
     .toEqual([fitHash]);
   if (integrated) {
     stage = "integrated FIT review, confirmation and correction";
-    await reviewAndCorrectFit(page, fitName);
+    await reviewAndCorrectFit(page, fitName, fixture);
   }
   await closeApp();
   const baseline = await snapshot();
-  if (integrated) assertIntegratedSnapshot(baseline, fitHash);
+  if (integrated) assertIntegratedSnapshot(baseline, fitHash, fixture);
   await verifyActivePlanSource();
   const corrected = activity(baseline, 2, "synthetic correction");
   assert.equal(corrected.id, original.id);
@@ -582,7 +602,7 @@ try {
   assert.deepEqual(restored, baseline);
   await verifyActivePlanSource();
   if (integrated) {
-    assertIntegratedSnapshot(restored, fitHash);
+    assertIntegratedSnapshot(restored, fitHash, fixture);
     console.log(
       "First usable Windows candidate daily-use and recovery evidence passed.",
     );
