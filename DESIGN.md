@@ -994,6 +994,7 @@ Status: **Approved**. This specification reconciles the previously approved time
 - Timeline landmarks distinguish recorded FIT laps, automatically generated mile/kilometre laps, user-created boundaries, pauses or gaps, selected ranges, and proposed transitions based on meaningful pace changes.
 - Recorded laps are evidence, not automatic workout repetitions. Automatic transitions and segment classifications remain suggestions until the user confirms them.
 - Timeline selection and table-row selection remain synchronized.
+- In the read-only Match preview, Review activity details plots pace only from recorded speed samples with usable elapsed timestamps. Recorded FIT lap rows select their visible timeline markers or ranges. The next timed boundary is drawn from recorded start or elapsed time. Missing pace and lap timing remain unknown.
 
 #### Segmentation
 
