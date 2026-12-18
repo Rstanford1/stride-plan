@@ -59,9 +59,9 @@ public static class StrideAcceptanceSaveEditor
 
     private const uint BmClick = 0x00F5;
 
-    public static void ClickConfirm(IntPtr dialog, IntPtr editor, uint processId, string title, string path, string mode)
+    public static void ClickConfirm(IntPtr dialog, IntPtr editor, uint processId, int editorId, string title, string path, string mode)
     {
-        Verify(dialog, editor, processId, title, path);
+        Verify(dialog, editor, processId, editorId, title, path);
         IntPtr button = GetDlgItem(dialog, 1);
         if (button == IntPtr.Zero)
             throw new InvalidOperationException("No native dialog confirmation control");
@@ -78,7 +78,7 @@ public static class StrideAcceptanceSaveEditor
             !String.Equals(caption.ToString().Replace("&", ""), mode, StringComparison.Ordinal))
             throw new InvalidOperationException("Native dialog confirmation control identity mismatch");
 
-        Verify(dialog, editor, processId, title, path);
+        Verify(dialog, editor, processId, editorId, title, path);
         if (GetDlgItem(dialog, 1) != button || !PostMessage(button, BmClick, IntPtr.Zero, IntPtr.Zero))
             throw new InvalidOperationException("The verified Save control did not accept the click");
     }
@@ -158,7 +158,7 @@ public static class StrideAcceptanceSaveEditor
         };
     }
 
-    public static string TargetIssue(IntPtr dialog, IntPtr editor, uint processId, string title)
+    public static string TargetIssue(IntPtr dialog, IntPtr editor, uint processId, int editorId, string title)
     {
         uint dialogProcess, editorProcess;
         if (dialog == IntPtr.Zero || editor == IntPtr.Zero) return "Missing native handle";
@@ -174,10 +174,10 @@ public static class StrideAcceptanceSaveEditor
 
         var windowClass = new StringBuilder(32);
         GetClassName(editor, windowClass, windowClass.Capacity);
-        if (!IsChild(dialog, editor) || GetDlgCtrlID(editor) != 1001 ||
+        if (!IsChild(dialog, editor) || GetDlgCtrlID(editor) != editorId ||
             !String.Equals(windowClass.ToString(), "Edit", StringComparison.Ordinal) ||
             !IsWindowVisible(editor) || !IsWindowEnabled(editor))
-            return "Native edit identity mismatch";
+            return "Native edit identity mismatch (observed ID " + GetDlgCtrlID(editor) + ")";
 
         var gui = new GuiThreadInfo { Size = Marshal.SizeOf(typeof(GuiThreadInfo)) };
         if (GetForegroundWindow() != dialog || !GetGUIThreadInfo(thread, ref gui) || gui.Active != dialog)
@@ -186,15 +186,15 @@ public static class StrideAcceptanceSaveEditor
         return null;
     }
 
-    private static void RequireTarget(IntPtr dialog, IntPtr editor, uint processId, string title)
+    private static void RequireTarget(IntPtr dialog, IntPtr editor, uint processId, int editorId, string title)
     {
-        string issue = TargetIssue(dialog, editor, processId, title);
+        string issue = TargetIssue(dialog, editor, processId, editorId, title);
         if (issue != null) throw new InvalidOperationException(issue);
     }
 
-    public static void Enter(IntPtr dialog, IntPtr editor, uint processId, string title, string path)
+    public static void Enter(IntPtr dialog, IntPtr editor, uint processId, int editorId, string title, string path)
     {
-        RequireTarget(dialog, editor, processId, title);
+        RequireTarget(dialog, editor, processId, editorId, title);
         IntPtr result;
         if (SendNumber(editor, EmSetSel, IntPtr.Zero, new IntPtr(-1), BoundedSend, SendTimeoutMs, out result) == IntPtr.Zero)
             throw new InvalidOperationException("Selecting the filename failed");
@@ -202,23 +202,23 @@ public static class StrideAcceptanceSaveEditor
         var elapsed = Stopwatch.StartNew();
         foreach (char character in path)
         {
-            RequireTarget(dialog, editor, processId, title);
+            RequireTarget(dialog, editor, processId, editorId, title);
             if (elapsed.ElapsedMilliseconds >= 3000 ||
                 SendNumber(editor, WmChar, new IntPtr(character), new IntPtr(1), BoundedSend, SendTimeoutMs, out result) == IntPtr.Zero)
                 throw new InvalidOperationException("Entering the filename failed");
         }
-        Verify(dialog, editor, processId, title, path);
+        Verify(dialog, editor, processId, editorId, title, path);
     }
 
-    public static void Verify(IntPtr dialog, IntPtr editor, uint processId, string title, string path)
+    public static void Verify(IntPtr dialog, IntPtr editor, uint processId, int editorId, string title, string path)
     {
-        RequireTarget(dialog, editor, processId, title);
+        RequireTarget(dialog, editor, processId, editorId, title);
         var observed = new StringBuilder(path.Length + 2);
         IntPtr result;
         if (ReadText(editor, WmGetText, new IntPtr(observed.Capacity), observed, BoundedSend, SendTimeoutMs, out result) == IntPtr.Zero ||
             !String.Equals(observed.ToString(), path, StringComparison.Ordinal))
             throw new InvalidOperationException("The filename did not read back as the expected path");
-        RequireTarget(dialog, editor, processId, title);
+        RequireTarget(dialog, editor, processId, editorId, title);
     }
 }
 "@
@@ -229,6 +229,7 @@ $automation = [System.Windows.Automation.AutomationElement]
 $scope = [System.Windows.Automation.TreeScope]
 $pattern = [System.Windows.Automation.ValuePattern]::Pattern
 $editType = [System.Windows.Automation.ControlType]::Edit
+$expectedEditorId = if ($Mode -eq 'Save') { 1001 } else { 1148 }
 $invoke = [System.Windows.Automation.InvokePattern]::Pattern
 $process = [System.Windows.Automation.PropertyCondition]::new($automation::ProcessIdProperty, $AppProcessId)
 $title = if ($Mode -eq 'Save') { @('Export portable backup', 'Save As') } else { @('Choose portable backup', 'Open') }
@@ -296,7 +297,7 @@ do {
                     ReadOnly = $readOnly
                     HasNativeHandle = $properties.NativeWindowHandle -ne 0
                 }
-                if ($properties.AutomationId -ceq '1001' -and $properties.ClassName -ceq 'Edit' -and
+                if ($properties.AutomationId -ceq [string]$expectedEditorId -and $properties.ClassName -ceq 'Edit' -and
                     $properties.IsEnabled -and -not $properties.IsOffscreen) {
                     $nativeEditors += $properties.NativeWindowHandle
                 }
@@ -321,14 +322,14 @@ do {
                     $previousObservation = $observation
                 }
                 $nativeIssue = [StrideAcceptanceSaveEditor]::TargetIssue(
-                    $dialogHandle, $editorHandle, $AppProcessId, $info.Name
+                    $dialogHandle, $editorHandle, $AppProcessId, $expectedEditorId, $info.Name
                 )
                 if ($nativeIssue -or -not $observed.ForegroundIsDialog -or -not $observed.GuiThreadQuerySucceeded -or
                     -not $observed.ThreadActiveIsDialog -or -not $observed.ThreadFocusIsEditor) { continue }
                 Write-Host 'D3 hosted focus and identity probe passed before input.'
                 try {
                     [StrideAcceptanceSaveEditor]::Enter(
-                        $dialogHandle, $editorHandle, $AppProcessId, $info.Name, $expectedArchive
+                        $dialogHandle, $editorHandle, $AppProcessId, $expectedEditorId, $info.Name, $expectedArchive
                     )
                 } catch {
                     throw "Native filename entry stopped: $($_.Exception.GetBaseException().Message). Filename matches: $(ConvertTo-Json -InputObject $filenameMatches -Compress)."
@@ -354,7 +355,7 @@ do {
 
         if ($Mode -in @('Save', 'Open')) {
             [StrideAcceptanceSaveEditor]::Verify(
-                $dialogHandle, $editorHandle, $AppProcessId, $info.Name, $expectedArchive
+                $dialogHandle, $editorHandle, $AppProcessId, $expectedEditorId, $info.Name, $expectedArchive
             )
             $button = [StrideAcceptanceSaveEditor]::ObserveConfirmButton($dialogHandle, $AppProcessId, $Mode)
             Write-Host "D3 native IDOK observation: $(ConvertTo-Json -InputObject $button -Compress)"
@@ -379,7 +380,7 @@ do {
                 throw 'The synthetic archive changed state before the verified action.'
             }
             [StrideAcceptanceSaveEditor]::ClickConfirm(
-                $dialogHandle, $editorHandle, $AppProcessId, $info.Name, $expectedArchive, $Mode
+                $dialogHandle, $editorHandle, $AppProcessId, $expectedEditorId, $info.Name, $expectedArchive, $Mode
             )
             Write-Host "D3 clicked the verified native $Mode button after exact filename readback."
             return
@@ -401,7 +402,7 @@ do {
             if ($Mode -in @('Save', 'Open')) {
                 try {
                     [StrideAcceptanceSaveEditor]::Verify(
-                        $dialogHandle, $editorHandle, $AppProcessId, $info.Name, $expectedArchive
+                        $dialogHandle, $editorHandle, $AppProcessId, $expectedEditorId, $info.Name, $expectedArchive
                     )
                 } catch {
                     throw "Native Save was not invoked: $($_.Exception.GetBaseException().Message). Filename matches: $(ConvertTo-Json -InputObject $filenameMatches -Compress). Confirm matches: $(ConvertTo-Json -InputObject $confirmMatches -Compress)."
