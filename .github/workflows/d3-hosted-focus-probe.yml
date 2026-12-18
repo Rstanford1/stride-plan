@@ -15,11 +15,12 @@ jobs:
       actions: read
     env:
       D3_FIRST_CANDIDATE: "true"
+      D3_ACTIVATION_DIAGNOSTIC: 'true'
       D3_SOURCE_SHA: 58184fb5e4e068dcfd7f49e04e0eb5ed19a083ee
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: f651a4f327ee94cba90951c15e83a19f86ef0246
+          ref: ffcb6fe16d39f961c007c55c261a7f900235f32d
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -51,7 +52,7 @@ jobs:
           Write-Output "Installed executable SHA-256 $($manifest.binarySha256)"
       - name: Verify the pinned acceptance harness
         run: |
-          if ((git rev-parse HEAD) -cne 'f651a4f327ee94cba90951c15e83a19f86ef0246') { throw 'Acceptance harness revision mismatch.' }
+          if ((git rev-parse HEAD) -cne 'ffcb6fe16d39f961c007c55c261a7f900235f32d') { throw 'Acceptance harness revision mismatch.' }
           Write-Output "Acceptance harness revision $(git rev-parse HEAD)"
       - name: Run installed synthetic daily-use acceptance
         run: node --experimental-strip-types scripts/d3-i09-packaged-smoke.mjs
