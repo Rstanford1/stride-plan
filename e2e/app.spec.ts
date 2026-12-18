@@ -440,6 +440,13 @@ test("logs an unplanned run on a Rest day without changing the plan", async ({
   const distance = dialog.getByRole("spinbutton", { name: /Actual distance/ });
   await expect(distance).toHaveValue("");
   await distance.fill("3.25");
+  await dialog.getByLabel(/^Local start time/).fill("06:45");
+  await dialog
+    .getByRole("combobox", { name: /^Run type/ })
+    .selectOption("easy");
+  await dialog
+    .getByRole("combobox", { name: /^Environment/ })
+    .selectOption("treadmill");
   await dialog.getByRole("textbox", { name: /^Duration/ }).fill("30:10");
   await dialog
     .getByRole("combobox", { name: /^Shoes/ })
@@ -449,6 +456,9 @@ test("logs an unplanned run on a Rest day without changing the plan", async ({
     .fill("Synthetic unplanned entry.");
   await dialog.getByRole("button", { name: "Review entry" }).press("Enter");
   await expect(dialog.getByText("Unplanned", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("06:45", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Easy", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Treadmill", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Confirm and save" }).press("Enter");
   await expect(dialog).toBeHidden();
   await expect(daily.getByRole("heading", { name: "Rest day" })).toBeVisible();
@@ -460,6 +470,8 @@ test("logs an unplanned run on a Rest day without changing the plan", async ({
     .getByRole("button", { name: "View other activity" })
     .press("Enter");
   await expect(page.getByText("Synthetic unplanned entry.")).toBeVisible();
+  await expect(page.getByText("06:45", { exact: true })).toBeVisible();
+  await expect(page.getByText("Treadmill", { exact: true })).toBeVisible();
 
   const history = page.getByRole("group", { name: "Confirmed activities" });
   const record = history.getByRole("button");
@@ -472,6 +484,8 @@ test("logs an unplanned run on a Rest day without changing the plan", async ({
   await correct.press("Enter");
   await expect(revisedDistance).toHaveValue("3.25");
   await revisedDistance.fill("3.75");
+  await expect(correction.getByLabel(/^Local start time/)).toHaveValue("06:45");
+  await correction.getByLabel(/^Local start time/).fill("07:00");
   await revisedDistance.press("Escape");
   await expect(correction).toBeHidden();
   await expect(correct).toBeFocused();
@@ -480,6 +494,14 @@ test("logs an unplanned run on a Rest day without changing the plan", async ({
   await correct.press("Enter");
   await expect(revisedDistance).toHaveValue("3.25");
   await revisedDistance.fill("3.75");
+  await expect(correction.getByLabel(/^Local start time/)).toHaveValue("06:45");
+  await expect(
+    correction.getByRole("combobox", { name: /^Run type/ }),
+  ).toHaveValue("easy");
+  await correction.getByLabel(/^Local start time/).fill("06:55");
+  await correction
+    .getByRole("combobox", { name: /^Environment/ })
+    .selectOption("outdoor");
   await correction
     .getByRole("combobox", { name: /^Shoes/ })
     .selectOption("shoe-workout");
@@ -499,6 +521,31 @@ test("logs an unplanned run on a Rest day without changing the plan", async ({
   await expect(daily.getByRole("heading", { name: "Rest day" })).toBeVisible();
   await expect(due).toHaveText(dueBefore ?? "");
   await expect(other.getByText("Recorded: 3.75 mi · 30:10")).toBeVisible();
+  const reopened = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("stride-plan:data:v1")!),
+  );
+  const versions = reopened.logicalActivities.activities[0].versions;
+  expect(versions).toHaveLength(2);
+  expect(versions[1].sources).toEqual(versions[0].sources);
+  expect(versions[1].sources[0]).toMatchObject({
+    occurredAt: null,
+    timezone: null,
+    original: {
+      localStartTime: "06:45",
+      runType: "easy",
+      environment: "treadmill",
+    },
+  });
+  expect(versions[1].recorded.manualEntry).toMatchObject({
+    localStartTime: "06:55",
+    runType: "easy",
+    environment: "outdoor",
+  });
+  await other
+    .getByRole("button", { name: "View other activity" })
+    .press("Enter");
+  await expect(page.getByText("06:55", { exact: true })).toBeVisible();
+  await expect(page.getByText("Outdoor", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /^Shoes,/ }).click();
   await expect(
     page.getByRole("button", { name: /Daily trainer/ }),

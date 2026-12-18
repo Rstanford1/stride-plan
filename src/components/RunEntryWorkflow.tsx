@@ -16,6 +16,8 @@ import { formatDate, formatPrescription } from "../utils/format";
 import {
   durationFromPace,
   formatDuration,
+  manualEnvironmentLabels,
+  manualRunTypeLabels,
   parseDurationInput,
   parsePaceInput,
   proposeDurationInterpretation,
@@ -31,6 +33,7 @@ import type {
   SorenessChoice,
   TimeEntryMode,
 } from "../domain/types";
+import { manualRunEnvironments, manualRunTypes } from "../domain/types";
 import { FitImportPicker } from "./FitImportPicker";
 import { AutoGrowTextarea, FormField, SegmentedControl } from "./FormControls";
 
@@ -143,6 +146,11 @@ export function RunEntryWorkflow({
       session?.replacementDescription ??
       "",
   );
+  const [localStartTime, setLocalStartTime] = useState(
+    existing?.localStartTime ?? "",
+  );
+  const [runType, setRunType] = useState(existing?.runType);
+  const [environment, setEnvironment] = useState(existing?.environment);
   const [distance, setDistance] = useState(
     existing?.actualDistanceMiles?.toString() ?? "",
   );
@@ -235,6 +243,10 @@ export function RunEntryWorkflow({
         ? durationFromPace(parsedDistance, paceSeconds, paceUnit)
         : undefined;
   const draft: RunEntryDraft = {
+    localStartTime:
+      status !== "skipped" ? localStartTime || undefined : undefined,
+    runType: status !== "skipped" ? runType : undefined,
+    environment: status !== "skipped" ? environment : undefined,
     status,
     modification,
     distanceMiles: status === "skipped" ? undefined : parsedDistance,
@@ -313,6 +325,9 @@ export function RunEntryWorkflow({
           : (unplannedJournalId.current ??= crypto.randomUUID())),
       sessionId: session?.id,
       date: assignedDate,
+      localStartTime: draft.localStartTime,
+      runType: draft.runType,
+      environment: draft.environment,
       actualDistanceMiles: draft.distanceMiles,
       durationSeconds: draft.durationSeconds,
       timeEntryMode: draft.timeEntryMode,
@@ -640,6 +655,24 @@ export function RunEntryWorkflow({
               <dt>Outcome</dt>
               <dd>{session ? draft.status : "Unplanned"}</dd>
             </div>
+            {draft.localStartTime && (
+              <div>
+                <dt>Local start time</dt>
+                <dd>{draft.localStartTime}</dd>
+              </div>
+            )}
+            {draft.runType && (
+              <div>
+                <dt>Run type</dt>
+                <dd>{manualRunTypeLabels[draft.runType]}</dd>
+              </div>
+            )}
+            {draft.environment && (
+              <div>
+                <dt>Environment</dt>
+                <dd>{manualEnvironmentLabels[draft.environment]}</dd>
+              </div>
+            )}
             <div>
               <dt>Distance</dt>
               <dd>
@@ -886,6 +919,57 @@ export function RunEntryWorkflow({
               placeholder="Shortened, substituted, or reduced intensity"
             />
           </FormField>
+        )}
+        {!skipped && (
+          <div className="objective-fields">
+            <FormField
+              label="Local start time"
+              optional
+              error={errors.localStartTime}
+            >
+              <input
+                type="time"
+                value={localStartTime}
+                onChange={(event) => setLocalStartTime(event.target.value)}
+              />
+            </FormField>
+            <FormField label="Run type" optional>
+              <select
+                value={runType ?? ""}
+                onChange={(event) =>
+                  setRunType(
+                    manualRunTypes.find((type) => type === event.target.value),
+                  )
+                }
+              >
+                <option value="">Not recorded</option>
+                {manualRunTypes.map((type) => (
+                  <option key={type} value={type}>
+                    {manualRunTypeLabels[type]}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            <FormField label="Environment" optional>
+              <select
+                value={environment ?? ""}
+                onChange={(event) =>
+                  setEnvironment(
+                    manualRunEnvironments.find(
+                      (option) => option === event.target.value,
+                    ),
+                  )
+                }
+              >
+                <option value="">Not recorded</option>
+                {manualRunEnvironments.map((option) => (
+                  <option key={option} value={option}>
+                    {manualEnvironmentLabels[option]}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          </div>
         )}
         <div
           className={`objective-fields ${skipped ? "fields-disabled" : ""}`}

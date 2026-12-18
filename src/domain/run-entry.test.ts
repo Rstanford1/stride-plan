@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { journalSchema } from "./journal-schema";
 import { createSeedSessions } from "./seed";
 import {
   durationFromPace,
@@ -79,6 +80,42 @@ describe("pace parsing", () => {
 describe("run entry validation", () => {
   it("accepts a complete entry", () => {
     expect(validateRunEntry(session, validDraft())).toEqual({});
+  });
+
+  it("accepts optional manual details and validates the local clock value", () => {
+    const journal = {
+      id: "synthetic",
+      date: "2026-11-20",
+      updatedAt: "2026-11-20T12:00:00Z",
+    };
+    const metadata = {
+      localStartTime: "00:00",
+      runType: "easy",
+      environment: "treadmill",
+    } as const;
+    expect(journalSchema.parse(journal)).toEqual(journal);
+    expect(journalSchema.parse({ ...journal, ...metadata })).toEqual({
+      ...journal,
+      ...metadata,
+    });
+    expect(validateRunEntry(session, { ...validDraft(), ...metadata })).toEqual(
+      {},
+    );
+    expect(
+      validateRunEntry(session, { ...validDraft(), localStartTime: "24:00" })
+        .localStartTime,
+    ).toBeDefined();
+    expect(
+      journalSchema.safeParse({
+        ...journal,
+        ...metadata,
+        localStartTime: "24:00",
+      }).success,
+    ).toBe(false);
+    expect(
+      journalSchema.safeParse({ ...journal, ...metadata, runType: "treadmill" })
+        .success,
+    ).toBe(false);
   });
 
   it("allows skipped entries without distance or time", () => {

@@ -9,6 +9,10 @@ import {
   formatDuration,
   formatRecordedMiles,
 } from "../utils/format";
+import {
+  manualEnvironmentLabels,
+  manualRunTypeLabels,
+} from "../domain/run-entry";
 import { FitFeedbackCorrection } from "../components/FitFeedbackCorrection";
 import { Modal } from "../components/Modal";
 import { RunEntryWorkflow } from "../components/RunEntryWorkflow";
@@ -110,11 +114,21 @@ function ActivityHistory({
           ),
         ),
       ];
+      const recordedStart =
+        sourceTimes.length === 1 ? new Date(sourceTimes[0]) : undefined;
+      const manualStart = version.recorded.manualEntry?.localStartTime;
       return [
         {
           id: activity.id,
           confirmedAt: activity.confirmed.confirmedAt,
-          startedAt: sourceTimes.length === 1 ? sourceTimes[0] : undefined,
+          startTime:
+            recordedStart?.toLocaleTimeString(undefined, {
+              hour: "numeric",
+              minute: "2-digit",
+            }) ?? manualStart,
+          startSortKey:
+            recordedStart?.toTimeString().slice(0, 8) ??
+            (manualStart ? manualStart + ":00" : ""),
           title: sessions.get(version.plannedSessionId ?? "")?.title ?? "Run",
           match: sessions.get(version.plannedSessionId ?? "")?.title,
           version,
@@ -130,7 +144,7 @@ function ActivityHistory({
     .sort(
       (a, b) =>
         b.version.assignedDate.localeCompare(a.version.assignedDate) ||
-        (b.startedAt ?? "").localeCompare(a.startedAt ?? "") ||
+        b.startSortKey.localeCompare(a.startSortKey) ||
         b.confirmedAt.localeCompare(a.confirmedAt),
     );
   const selected =
@@ -144,6 +158,7 @@ function ActivityHistory({
     );
   }
   const { recorded } = selected.version;
+  const manual = recorded.manualEntry;
   const canCorrectFit = selected.version.sources.some(
     ({ kind }) => kind === "fit",
   );
@@ -184,8 +199,7 @@ function ActivityHistory({
               <strong>{record.title}</strong>
               <small>
                 {formatDate(record.version.assignedDate, { year: "numeric" })}
-                {record.startedAt &&
-                  ` · ${new Date(record.startedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`}
+                {record.startTime && ` · ${record.startTime}`}
               </small>
               <small>
                 {formatRecordedMiles(record.version.recorded.distanceMiles)} ·{" "}
@@ -209,6 +223,24 @@ function ActivityHistory({
                 {formatDate(selected.version.assignedDate, { year: "numeric" })}
               </dd>
             </div>
+            {manual?.localStartTime && (
+              <div>
+                <dt>Local start time</dt>
+                <dd>{manual.localStartTime}</dd>
+              </div>
+            )}
+            {manual?.runType && (
+              <div>
+                <dt>Run type</dt>
+                <dd>{manualRunTypeLabels[manual.runType]}</dd>
+              </div>
+            )}
+            {manual?.environment && (
+              <div>
+                <dt>Environment</dt>
+                <dd>{manualEnvironmentLabels[manual.environment]}</dd>
+              </div>
+            )}
             <div>
               <dt>Distance</dt>
               <dd>{formatRecordedMiles(recorded.distanceMiles)}</dd>
