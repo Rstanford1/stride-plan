@@ -53,7 +53,7 @@ jobs:
         run: |
           if ((git rev-parse HEAD) -cne '56dfa742396e61754351a53d4f6a6a7e102a243c') { throw 'Acceptance harness revision mismatch.' }
           Write-Output "Acceptance harness revision $(git rev-parse HEAD)"
-      - name: Apply and verify the two-line PR acceptance correction
+      - name: Apply and verify the PR acceptance corrections
         run: |
           $file = 'scripts/d3-i09-daily-use.mjs'
           $source = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $file))
@@ -65,8 +65,10 @@ jobs:
             '  await page.getByRole("button", { name: "Done", exact: true }).press("Enter");'
             '  await expect(page.getByRole("combobox", { name: "Week" })).toBeVisible();'
           )
-          [IO.File]::WriteAllText((Resolve-Path -LiteralPath $file), $source.Replace($anchor, ($lines -join $nl)))
-          if ((git hash-object -- $file) -cne 'f5b9b7a3dadb829ff51ba7a0b0d086aa9f8ff6be') { throw 'Corrected harness hash mismatch.' }
-          Write-Output 'Corrected harness matches 3d2fcd44c250146b1d9132c4bccb8fe66ce949a8'
+          $source = $source.Replace($anchor, ($lines -join $nl))
+          $source = $source.Replace('fitSession?.completionClass, "flexible"', 'fitSession?.flexible, true').Replace('manualSession?.completionClass, "core"', 'manualSession?.flexible, false')
+          [IO.File]::WriteAllText((Resolve-Path -LiteralPath $file), $source)
+          if ((git hash-object -- $file) -cne '98fcc0602c8b55c873bcded1f01c87145225214f') { throw 'Corrected harness hash mismatch.' }
+          Write-Output 'Corrected harness matches af3fd66c909fe384344651ab00038c066bfba9d9'
       - name: Run installed synthetic daily-use acceptance
         run: node --experimental-strip-types scripts/d3-i09-packaged-smoke.mjs
