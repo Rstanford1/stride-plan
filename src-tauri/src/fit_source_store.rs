@@ -177,7 +177,7 @@ fn hash(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
-fn validate_bytes(source_hash: &str, bytes: &[u8]) -> Result<()> {
+pub(crate) fn validate_bytes(source_hash: &str, bytes: &[u8]) -> Result<()> {
     if bytes.len() > MAX_SOURCE_BYTES {
         return Err(SourceError::new(ErrorCode::TooLarge));
     }

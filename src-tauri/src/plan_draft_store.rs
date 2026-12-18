@@ -10,7 +10,7 @@ use sqlx::{sqlite::SqliteConnectOptions, Connection, Row, SqliteConnection};
 use std::{collections::BTreeMap, path::PathBuf, time::Duration};
 
 pub const DDL: &str = include_str!("../migrations/0003_plan_draft.sql");
-const SOURCE_LIMIT: usize = 8 * 1024 * 1024;
+pub(crate) const SOURCE_LIMIT: usize = 8 * 1024 * 1024;
 const REPORT_LIMIT: usize = 1024 * 1024;
 pub type Result<T> = std::result::Result<T, DraftError>;
 
@@ -29,6 +29,12 @@ pub fn error(code: &'static str) -> DraftError {
         "corrupt" => "Saved draft records or original source failed verification.",
         "source" => "The original plan source is missing, corrupt or inaccessible.",
         "portable_source" => "A saved original or provenance receipt could not be verified. No portable backup was published.",
+        "portable_restore_invalid" => "The portable backup is damaged, incomplete, or unreadable. No saved data was replaced.",
+        "portable_restore_version" => "This portable backup version is unsupported. Open it with a compatible version of Stride Plan.",
+        "portable_restore_stage" => "The backup could not be checked in temporary storage. Check free space and permissions, then retry.",
+        "portable_restore_profile" => "The recovery profile is unavailable. Close other Stride Plan windows and check local storage before retrying.",
+        "portable_restore_not_empty" => "This profile contains saved data or a different interrupted restore. No data was replaced.",
+        "portable_restore_selection" => "Choose and verify the portable backup again before restoring.",
         "backup" => "The pre-migration safety copy could not be verified. Migration stopped.",
         "legacy_blocked" => "Legacy restore and reset are blocked while a native draft exists. Export draft recovery first; this build cannot replace the draft.",
         "export_write" => "Recovery could not be saved and verified. Check folder permissions and free disk space, then retry.",

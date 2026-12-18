@@ -2,12 +2,15 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { AppProvider } from "./data/app-context";
+import { PortableStartup } from "./components/PortableStartup";
 import "./styles.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <AppProvider>
-      <App />
-    </AppProvider>
+    <PortableStartup>
+      <AppProvider>
+        <App />
+      </AppProvider>
+    </PortableStartup>
   </StrictMode>,
 );

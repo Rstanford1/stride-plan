@@ -17,6 +17,7 @@ mod portable_backup_commands;
 pub fn run() {
     tauri::Builder::default()
         .manage(garmin_commands::GarminState::default())
+        .manage(portable_backup_commands::RestoreSelection::default())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             active_plan_commands::inspect_active_plan,
@@ -33,6 +34,12 @@ pub fn run() {
             plan_draft_commands::recover_plan_draft,
             plan_draft_commands::replace_legacy_snapshot,
             portable_backup_commands::save_portable_backup,
+            portable_backup_commands::preview_portable_backup,
+            portable_backup_commands::portable_profile_status,
+            portable_backup_commands::start_portable_profile,
+            portable_backup_commands::prepare_portable_restore,
+            portable_backup_commands::cancel_portable_restore,
+            portable_backup_commands::commit_portable_restore,
             plan_conversion_commands::save_plan_conversion_file,
             garmin_commands::garmin_status,
             garmin_commands::garmin_connect,
