@@ -19,7 +19,7 @@ if ((Test-Path -LiteralPath $ArchivePath) -ne ($Mode -eq 'Open')) {
     throw 'The synthetic file is in an unexpected state.'
 }
 
-if ($Mode -eq 'Save') {
+if ($Mode -in @('Save', 'Open')) {
     Add-Type -TypeDefinition @"
 using System;
 using System.Diagnostics;
@@ -59,12 +59,12 @@ public static class StrideAcceptanceSaveEditor
 
     private const uint BmClick = 0x00F5;
 
-    public static void ClickSave(IntPtr dialog, IntPtr editor, uint processId, string title, string path)
+    public static void ClickConfirm(IntPtr dialog, IntPtr editor, uint processId, string title, string path, string mode)
     {
         Verify(dialog, editor, processId, title, path);
         IntPtr button = GetDlgItem(dialog, 1);
         if (button == IntPtr.Zero)
-            throw new InvalidOperationException("No native Save control");
+            throw new InvalidOperationException("No native dialog confirmation control");
         uint owner;
         GetWindowThreadProcessId(button, out owner);
         var windowClass = new StringBuilder(64);
@@ -75,15 +75,15 @@ public static class StrideAcceptanceSaveEditor
             !IsWindowEnabled(button) || !IsWindowVisible(button) ||
             !String.Equals(windowClass.ToString(), "Button", StringComparison.Ordinal) ||
             ReadText(button, WmGetText, new IntPtr(caption.Capacity), caption, BoundedSend, SendTimeoutMs, out result) == IntPtr.Zero ||
-            !String.Equals(caption.ToString().Replace("&", ""), "Save", StringComparison.Ordinal))
-            throw new InvalidOperationException("Native Save control identity mismatch");
+            !String.Equals(caption.ToString().Replace("&", ""), mode, StringComparison.Ordinal))
+            throw new InvalidOperationException("Native dialog confirmation control identity mismatch");
 
         Verify(dialog, editor, processId, title, path);
         if (GetDlgItem(dialog, 1) != button || !PostMessage(button, BmClick, IntPtr.Zero, IntPtr.Zero))
             throw new InvalidOperationException("The verified Save control did not accept the click");
     }
 
-    public static object ObserveSaveButton(IntPtr dialog, uint processId)
+    public static object ObserveConfirmButton(IntPtr dialog, uint processId, string mode)
     {
         IntPtr button = GetDlgItem(dialog, 1);
         if (button == IntPtr.Zero) return new { Found = false };
@@ -105,7 +105,7 @@ public static class StrideAcceptanceSaveEditor
             Visible = IsWindowVisible(button),
             Enabled = IsWindowEnabled(button),
             CaptionRead = readCaption,
-            CaptionIsSave = readCaption && String.Equals(caption.ToString().Replace("&", ""), "Save", StringComparison.Ordinal)
+            CaptionMatchesMode = readCaption && String.Equals(caption.ToString().Replace("&", ""), mode, StringComparison.Ordinal)
         };
     }
 
@@ -307,7 +307,7 @@ do {
                     $editable += [pscustomobject]@{ Rank = $rank; Pattern = $valuePattern }
                 }
             })
-            if ($Mode -eq 'Save') {
+            if ($Mode -in @('Save', 'Open')) {
                 if ($nativeEditors.Count -ne 1) {
                     $nativeIssue = 'Expected one visible, enabled filename editor.'
                     continue
@@ -352,21 +352,21 @@ do {
             $controls = $window.FindAll($scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
         }
 
-        if ($Mode -eq 'Save') {
+        if ($Mode -in @('Save', 'Open')) {
             [StrideAcceptanceSaveEditor]::Verify(
                 $dialogHandle, $editorHandle, $AppProcessId, $info.Name, $expectedArchive
             )
-            $button = [StrideAcceptanceSaveEditor]::ObserveSaveButton($dialogHandle, $AppProcessId)
+            $button = [StrideAcceptanceSaveEditor]::ObserveConfirmButton($dialogHandle, $AppProcessId, $Mode)
             Write-Host "D3 native IDOK observation: $(ConvertTo-Json -InputObject $button -Compress)"
             $uiaCandidates = @(foreach ($control in $controls) {
                 $properties = $control.Current
-                if ($properties.AutomationId -ceq '1' -or $properties.Name.Trim('&') -ceq 'Save' -or
+                if ($properties.AutomationId -ceq '1' -or $properties.Name.Trim('&') -ceq $Mode -or
                     $properties.ClassName -ceq 'Button') {
                     [ordered]@{
                         AutomationId = $properties.AutomationId
                         Class = $properties.ClassName
                         ControlType = $properties.ControlType.ProgrammaticName
-                        NameIsSave = $properties.Name.Trim('&') -ceq 'Save'
+                        NameMatchesMode = $properties.Name.Trim('&') -ceq $Mode
                         NativeHandle = '{0:X}' -f $properties.NativeWindowHandle
                         Enabled = $properties.IsEnabled
                         Offscreen = $properties.IsOffscreen
@@ -374,12 +374,14 @@ do {
                     }
                 }
             })
-            Write-Host "D3 UI Automation Save observations: $(ConvertTo-Json -InputObject $uiaCandidates -Compress)"
-            if (Test-Path -LiteralPath $expectedArchive) { throw 'The isolated ZIP destination appeared before Save.' }
-            [StrideAcceptanceSaveEditor]::ClickSave(
-                $dialogHandle, $editorHandle, $AppProcessId, $info.Name, $expectedArchive
+            Write-Host "D3 UI Automation confirmation observations: $(ConvertTo-Json -InputObject $uiaCandidates -Compress)"
+            if ((Test-Path -LiteralPath $expectedArchive) -ne ($Mode -eq 'Open')) {
+                throw 'The synthetic archive changed state before the verified action.'
+            }
+            [StrideAcceptanceSaveEditor]::ClickConfirm(
+                $dialogHandle, $editorHandle, $AppProcessId, $info.Name, $expectedArchive, $Mode
             )
-            Write-Host 'D3 clicked the verified native Save button after exact filename readback.'
+            Write-Host "D3 clicked the verified native $Mode button after exact filename readback."
             return
         }
 
@@ -396,7 +398,7 @@ do {
             }
         })
         if ($confirmButtons.Count -eq 1 -and $confirmMatches[0].Enabled -and $confirmMatches[0].InvokeAvailable) {
-            if ($Mode -eq 'Save') {
+            if ($Mode -in @('Save', 'Open')) {
                 try {
                     [StrideAcceptanceSaveEditor]::Verify(
                         $dialogHandle, $editorHandle, $AppProcessId, $info.Name, $expectedArchive

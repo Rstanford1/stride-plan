@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { access, mkdir, readFile, realpath } from "node:fs/promises";
+import { access, mkdir, readFile, realpath, rename } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -238,8 +238,34 @@ async function closeApp() {
   child = undefined;
 }
 
+async function openEntry(page) {
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: /^Training,/ })
+    .click();
+  await page.getByRole("combobox", { name: "Week" }).selectOption("1");
+  const row = page
+    .getByRole("table", { name: "Week 1 schedule" })
+    .getByRole("row", { name: /Nov 3/ });
+  await row.getByRole("button", { name: /^Log result/ }).click();
+  return page.getByRole("dialog");
+}
+
+async function saveEntry(dialog) {
+  await dialog.getByRole("button", { name: "Review entry" }).click();
+  await dialog.getByRole("button", { name: "Confirm and save" }).click();
+  await expect(dialog).toBeHidden();
+}
+
 try {
-  await launch("new");
+  const initial = await launch("new");
+  const dialog = await openEntry(initial);
+  await dialog.getByRole("spinbutton", { name: /Actual distance/ }).fill("4.5");
+  await dialog.getByRole("textbox", { name: /^Duration/ }).fill("42:21");
+  await dialog
+    .getByRole("textbox", { name: /^Note/ })
+    .fill("synthetic hosted restore fixture");
+  await saveEntry(dialog);
   await closeApp();
   const page = await launch();
   await page
@@ -266,6 +292,65 @@ try {
   );
   console.log(
     "D3 hosted synthetic journal produced the verified ZIP at the exact path.",
+  );
+  await closeApp();
+
+  for (const path of [config, profile]) {
+    assert.equal(await realpath(path), resolve(path));
+    const retained = path + ".before-portable-restore";
+    await assert.rejects(access(retained), { code: "ENOENT" });
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await rename(path, retained);
+        break;
+      } catch (error) {
+        if (attempt === 9 || !["EPERM", "EBUSY"].includes(error.code))
+          throw error;
+        await delay(300);
+      }
+    }
+  }
+
+  const recovery = await launch("restore");
+  const choose = recovery.getByRole("button", {
+    name: "Choose portable backup",
+  });
+  await choose.click();
+  try {
+    await chooseBackup("Open", archive);
+  } catch (error) {
+    console.error(error.stdout ?? "");
+    console.error(error.stderr ?? "");
+    throw error;
+  }
+  await expect(
+    recovery.getByRole("region", { name: "Portable backup preview" }),
+  ).toBeVisible();
+  await assert.rejects(access(database), { code: "ENOENT" });
+  await recovery.getByRole("button", { name: "Cancel restore" }).click();
+  await expect(choose).toBeVisible();
+  await assert.rejects(access(database), { code: "ENOENT" });
+  await choose.click();
+  await chooseBackup("Open", archive);
+  await recovery
+    .getByRole("button", { name: "Restore into this profile" })
+    .press("Enter");
+  await expect(
+    recovery
+      .getByRole("status")
+      .filter({ hasText: "Portable backup restored and verified" }),
+  ).toBeVisible({ timeout: 15000 });
+  await recovery.getByRole("button", { name: "Open restored journal" }).click();
+  await expect(
+    (await openEntry(recovery)).getByRole("textbox", { name: /^Note/ }),
+  ).toHaveValue("synthetic hosted restore fixture");
+  await closeApp();
+  const reopened = await launch();
+  await expect(
+    (await openEntry(reopened)).getByRole("textbox", { name: /^Note/ }),
+  ).toHaveValue("synthetic hosted restore fixture");
+  console.log(
+    "D3 hosted Open, preview cancellation, clean-profile restore, and restart passed.",
   );
   await closeApp();
 } finally {
