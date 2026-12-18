@@ -919,7 +919,7 @@ does not establish packaged WebView2/SQL-plugin acceptance. A3 is not Complete.
 - The heading always begins on the literal local calendar date; it may never substitute a nearby planned session.
 - Previous/next-day controls and a compact horizontal week picker allow direct navigation. A Today action returns to the literal date.
 - A completed prior day shows its saved result. An incomplete prior day shows an inline prompt to add data, never a blocking pop-up.
-- Today shows the latest recorded distance and duration for each confirmed logical activity linked to a workout, alongside the prescribed values. Each View activity action opens the matching History record. Workouts with only FIT results use those actions to review the existing entries. Existing manual entries retain their edit action, and deferred activity reviews remain outside the recorded result.
+- Today shows the latest recorded distance and duration for each confirmed logical activity linked to a workout, alongside the prescribed values. Each View activity action opens the matching History record. Workouts with only FIT results use those actions to review the existing entries. Existing manual entries retain their edit action, and deferred activity reviews remain outside the recorded result. Expanded results include saved heart rate, perceived effort, shoe allocation, and any recorded notes or workout change. The completed structured card keeps the original prescription visible and exposes the full workout, coach wording, and provenance through Original workout details.
 - A confirmed workout opens expanded. On today's date, about an hour after durable confirmation, Today can collapse the saved workout and expand a remaining planned workout. The existing order and selected date stay in place, and manual detail choices take priority. Pending evidence does not start the timer. Reopening uses the stored confirmation time.
 - Confirmed recordings without a planned-session link appear under **Other activities** on their assigned date. The section preserves Rest and planned workouts as distinct plan states, and opens the matching History record. Pending evidence stays in Needs Review.
 - Week progress uses the selected date's active plan week where available. Confirmed mileage uses the current activity records by assigned date and shows unknown distances separately. Core planned mileage, flexible planned mileage, due core completion and later sessions are separate measures.
@@ -929,11 +929,13 @@ does not establish packaged WebView2/SQL-plugin acceptance. A3 is not Complete.
 ### Run-entry workflow
 
 - Today and Training open ordinary run entry on the manual tab. The FIT tab uses the same import and preservation workflow as Settings. After importing a batch, the user can open its first new recording in Needs Review. Imports stay pending until separately confirmed.
+- **Log unplanned run** records an activity on the selected Today date without attaching it to a planned session. It uses the same review, durable save, and deferred duplicate review as planned manual logging. The result appears under Other activities and leaves Rest and planned workout outcomes intact.
 - Manual entry preserves the original prescription and records actual results separately. Outcomes are Completed, Modified, or Skipped; Modified requires a plain-language explanation.
 - Actual distance starts blank for a new result. **Use planned distance** explicitly copies a single current prescription into the editable actual-distance field. Ranges and missing distances stay separate from the actual.
 - Distance and average HR are optional validated numeric values. Time may be entered as duration or average pace. Ambiguous one/two-part durations expose a compact interpretation selector; unambiguous h:mm:ss displays the same control geometry without a misleading arrow.
+- The entry date comes from the selected workout or Today date. Optional local start time, run type, and environment appear in the manual form, confirmation preview, and History. Run type uses the existing running categories, and environment has separate Outdoor, Treadmill, and Other choices. Leave unknown values empty. A manual start time is a local clock value, with no inferred UTC time or timezone. Earlier entry values and original evidence survive corrections.
 - RPE applies to the main session. Soreness defaults to None; location occupies stable geometry and becomes editable only when severity is above None. Sleep supports professional subjective labels or Garmin score plus duration.
-- Shoe selection defaults to the current/default shoe and shows accumulated mileage. Saving adjusts mileage atomically with the journal and session revision.
+- Shoe selection starts empty and shows accumulated mileage for each available shoe. Saving adjusts mileage atomically with the journal and session revision.
 - Notes grow automatically and cannot be manually resized. All field labels use the same label-to-control spacing, fixed-height widget rows do not jump as modes change, and the dialog provides a review step before saving.
 - The modal title is programmatically associated; controls use native keyboard semantics and visible focus. Validation preserves valid zeroes and distinguishes missing values.
 
@@ -1108,6 +1110,15 @@ shoe total. The confirmation preview shows the previously credited mileage
 to remove and the replacement FIT shoe distance. Bound the historical
 deduction by the remaining saved balance and acknowledge only after the
 existing atomic confirmation completes.
+
+#### Correct a manual unplanned run in Activity History
+
+Open the existing manual entry form for the selected confirmed unplanned
+activity. Preload its current values and review the correction before saving.
+Keep its date, unplanned association, original manual evidence, and
+confirmation identity. Save a new revision and update shoe credit from the
+current values. Return to the same History record after saving or canceling.
+Use the existing FIT correction action for activities containing FIT evidence.
 
 #### Correct FIT feedback in Activity History
 

@@ -419,6 +419,142 @@ test("Today controls work by keyboard with visible focus", async ({ page }) => {
   ).toHaveAttribute("aria-expanded", "false");
 });
 
+test("logs an unplanned run on a Rest day without changing the plan", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(2026, 10, 20, 12));
+  await page.setViewportSize({ width: 680, height: 768 });
+  await page.reload();
+  const daily = page.getByRole("region", { name: "Daily plan" });
+  await expect(daily.getByRole("heading", { name: "Rest day" })).toBeVisible();
+  const progress = page.getByRole("region", { name: "Week progress" });
+  const due = progress
+    .getByText("Due core complete")
+    .locator("..")
+    .locator("strong");
+  const dueBefore = await due.textContent();
+
+  const log = page.getByRole("button", { name: "Log unplanned run" });
+  await log.press("Enter");
+  const dialog = page.getByRole("dialog", { name: /Unplanned run/ });
+  const distance = dialog.getByRole("spinbutton", { name: /Actual distance/ });
+  await expect(distance).toHaveValue("");
+  await distance.fill("3.25");
+  await dialog.getByLabel(/^Local start time/).fill("06:45");
+  await dialog
+    .getByRole("combobox", { name: /^Run type/ })
+    .selectOption("easy");
+  await dialog
+    .getByRole("combobox", { name: /^Environment/ })
+    .selectOption("treadmill");
+  await dialog.getByRole("textbox", { name: /^Duration/ }).fill("30:10");
+  await dialog
+    .getByRole("combobox", { name: /^Shoes/ })
+    .selectOption("shoe-daily-trainer");
+  await dialog
+    .getByRole("textbox", { name: /^Note/ })
+    .fill("Synthetic unplanned entry.");
+  await dialog.getByRole("button", { name: "Review entry" }).press("Enter");
+  await expect(dialog.getByText("Unplanned", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("06:45", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Easy", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Treadmill", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Confirm and save" }).press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(daily.getByRole("heading", { name: "Rest day" })).toBeVisible();
+  await expect(due).toHaveText(dueBefore ?? "");
+  const other = page.getByRole("region", { name: "Other activities" });
+  await expect(other.getByText("Recorded: 3.25 mi · 30:10")).toBeVisible();
+  await page.reload();
+  await other
+    .getByRole("button", { name: "View other activity" })
+    .press("Enter");
+  await expect(page.getByText("Synthetic unplanned entry.")).toBeVisible();
+  await expect(page.getByText("06:45", { exact: true })).toBeVisible();
+  await expect(page.getByText("Treadmill", { exact: true })).toBeVisible();
+
+  const history = page.getByRole("group", { name: "Confirmed activities" });
+  const record = history.getByRole("button");
+  const correct = page.getByRole("button", { name: "Correct manual run" });
+  const correction = page.getByRole("dialog", { name: "Correct manual run" });
+  const revisedDistance = correction.getByRole("spinbutton", {
+    name: /Actual distance/,
+  });
+  await expect(record).toHaveCount(1);
+  await correct.press("Enter");
+  await expect(revisedDistance).toHaveValue("3.25");
+  await revisedDistance.fill("3.75");
+  await expect(correction.getByLabel(/^Local start time/)).toHaveValue("06:45");
+  await correction.getByLabel(/^Local start time/).fill("07:00");
+  await revisedDistance.press("Escape");
+  await expect(correction).toBeHidden();
+  await expect(correct).toBeFocused();
+  await expect(record).toContainText("3.25 mi");
+
+  await correct.press("Enter");
+  await expect(revisedDistance).toHaveValue("3.25");
+  await revisedDistance.fill("3.75");
+  await expect(correction.getByLabel(/^Local start time/)).toHaveValue("06:45");
+  await expect(
+    correction.getByRole("combobox", { name: /^Run type/ }),
+  ).toHaveValue("easy");
+  await correction.getByLabel(/^Local start time/).fill("06:55");
+  await correction
+    .getByRole("combobox", { name: /^Environment/ })
+    .selectOption("outdoor");
+  await correction
+    .getByRole("combobox", { name: /^Shoes/ })
+    .selectOption("shoe-workout");
+  await correction.getByRole("button", { name: "Review entry" }).press("Enter");
+  await correction
+    .getByRole("button", { name: "Confirm and save" })
+    .press("Enter");
+  await expect(correction).toBeHidden();
+  await expect(correct).toBeFocused();
+  await expect(record).toHaveCount(1);
+  await expect(record).toHaveAttribute("aria-pressed", "true");
+  await expect(record).toContainText("3.75 mi");
+  await expect(record).toContainText("Corrected");
+  await expect(page.getByText("Correction history")).toBeVisible();
+
+  await page.reload();
+  await expect(daily.getByRole("heading", { name: "Rest day" })).toBeVisible();
+  await expect(due).toHaveText(dueBefore ?? "");
+  await expect(other.getByText("Recorded: 3.75 mi · 30:10")).toBeVisible();
+  const reopened = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("stride-plan:data:v1")!),
+  );
+  const versions = reopened.logicalActivities.activities[0].versions;
+  expect(versions).toHaveLength(2);
+  expect(versions[1].sources).toEqual(versions[0].sources);
+  expect(versions[1].sources[0]).toMatchObject({
+    occurredAt: null,
+    timezone: null,
+    original: {
+      localStartTime: "06:45",
+      runType: "easy",
+      environment: "treadmill",
+    },
+  });
+  expect(versions[1].recorded.manualEntry).toMatchObject({
+    localStartTime: "06:55",
+    runType: "easy",
+    environment: "outdoor",
+  });
+  await other
+    .getByRole("button", { name: "View other activity" })
+    .press("Enter");
+  await expect(page.getByText("06:55", { exact: true })).toBeVisible();
+  await expect(page.getByText("Outdoor", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /^Shoes,/ }).click();
+  await expect(
+    page.getByRole("button", { name: /Daily trainer/ }),
+  ).toContainText("0 mi");
+  await expect(
+    page.getByRole("button", { name: /Workout shoe/ }),
+  ).toContainText("3.8 mi");
+});
+
 test("confirms, retries and corrects one manual run without double-crediting shoes", async ({
   page,
 }) => {
@@ -462,8 +598,17 @@ test("confirms, retries and corrects one manual run without double-crediting sho
   await expect(distance).not.toHaveValue("");
   await distance.fill("4.5");
   await dialog.getByRole("textbox", { name: /^Duration/ }).fill("42:21");
+  await dialog
+    .getByRole("spinbutton", { name: /^Average heart rate/ })
+    .fill("155");
+  await dialog.getByRole("button", { name: /^Easy 4$/ }).click();
   await shoe.selectOption("shoe-daily-trainer");
   await confirm();
+  await expect(page.getByText("155 bpm", { exact: true })).toBeVisible();
+  await expect(page.getByText("4/10", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Daily trainer · 4.50 mi", { exact: true }),
+  ).toBeVisible();
   const weeklyProgress = page.getByRole("region", { name: "Week progress" });
   await expect(weeklyProgress.getByText("Confirmed mileage")).toBeVisible();
   await expect(
@@ -488,9 +633,20 @@ test("confirms, retries and corrects one manual run without double-crediting sho
   await expect(daily).toContainText("0 mi");
   await expect(workout).toContainText("4.5 mi");
 
-  for (const width of [680, 1366]) {
-    await page.setViewportSize({ width, height: 768 });
+  for (const [width, height] of [
+    [680, 768],
+    [1366, 768],
+    [1440, 900],
+    [1920, 1080],
+  ]) {
+    await page.setViewportSize({ width, height });
     await navigation.getByRole("button", { name: /^Today,/ }).press("Enter");
+    if (width >= 1366) {
+      const scrollRoom = await page.evaluate(
+        () => document.scrollingElement!.scrollHeight - window.innerHeight,
+      );
+      expect(scrollRoom).toBeLessThanOrEqual(0);
+    }
     const viewActivity = page.getByRole("button", {
       name: /^View activity for /,
     });

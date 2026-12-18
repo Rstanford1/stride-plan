@@ -9,8 +9,13 @@ import {
   formatDuration,
   formatRecordedMiles,
 } from "../utils/format";
+import {
+  manualEnvironmentLabels,
+  manualRunTypeLabels,
+} from "../domain/run-entry";
 import { FitFeedbackCorrection } from "../components/FitFeedbackCorrection";
 import { Modal } from "../components/Modal";
+import { RunEntryWorkflow } from "../components/RunEntryWorkflow";
 import { NeedsReviewScreen } from "./NeedsReviewScreen";
 
 import "./ActivitiesScreen.css";
@@ -76,6 +81,7 @@ function ActivityHistory({
   const [correction, setCorrection] = useState<{
     id: string;
     version: ActivityVersion;
+    kind: "fit" | "manual";
   }>();
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
@@ -83,9 +89,12 @@ function ActivityHistory({
   const trigger = useRef<HTMLButtonElement>(null);
 
   function closeCorrection(saved = false) {
-    if (busy.current) return;
+    if (busy.current && !saved) return;
     setCorrection(undefined);
-    if (saved) setNotice("Correction saved.");
+    if (saved) {
+      onBusyChange(false);
+      setNotice("Correction saved.");
+    }
     requestAnimationFrame(() =>
       trigger.current?.focus({ preventScroll: true }),
     );
@@ -105,11 +114,21 @@ function ActivityHistory({
           ),
         ),
       ];
+      const recordedStart =
+        sourceTimes.length === 1 ? new Date(sourceTimes[0]) : undefined;
+      const manualStart = version.recorded.manualEntry?.localStartTime;
       return [
         {
           id: activity.id,
           confirmedAt: activity.confirmed.confirmedAt,
-          startedAt: sourceTimes.length === 1 ? sourceTimes[0] : undefined,
+          startTime:
+            recordedStart?.toLocaleTimeString(undefined, {
+              hour: "numeric",
+              minute: "2-digit",
+            }) ?? manualStart,
+          startSortKey:
+            recordedStart?.toTimeString().slice(0, 8) ??
+            (manualStart ? manualStart + ":00" : ""),
           title: sessions.get(version.plannedSessionId ?? "")?.title ?? "Run",
           match: sessions.get(version.plannedSessionId ?? "")?.title,
           version,
@@ -125,7 +144,7 @@ function ActivityHistory({
     .sort(
       (a, b) =>
         b.version.assignedDate.localeCompare(a.version.assignedDate) ||
-        (b.startedAt ?? "").localeCompare(a.startedAt ?? "") ||
+        b.startSortKey.localeCompare(a.startSortKey) ||
         b.confirmedAt.localeCompare(a.confirmedAt),
     );
   const selected =
@@ -139,6 +158,25 @@ function ActivityHistory({
     );
   }
   const { recorded } = selected.version;
+  const manual = recorded.manualEntry;
+  const canCorrectFit = selected.version.sources.some(
+    ({ kind }) => kind === "fit",
+  );
+  const canCorrectManual =
+    selected.version.plannedSessionId === null &&
+    selected.version.sources.length === 1 &&
+    selected.version.sources[0].kind === "manual" &&
+    recorded.manualEntry?.id === selected.version.sources[0].sourceId;
+  const correctionKind = canCorrectFit
+    ? "fit"
+    : canCorrectManual
+      ? "manual"
+      : undefined;
+
+  function onBusyChange(value: boolean) {
+    busy.current = value;
+    setSaving(value);
+  }
   return (
     <div className="screen activity-history">
       <div className="review-layout">
@@ -161,8 +199,7 @@ function ActivityHistory({
               <strong>{record.title}</strong>
               <small>
                 {formatDate(record.version.assignedDate, { year: "numeric" })}
-                {record.startedAt &&
-                  ` · ${new Date(record.startedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`}
+                {record.startTime && ` · ${record.startTime}`}
               </small>
               <small>
                 {formatRecordedMiles(record.version.recorded.distanceMiles)} ·{" "}
@@ -186,6 +223,24 @@ function ActivityHistory({
                 {formatDate(selected.version.assignedDate, { year: "numeric" })}
               </dd>
             </div>
+            {manual?.localStartTime && (
+              <div>
+                <dt>Local start time</dt>
+                <dd>{manual.localStartTime}</dd>
+              </div>
+            )}
+            {manual?.runType && (
+              <div>
+                <dt>Run type</dt>
+                <dd>{manualRunTypeLabels[manual.runType]}</dd>
+              </div>
+            )}
+            {manual?.environment && (
+              <div>
+                <dt>Environment</dt>
+                <dd>{manualEnvironmentLabels[manual.environment]}</dd>
+              </div>
+            )}
             <div>
               <dt>Distance</dt>
               <dd>{formatRecordedMiles(recorded.distanceMiles)}</dd>
@@ -251,17 +306,23 @@ function ActivityHistory({
             )}
           </dl>
           {notice && <p role="status">{notice}</p>}
-          {selected.version.sources.some(({ kind }) => kind === "fit") && (
+          {correctionKind && (
             <button
               ref={trigger}
               className="button"
               onClick={() => {
                 select(selected.id);
                 setNotice("");
-                setCorrection({ id: selected.id, version: selected.version });
+                setCorrection({
+                  id: selected.id,
+                  version: selected.version,
+                  kind: correctionKind,
+                });
               }}
             >
-              Correct FIT feedback
+              {correctionKind === "fit"
+                ? "Correct FIT feedback"
+                : "Correct manual run"}
             </button>
           )}
           {recorded.note && <p className="history-note">{recorded.note}</p>}
@@ -282,7 +343,7 @@ function ActivityHistory({
           )}
         </section>
       </div>
-      {correction && (
+      {correction?.kind === "fit" && (
         <Modal
           title="Correct FIT feedback"
           closeDisabled={saving}
@@ -295,13 +356,30 @@ function ActivityHistory({
             correct={correctLogicalActivity}
             onClose={() => closeCorrection()}
             onSaved={() => closeCorrection(true)}
-            onBusyChange={(value) => {
-              busy.current = value;
-              setSaving(value);
-            }}
+            onBusyChange={onBusyChange}
           />
         </Modal>
       )}
+      {correction?.kind === "manual" &&
+        correction.version.recorded.manualEntry && (
+          <Modal
+            title="Correct manual run"
+            closeDisabled={saving}
+            onClose={() => closeCorrection()}
+          >
+            <RunEntryWorkflow
+              unplannedDate={correction.version.assignedDate}
+              unplannedCorrection={{
+                activityId: correction.id,
+                expectedRevision: correction.version.revision,
+                entry: correction.version.recorded.manualEntry,
+              }}
+              onCancel={() => closeCorrection()}
+              onSaved={() => closeCorrection(true)}
+              onBusyChange={onBusyChange}
+            />
+          </Modal>
+        )}
     </div>
   );
 }

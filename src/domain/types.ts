@@ -194,7 +194,20 @@ export interface Shoe {
   retired?: boolean;
 }
 
+export const manualRunTypes = [
+  "easy",
+  "recovery",
+  "workout",
+  "long",
+  "race",
+  "other",
+] as const satisfies readonly Exclude<SessionKind, "rest">[];
+export const manualRunEnvironments = ["outdoor", "treadmill", "other"] as const;
+
 export interface JournalEntry {
+  localStartTime?: string;
+  runType?: (typeof manualRunTypes)[number];
+  environment?: (typeof manualRunEnvironments)[number];
   id: string;
   sessionId?: string;
   date: string;
