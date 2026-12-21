@@ -150,7 +150,20 @@ try {
     New-Payload
     $result.payloadBytes = (Get-Item -LiteralPath $zip).Length
     $result.payloadSha256 = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
-    if (!$PreflightOnly -and !$Credential) { $Credential = Get-Credential -Message 'Disposable Education VM local account only' }
+    if (!$PreflightOnly -and !$Credential) {
+        $credentialPath = Join-Path $env:LOCALAPPDATA 'StridePlan\vm-credential.xml'
+        if (Test-Path -LiteralPath $credentialPath) {
+            $Credential = Import-Clixml -LiteralPath $credentialPath
+            if ($Credential -isnot [pscredential] -or
+                $Credential.UserName -ine 'StrideTestAdmin' -or
+                !$Credential.Password.Length) {
+                throw 'Invalid stored test VM credential.'
+            }
+            Write-Host 'Loaded dedicated VM credential.'
+        } else {
+            $Credential = Get-Credential -Message 'Disposable Education VM local account only'
+        }
+    }
     $state = (Invoke-VBox @('showvminfo',$vm,'--machinereadable')) -split '\r?\n'
     # Restore can replace current hardware settings. Inspect the saved ones too.
     $config = ($state -match '^CfgFile=')[0].Split('"')[1].Replace('\\','\')
