@@ -46,11 +46,47 @@ function Invoke-VBox([string[]]$Arguments, [int]$Seconds=120) {
     } finally { $p.Dispose() }
 }
 
-function Invoke-Guest([string]$Command, [int]$Seconds) {
-    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes('$ErrorActionPreference="Stop";' + $Command))
-    Invoke-VBox @('guestcontrol',$vm,'run','--profile','--wait-stdout','--wait-stderr',
-        "--timeout=$($Seconds*1000)",'--exe=C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe',
-        '--','-NoProfile','-NonInteractive','-ExecutionPolicy','RemoteSigned','-EncodedCommand',$encoded) ($Seconds+5)
+function Invoke-Guest([string]$Phase, [string]$Command, [int]$Seconds) {
+    $result.phase = $Phase
+    Add-Content $log "$(Get-Date -Format o) Starting $Phase"
+    # Avoid Guest Control's blocking stdout/stderr reads. Publish a unique
+    # result atomically, so a process launch or a partial log cannot pass.
+    $file = "C:\Windows\Temp\StrideD3-$([guid]::NewGuid())"
+    $local = Join-Path $out "$Phase.log"
+    $scriptText = @"
+`$ErrorActionPreference = 'Stop'
+`$ProgressPreference = 'SilentlyContinue'
+try {
+    & { $Command } *>&1 | Out-File '$file.tmp' -Encoding utf8
+    Add-Content '$file.tmp' 'D3_COMMAND_OK' -Encoding utf8
+} catch {
+    Add-Content '$file.tmp' (`$_ | Out-String) -Encoding utf8
+    Add-Content '$file.tmp' 'D3_COMMAND_FAILED' -Encoding utf8
+}
+Move-Item -LiteralPath '$file.tmp' -Destination '$file.done'
+"@
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($scriptText))
+    Invoke-VBox @('guestcontrol',$vm,'start','--profile',
+        '--exe=C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe',
+        '--','-NoProfile','-NonInteractive','-ExecutionPolicy','RemoteSigned','-EncodedCommand',$encoded) 60 | Add-Content $log
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        Start-Sleep -Seconds 3
+        try {
+            Invoke-VBox @('guestcontrol',$vm,'copyfrom',"$file.done",$local) 30 | Out-Null
+        } catch {
+            $lastError = $_.Exception.Message
+            continue
+        }
+        $output = Get-Content -LiteralPath $local -Raw
+        Add-Content $log $output
+        if (!$output -or $output -cnotmatch '(?m)^D3_COMMAND_OK\s*\z') {
+            throw "$Phase failed or returned incomplete output. See $local"
+        }
+        return $output
+    } while ($timer.Elapsed.TotalSeconds -lt $Seconds)
+    try { Invoke-VBox @('guestcontrol',$vm,'copyfrom',"$file.tmp",$local) 30 | Out-Null } catch {}
+    throw "$Phase did not publish a result within $Seconds seconds. Check guest startup and $local if present. Last copy error: $lastError"
 }
 
 function New-Payload {
@@ -124,12 +160,12 @@ try {
         Start-Sleep 5
     }
     if ($ready -notmatch 'Value: \d') { throw 'Guest Additions unavailable after boot. Check VBoxService.' }
-    $probe = Invoke-Guest "if ((Test-Path '$guest') -or (Test-Path '$archive')) { throw 'Staging path occupied' }; 'GUEST_READY'" 30
+    $probe = Invoke-Guest readiness "if ((Test-Path '$guest') -or (Test-Path '$archive')) { throw 'Staging path occupied' }; 'GUEST_READY'" 120
     if ($probe -notmatch 'GUEST_READY') { throw 'Check Guest Control login and profile access.' }
+    $result.phase = 'transfer'
     Invoke-VBox @('guestcontrol',$vm,'copyto','--no-replace',$zip,$archive) 180 | Add-Content $log
     $run = "if ((Get-FileHash '$archive').Hash -ne '$digest') { throw 'Transfer mismatch' }; Expand-Archive '$archive' '$guest'; & '$guest\scripts\d3-vm-guest.ps1'"
-    $output = Invoke-Guest $run 600
-    Add-Content $log $output
+    $output = Invoke-Guest package $run 600
     if ($output -notmatch '(?m)^D3_VM_SMOKE_OK\r?$') { throw 'Missing D3 completion marker. Inspect run.log.' }
     $result.status='smoke-passed'
 } catch {

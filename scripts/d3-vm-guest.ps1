@@ -17,6 +17,11 @@ if ((Get-FileHash "$product\stride-plan-d3-i09-acceptance.exe").Hash -cne $m.bin
     throw 'Installed binary hash mismatch.'
 }
 Write-Output 'Installed binary verified'
-& .\node.exe --experimental-strip-types scripts/d3-i09-packaged-smoke.mjs
+# Windows PowerShell turns redirected native stderr (including Node warnings)
+# into error records. Preserve diagnostics and use the native exit code.
+try {
+    $ErrorActionPreference = 'Continue'
+    & .\node.exe --experimental-strip-types scripts/d3-i09-packaged-smoke.mjs
+} finally { $ErrorActionPreference = 'Stop' }
 if ($LASTEXITCODE -ne 0) { throw "D3 smoke exited $LASTEXITCODE. Check WebView2 and guest desktop access." }
 Write-Output 'D3_VM_SMOKE_OK'

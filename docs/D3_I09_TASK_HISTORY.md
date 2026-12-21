@@ -23,6 +23,13 @@ Inspect `result.json` and `run.log` in the printed temporary directory. If start
 times out, check the VM state before retrying. A smoke pass covers the existing
 synthetic D3 checks only. Manual Windows acceptance remains separate.
 
+The first VM run timed out reading both Guest Control streams 30 seconds
+after launching the readiness probe, before transfer. The guest exit status
+was unavailable. The runner now starts each command once and collects
+`readiness.log` and `package.log` after the guest publishes each result.
+Check `phase` in `result.json` for failures after boot. Run
+`pwsh -File scripts/d3-vm.tests.ps1` for synthetic transport checks.
+
 ## Current work
 
 - Starting main: `2c5ef17afbd1e0bac1a5838f935ddc844cc03161`.
