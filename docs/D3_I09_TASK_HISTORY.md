@@ -30,6 +30,12 @@ was unavailable. The runner now starts each command once and collects
 Check `phase` in `result.json` for failures after boot. Run
 `pwsh -File scripts/d3-vm.tests.ps1` for synthetic transport checks.
 
+The next run reached package verification. Guest NTFS metadata showed a
+zero-byte ZIP despite successful `copyto --no-replace`. Use ordinary `copyto`
+with a fresh, checked destination. Compare the host and guest byte counts and
+SHA-256 values in the same run's `run.log`. Rebuilding the ZIP can change its
+hash even for the same installer.
+
 ## Current work
 
 - Starting main: `2c5ef17afbd1e0bac1a5838f935ddc844cc03161`.

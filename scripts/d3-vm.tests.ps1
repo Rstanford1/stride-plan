@@ -5,8 +5,9 @@ $tokens = $errors = $null
 $ast = [Management.Automation.Language.Parser]::ParseFile(
     "$PSScriptRoot\d3-vm.ps1", [ref]$tokens, [ref]$errors)
 if ($errors) { throw $errors[0] }
-$function = $ast.EndBlock.Statements | Where-Object Name -eq 'Invoke-Guest'
-Invoke-Expression $function.Extent.Text
+foreach ($function in $ast.EndBlock.Statements | Where-Object Name -in 'Invoke-Guest','Send-Payload') {
+    Invoke-Expression $function.Extent.Text
+}
 $out = New-Item -ItemType Directory "$env:TEMP\D3Test-$([guid]::NewGuid())"
 $log = "$out\run.log"
 $result = @{}
@@ -14,6 +15,12 @@ $vm = 'synthetic'
 function Start-Sleep([int]$Seconds) {}
 function Invoke-VBox($Arguments, $Seconds) {
     switch ($Arguments[2]) {
+        copyto {
+            if ($Arguments.Count -ne 5 -or $Arguments[3] -ne $zip -or $Arguments[4] -ne $archive) {
+                throw 'Unexpected copyto options or paths'
+            }
+            [IO.File]::Copy($Arguments[3], $Arguments[4])
+        }
         start {
             $script:launches++
             $code = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Arguments[-1]))
@@ -36,6 +43,29 @@ try {
     $archive = "$guest.zip"
     $probe = Invoke-Guest readiness "if ((Test-Path '$guest') -or (Test-Path '$archive')) { throw 'Staging path occupied' }; 'GUEST_READY'" 5
     if ($probe -notmatch 'GUEST_READY' -or $launches -ne 1 -or $reads -ne 2) { throw 'Bad readiness retry' }
+    $zip = "$out\payload.zip"
+    [IO.File]::WriteAllBytes($zip, [byte[]](1,2,3))
+    $result.payloadBytes = 3
+    $result.payloadSha256 = (Get-FileHash $zip).Hash
+    $check = Send-Payload
+    $output = Invoke-Guest intact "$check; 'verified'" 5
+    if (!$output.Contains("bytes=3 SHA256=$($result.payloadSha256)") -or !$output.Contains('verified')) {
+        throw 'Missing verified transfer evidence'
+    }
+    foreach ($length in 0,3) {
+        [IO.File]::WriteAllBytes($archive, [byte[]]::new($length))
+        try {
+            Invoke-Guest corrupt "$check; 'should not run'" 5
+            throw 'Accepted corrupt transfer'
+        } catch {
+            if ($_.Exception.Message -notlike 'corrupt failed*') { throw }
+        }
+        $diagnostic = Get-Content "$out\corrupt.log" -Raw
+        if (!$diagnostic.Contains("bytes=$length SHA256=$((Get-FileHash $archive).Hash)") -or
+            !$diagnostic.Contains('Transfer mismatch') -or $diagnostic.Contains('should not run')) {
+            throw 'Invalid mismatch diagnostics'
+        }
+    }
     try {
         Invoke-Guest package "'D3_VM_SMOKE_OK'; throw 'synthetic failure'" 5
         throw 'Accepted failed command'
