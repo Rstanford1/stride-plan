@@ -5,7 +5,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-if ($env:CI -cne 'true' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted') {
+if ($env:RUNNER_ENVIRONMENT -ceq 'stride-virtualbox') {
+    & "$PSScriptRoot\d3-check-vm.ps1"
+} elseif ($env:CI -cne 'true' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted') {
     throw 'Native dialog automation is restricted to the disposable hosted runner.'
 }
 $app = Get-Process -Id $AppProcessId -ErrorAction Stop

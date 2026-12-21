@@ -1,0 +1,146 @@
+#requires -Version 7.4
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$Candidate,
+    [Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{40}$')][string]$SourceCommit,
+    [pscredential]$Credential,
+    [switch]$PreflightOnly
+)
+$ErrorActionPreference = 'Stop'
+$vm = '0f4f5ba1-7bc6-4626-afc5-f8372cb138fb'
+$snapshot = 'ded23432-805e-4728-83c4-4d308940e745'
+$vbox = "$env:ProgramFiles\Oracle\VirtualBox\VBoxManage.exe"
+$root = Split-Path $PSScriptRoot
+$guest = 'C:\Windows\Temp\StrideD3'
+$archive = "$guest.zip"
+$out = New-Item -ItemType Directory -Path "$env:TEMP\StrideD3-$([guid]::NewGuid())"
+$stage = "$out\stage"
+$zip = "$out\payload.zip"
+$log = "$out\run.log"
+$result = [ordered]@{ sourceCommit=$SourceCommit; vm=$vm; snapshot=$snapshot; status='failed' }
+Write-Host "Evidence directory $out"
+
+function Invoke-VBox([string[]]$Arguments, [int]$Seconds=120) {
+    $info = [Diagnostics.ProcessStartInfo]::new($vbox)
+    $info.UseShellExecute = $false
+    $info.RedirectStandardOutput = $info.RedirectStandardError = $info.RedirectStandardInput = $true
+    $info.StandardInputEncoding = [Text.UTF8Encoding]::new($false)
+    $auth = $Arguments[0] -eq 'guestcontrol'
+    if ($auth) {
+        $Arguments = $Arguments[0..2] + @("--username=$($Credential.UserName)", '--passwordfile=stdin') + $Arguments[3..($Arguments.Length-1)]
+    }
+    foreach ($arg in $Arguments) { $info.ArgumentList.Add($arg) }
+    $p = [Diagnostics.Process]::Start($info)
+    try {
+        $stdout = $p.StandardOutput.ReadToEndAsync()
+        $stderr = $p.StandardError.ReadToEndAsync()
+        if ($auth) { $p.StandardInput.WriteLine($Credential.GetNetworkCredential().Password) }
+        $p.StandardInput.Close()
+        if (!$p.WaitForExit($Seconds * 1000)) {
+            $p.Kill($true)
+            throw "VBoxManage $($Arguments[0]) timed out after $Seconds seconds."
+        }
+        $message = $stdout.Result + $stderr.Result
+        if ($p.ExitCode -ne 0) { throw "VBoxManage $($Arguments[0]) failed ($($p.ExitCode)). $message" }
+        return $message
+    } finally { $p.Dispose() }
+}
+
+function Invoke-Guest([string]$Command, [int]$Seconds) {
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes('$ErrorActionPreference="Stop";' + $Command))
+    Invoke-VBox @('guestcontrol',$vm,'run','--profile','--wait-stdout','--wait-stderr',
+        "--timeout=$($Seconds*1000)",'--exe=C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe',
+        '--','-NoProfile','-NonInteractive','-ExecutionPolicy','RemoteSigned','-EncodedCommand',$encoded) ($Seconds+5)
+}
+
+function New-Payload {
+    New-Item -ItemType Directory -Path "$stage\scripts","$stage\src\test","$stage\d3-package","$stage\node_modules\@playwright" | Out-Null
+    Copy-Item -LiteralPath $installer -Destination "$stage\candidate.exe"
+    $m | ConvertTo-Json | Set-Content "$stage\d3-package\build-manifest.json"
+    Copy-Item (Get-Command node.exe).Source "$stage\node.exe"
+    Copy-Item "$root\package.json" $stage
+    Copy-Item "$root\src\test\fit-fixture.ts" "$stage\src\test"
+    foreach ($file in 'd3-check-vm.ps1','d3-vm-guest.ps1','d3-i09-packaged-smoke.mjs','d3-choose-native-backup.ps1') {
+        Copy-Item "$PSScriptRoot\$file" "$stage\scripts"
+    }
+    # Resolve pnpm links, never copy the host workspace or user configuration.
+    $modules = "$root\node_modules"
+    foreach ($name in 'fit-file-parser','@playwright\test','playwright','playwright-core') {
+        $dir = Get-Item "$modules\$name"
+        if ($dir.LinkType) { $dir = $dir.ResolveLinkTarget($true) }
+        Copy-Item -LiteralPath $dir.FullName -Destination "$stage\node_modules\$name" -Recurse
+        if ($name -eq '@playwright\test') { $modules = $dir.Parent.Parent.FullName }
+        if ($name -eq 'playwright') { $modules = $dir.Parent.FullName }
+    }
+    Push-Location $stage
+    try {
+        & .\node.exe --experimental-strip-types --input-type=module -e "import '@playwright/test'; import './src/test/fit-fixture.ts'; import {backup} from 'node:sqlite';"
+        if ($LASTEXITCODE) { throw 'Check Node version and locked pnpm dependencies.' }
+    } finally { Pop-Location }
+    [IO.Compression.ZipFile]::CreateFromDirectory($stage,$zip)
+}
+
+try {
+    $m = Get-Content -Raw -LiteralPath (Join-Path $Candidate 'build-manifest.json') | ConvertFrom-Json
+    foreach ($key in 'sourceCommit','identifier','productName','binaryName','credentialTarget','webviewProbe','binarySha256','installerName','installerSha256') {
+        if ($m.$key -isnot [string]) { throw "Invalid D3 manifest field $key" }
+    }
+    if ($m.sourceCommit -cne $SourceCommit -or $m.identifier -cne 'com.strideplan.d3i09test' -or
+        $m.productName -cne 'Stride Plan D3 I09 Acceptance' -or $m.binaryName -cne 'stride-plan-d3-i09-acceptance' -or
+        $m.credentialTarget -cne 'com.strideplan.d3i09test/garmin-personal-api/v1' -or $m.webviewProbe -cne 'loopback-9228' -or
+        $m.binarySha256 -cnotmatch '^[A-F0-9]{64}$' -or $m.installerName -notmatch '^[\w .()+-]+\.exe$') {
+        throw 'Expected a matching isolated D3 build manifest.'
+    }
+    $installer = Join-Path $Candidate $m.installerName
+    $result.installerHash = (Get-FileHash -LiteralPath $installer).Hash
+    if ($result.installerHash -cne $m.installerSha256) { throw 'Candidate installer hash mismatch.' }
+    New-Payload
+    $digest = (Get-FileHash $zip).Hash
+    if (!$PreflightOnly -and !$Credential) { $Credential = Get-Credential -Message 'Disposable Education VM local account only' }
+    $state = (Invoke-VBox @('showvminfo',$vm,'--machinereadable')) -split '\r?\n'
+    # Restore can replace current hardware settings. Inspect the saved ones too.
+    $config = ($state -match '^CfgFile=')[0].Split('"')[1].Replace('\\','\')
+    [xml]$xml = Get-Content -Raw -LiteralPath $config
+    $base = $xml.SelectSingleNode("//*[local-name()='Snapshot' and @uuid='{$snapshot}']")
+    if (!$base -or $base.stateFile -or $base.name -cne 'Clean-Windows-Baseline' -or
+        $base.SelectSingleNode(".//*[local-name()='SharedFolder' or ((local-name()='Clipboard' or local-name()='DragAndDrop') and @mode!='Disabled')]")) {
+        throw 'Expected an offline baseline without shared folders, clipboard or drag and drop.'
+    }
+    if ($state -cnotcontains 'name="StridePlan-Windows11-Education"' -or $state -notcontains 'VMState="poweroff"' -or
+        $state -notcontains 'CurrentSnapshotName="Clean-Windows-Baseline"' -or $state -notcontains "CurrentSnapshotUUID=""$snapshot""" -or
+        $state -notcontains 'clipboard="disabled"' -or $state -notcontains 'draganddrop="disabled"' -or $state -match '^SharedFolder') {
+        throw 'Check dedicated VM name, power-off state, current baseline UUID and disabled sharing.'
+    }
+    if ($PreflightOnly) { $result.status='preflight-only'; return }
+    if (!$Credential -or !$Credential.Password.Length -or $Credential.UserName -notmatch '^[\w .-]+$') { throw 'Supply a local guest username and nonempty password.' }
+    Invoke-VBox @('snapshot',$vm,'restore',$snapshot) | Add-Content $log
+    Invoke-VBox @('startvm',$vm,'--type','gui') | Add-Content $log
+    $started = $true
+    for ($i=0; $i -lt 36; $i++) {
+        try {
+            $ready = Invoke-VBox @('guestproperty','get',$vm,'/VirtualBox/GuestAdd/Version')
+            if ($ready -match 'Value: \d') { break }
+        } catch { $ready = '' }
+        Start-Sleep 5
+    }
+    if ($ready -notmatch 'Value: \d') { throw 'Guest Additions unavailable after boot. Check VBoxService.' }
+    $probe = Invoke-Guest "if ((Test-Path '$guest') -or (Test-Path '$archive')) { throw 'Staging path occupied' }; 'GUEST_READY'" 30
+    if ($probe -notmatch 'GUEST_READY') { throw 'Check Guest Control login and profile access.' }
+    Invoke-VBox @('guestcontrol',$vm,'copyto','--no-replace',$zip,$archive) 180 | Add-Content $log
+    $run = "if ((Get-FileHash '$archive').Hash -ne '$digest') { throw 'Transfer mismatch' }; Expand-Archive '$archive' '$guest'; & '$guest\scripts\d3-vm-guest.ps1'"
+    $output = Invoke-Guest $run 600
+    Add-Content $log $output
+    if ($output -notmatch '(?m)^D3_VM_SMOKE_OK\r?$') { throw 'Missing D3 completion marker. Inspect run.log.' }
+    $result.status='smoke-passed'
+} catch {
+    Add-Content $log $_.Exception.Message
+    throw
+} finally {
+    try {
+        if ($started) { Invoke-VBox @('controlvm',$vm,'poweroff') | Add-Content $log }
+    } finally {
+        $result | ConvertTo-Json | Set-Content "$out\result.json"
+        if (Test-Path $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+        if (Test-Path $zip) { Remove-Item -LiteralPath $zip }
+    }
+}

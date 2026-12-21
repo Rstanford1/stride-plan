@@ -19,8 +19,18 @@ import { chromium, expect } from "@playwright/test";
 import { createFitFixture } from "../src/test/fit-fixture.ts";
 
 assert.equal(process.platform, "win32");
-assert.equal(process.env.CI, "true");
-assert.equal(process.env.RUNNER_ENVIRONMENT, "github-hosted");
+const vm = process.env.RUNNER_ENVIRONMENT === "stride-virtualbox";
+if (vm) {
+  execFileSync("powershell.exe", [
+    "-NoProfile",
+    "-NonInteractive",
+    "-File",
+    fileURLToPath(new URL("./d3-check-vm.ps1", import.meta.url)),
+  ]);
+} else {
+  assert.equal(process.env.CI, "true");
+  assert.equal(process.env.RUNNER_ENVIRONMENT, "github-hosted");
+}
 
 const identifier = "com.strideplan.d3i09test";
 const product = "Stride Plan D3 I09 Acceptance";
@@ -55,7 +65,7 @@ for (const path of [config, profile]) {
 
 function windows(command) {
   return execFileSync(
-    "pwsh",
+    vm ? "powershell.exe" : "pwsh",
     ["-NoProfile", "-NonInteractive", "-Command", command],
     { encoding: "utf8", timeout: 10000 },
   ).trim();

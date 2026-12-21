@@ -1,5 +1,28 @@
 # D3 + I09 task record
 
+## Local Windows VM smoke
+
+From the checkout with locked pnpm dependencies installed, use PowerShell 7.4+,
+Node 22.16+ and a trusted, extracted D3 CI artifact. Supply the full source
+SHA independently from its build. A matching manifest checks integrity only.
+
+```powershell
+pwsh -File .\scripts\d3-vm.ps1 -Candidate C:\QA\d3-package -SourceCommit <40-character-build-SHA>
+```
+
+Replace the SHA placeholder. Append `-PreflightOnly` to check packaging and VM
+configuration without restoring. A full run prompts for the disposable guest's
+local credentials and **discards changes since Clean-Windows-Baseline** on the
+powered-off StridePlan-Windows11-Education VM. Keep the VM available exclusively
+for this run. Guest Additions, WebView2 and desktop access for native dialogs
+are required. The runner sends the password over stdin, stages Node and the
+existing smoke via Guest Control, and powers off after the run. RemoteSigned
+applies to the guest PowerShell process only.
+
+Inspect `result.json` and `run.log` in the printed temporary directory. If startup
+times out, check the VM state before retrying. A smoke pass covers the existing
+synthetic D3 checks only. Manual Windows acceptance remains separate.
+
 ## Current work
 
 - Starting main: `2c5ef17afbd1e0bac1a5838f935ddc844cc03161`.
