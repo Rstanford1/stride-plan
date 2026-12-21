@@ -11,7 +11,7 @@ pwsh -File .\scripts\d3-vm.ps1 -Candidate C:\QA\d3-package -SourceCommit <40-cha
 ```
 
 Replace the SHA placeholder. Append `-PreflightOnly` to check packaging and VM
-configuration without restoring. A full run prompts for the disposable guest's
+configuration without restoring. A full run loads the locally stored DPAPI credential when available, otherwise prompts for the disposable guest's
 local credentials and **discards changes since Clean-Windows-Baseline** on the
 powered-off StridePlan-Windows11-Education VM. Keep the VM available exclusively
 for this run. Guest Additions, WebView2 and desktop access for native dialogs
@@ -80,3 +80,20 @@ passed. The reviewed revision and hosted checks belong in the draft PR.
 The known packaged smoke failure stopped at the WebView debug connection.
 Installed renderer-to-IPC confirmation, correction, restart and complete
 recovery after later edits remain separate acceptance requirements.
+
+## December 20 local VirtualBox acceptance
+
+- Candidate source: `56dfa742396e61754351a53d4f6a6a7e102a243c`.
+- Verified VM automation revision: `43a9f3e`.
+- Evidence directory: `StrideD3-45a2843b-259e-4935-9a65-8d7309321ec9` under the host's local temporary directory.
+- Result: `smoke-passed`, `D3_VM_SMOKE_OK`, and `D3_COMMAND_OK`.
+- Verified installer and payload integrity, activity confirmation, correction,
+  persistence, single credit, SQLite/FIT recovery, portable ZIP export,
+  preview cancellation, clean-profile restore, and restart.
+- Automatic authentication uses a DPAPI-protected credential stored outside
+  the repository at `%LOCALAPPDATA%\StridePlan\vm-credential.xml`.
+- Native dialog automation succeeded using verified control handles without
+  requiring global foreground ownership in the dedicated VM. Thread focus,
+  process identity, filename readback and confirmation control checks remain.
+- Hosted foreground requirements remain unchanged.
+- Repeatability, final review and owner merge authorization remain outstanding.
