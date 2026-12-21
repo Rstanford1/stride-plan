@@ -4,7 +4,7 @@ param(
     [Parameter(Mandatory)][string]$Candidate,
     [Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{40}$')][string]$SourceCommit,
     [pscredential]$Credential,
-    [switch]$PreflightOnly
+    [switch]$PreflightOnly, [switch]$DialogDiagnostic
 )
 $ErrorActionPreference = 'Stop'
 $vm = '0f4f5ba1-7bc6-4626-afc5-f8372cb138fb'
@@ -147,7 +147,15 @@ try {
     $installer = Join-Path $Candidate $m.installerName
     $result.installerHash = (Get-FileHash -LiteralPath $installer).Hash
     if ($result.installerHash -cne $m.installerSha256) { throw 'Candidate installer hash mismatch.' }
-    New-Payload
+    if ($DialogDiagnostic) {
+        New-Item -ItemType Directory -Path "$stage\scripts" | Out-Null
+        foreach ($name in 'd3-check-vm.ps1','d3-dialog-diagnostic.ps1') {
+            Copy-Item "$PSScriptRoot\$name" "$stage\scripts"
+        }
+        [IO.Compression.ZipFile]::CreateFromDirectory($stage,$zip)
+    } else {
+        New-Payload
+    }
     $result.payloadBytes = (Get-Item -LiteralPath $zip).Length
     $result.payloadSha256 = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
     if (!$PreflightOnly -and !$Credential) {
@@ -208,6 +216,13 @@ try {
     }
     if ($probe -notmatch 'GUEST_READY') { throw 'Check Guest Control login and profile access.' }
     $check = Send-Payload
+    if ($DialogDiagnostic) {
+        $run = "$check; Expand-Archive -LiteralPath '$archive' -DestinationPath '$guest'; & '$guest\scripts\d3-dialog-diagnostic.ps1'"
+        $output = Invoke-Guest dialog-diagnostic $run 120
+        Write-Host $output
+        $result.status = 'diagnostic-completed'
+        return
+    }
     $run = "$check; Expand-Archive -LiteralPath '$archive' -DestinationPath '$guest'; & '$guest\scripts\d3-vm-guest.ps1'"
     $output = Invoke-Guest package $run 600
     if ($output -notmatch '(?m)^D3_VM_SMOKE_OK\r?$') { throw 'Missing D3 completion marker. Inspect run.log.' }
