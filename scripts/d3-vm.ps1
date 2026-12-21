@@ -191,7 +191,21 @@ try {
         Start-Sleep 5
     }
     if ($ready -notmatch 'Value: \d') { throw 'Guest Additions unavailable after boot. Check VBoxService.' }
-    $probe = Invoke-Guest readiness "if ((Test-Path '$guest') -or (Test-Path '$archive')) { throw 'Staging path occupied' }; 'GUEST_READY'" 120
+    $probe = $null
+    for ($attempt = 1; $attempt -le 6; $attempt++) {
+        try {
+            $probe = Invoke-Guest readiness "if ((Test-Path '$guest') -or (Test-Path '$archive')) { throw 'Staging path occupied' }; 'GUEST_READY'" 120
+            break
+        } catch {
+            if ($attempt -eq 6 -or
+                $_.Exception.Message -notmatch 'Error starting guest session \(current status is: starting\)|guest execution service is not ready') {
+                throw
+            }
+            Add-Content $log "Guest session not ready; retry $attempt of 5."
+            Write-Host "Waiting for guest execution service..."
+            Start-Sleep -Seconds 10
+        }
+    }
     if ($probe -notmatch 'GUEST_READY') { throw 'Check Guest Control login and profile access.' }
     $check = Send-Payload
     $run = "$check; Expand-Archive -LiteralPath '$archive' -DestinationPath '$guest'; & '$guest\scripts\d3-vm-guest.ps1'"
