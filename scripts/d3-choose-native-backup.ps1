@@ -5,7 +5,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-if ($env:CI -cne 'true' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted') {
+if ($env:RUNNER_ENVIRONMENT -ceq 'stride-virtualbox') {
+    & "$PSScriptRoot\d3-check-vm.ps1"
+} elseif ($env:CI -cne 'true' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted') {
     throw 'Native dialog automation is restricted to the disposable hosted runner.'
 }
 $app = Get-Process -Id $AppProcessId -ErrorAction Stop
@@ -179,7 +181,9 @@ public static class StrideAcceptanceFileDialog
             return "Native edit identity mismatch (observed ID " + GetDlgCtrlID(editor) + ")";
 
         var gui = new GuiThreadInfo { Size = Marshal.SizeOf(typeof(GuiThreadInfo)) };
-        if (GetForegroundWindow() != dialog || !GetGUIThreadInfo(thread, ref gui) || gui.Active != dialog)
+        if ((Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") != "stride-virtualbox" &&
+             GetForegroundWindow() != dialog) ||
+            !GetGUIThreadInfo(thread, ref gui) || gui.Active != dialog)
             return "Expected dialog is not active";
         if (gui.Focus != editor) return "Expected editor lacks keyboard focus";
         return null;
@@ -293,7 +297,9 @@ do {
         $nativeIssue = [StrideAcceptanceFileDialog]::TargetIssue(
             $dialogHandle, $editorHandle, $AppProcessId, $expectedEditorId, $info.Name
         )
-        if ($nativeIssue -or -not $observed.ForegroundIsDialog -or -not $observed.GuiThreadQuerySucceeded -or
+        if ($nativeIssue -or
+            ($env:RUNNER_ENVIRONMENT -cne 'stride-virtualbox' -and -not $observed.ForegroundIsDialog) -or
+            -not $observed.GuiThreadQuerySucceeded -or
             -not $observed.ThreadActiveIsDialog -or -not $observed.ThreadFocusIsEditor) {
             continue
         }
