@@ -86,6 +86,7 @@ function ActivityHistory({
   }>();
   const [saving, setSaving] = useState(false);
   const [analysisOpen, setAnalysisOpen] = useState(false);
+  const [analysisRecordingId, setAnalysisRecordingId] = useState<string>();
   const analysisTrigger = useRef<HTMLButtonElement>(null);
   const analysisHeading = useRef<HTMLHeadingElement>(null);
   const [notice, setNotice] = useState("");
@@ -185,6 +186,14 @@ function ActivityHistory({
       : undefined;
 
   if (analysisOpen && recordings.length > 0) {
+    const currentRecording =
+      recordings.find(({ id }) => id === analysisRecordingId) ?? recordings[0];
+    const roles = new Map(
+      recorded.fitReview?.recordings.map(({ activityId, role }) => [
+        activityId,
+        role,
+      ]),
+    );
     return (
       <section
         className="screen activity-history"
@@ -206,19 +215,34 @@ function ActivityHistory({
           {selected.title} ·{" "}
           {formatDate(selected.version.assignedDate, { year: "numeric" })}
         </p>
-        {recordings.map((recording, index) => (
-          <FitRecordedTimeline
-            key={recording.id}
-            recording={recording}
-            distanceUnit={data.settings.distanceUnit}
-            summary={
-              recordings.length === 1
-                ? "Recorded activity details"
-                : `Recorded activity details ${index + 1}`
-            }
-            initiallyOpen={index === 0}
-          />
-        ))}
+        {recordings.length > 1 && (
+          <label className="header-select">
+            Confirmed recording
+            <select
+              value={currentRecording.id}
+              onChange={(event) =>
+                setAnalysisRecordingId(event.currentTarget.value)
+              }
+            >
+              {recordings.map(({ id }, index) => {
+                const role = roles.get(id);
+                return (
+                  <option key={id} value={id}>
+                    Recording {index + 1}
+                    {role ? " · " + role : ""}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
+        )}
+        <FitRecordedTimeline
+          key={currentRecording.id}
+          recording={currentRecording}
+          distanceUnit={data.settings.distanceUnit}
+          summary="Recorded activity details"
+          initiallyOpen
+        />
       </section>
     );
   }

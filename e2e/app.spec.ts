@@ -1015,7 +1015,7 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
           sourceIndex: 0,
           startTime: time,
           distanceMeters: 8046.72,
-          durationSeconds: 2400,
+          durationSeconds: 3000,
         },
       ],
       samples: [
@@ -1036,6 +1036,25 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
       ],
     },
   ];
+  const warmupHash = "b".repeat(64);
+  data.fitSources.push({
+    ...data.fitSources[0],
+    id: "synthetic-warmup-source",
+    sourceHash: warmupHash,
+    originalFileName: "synthetic-warmup.fit",
+    storedRelativePath: `fit-sources/bb/${warmupHash}.fit`,
+  });
+  data.fitSourceActivities.push({
+    ...data.fitSourceActivities[0],
+    id: "synthetic-warmup-fit",
+    sourceId: "synthetic-warmup-source",
+    distanceMeters: 1609.344,
+    durationSeconds: 600,
+    elapsedDurationSeconds: 600,
+    recordCount: 0,
+    laps: [],
+    samples: [],
+  });
   const confirmed = applyConfirmation(
     { activities: [], commands: [] },
     {
@@ -1056,10 +1075,19 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
           localDate: date,
           timezone: null,
         },
+        {
+          kind: "fit",
+          activityId: "synthetic-warmup-fit",
+          sourceId: "synthetic-warmup-source",
+          sourceHash: warmupHash,
+          occurredAt: time,
+          localDate: date,
+          timezone: null,
+        },
       ],
       recorded: {
-        distanceMiles: 5,
-        durationSeconds: 2400,
+        distanceMiles: 6,
+        durationSeconds: 3000,
         averageHr: null,
         outcome: "unplanned",
         note: "Original evidence note",
@@ -1071,6 +1099,10 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
               activityId: "synthetic-correction-fit",
               role: "work",
               shoeId: "shoe-daily-trainer",
+            },
+            {
+              activityId: "synthetic-warmup-fit",
+              role: "warm-up",
             },
           ],
         },
@@ -1095,7 +1127,7 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
     name: "Recorded activity analysis",
   });
   await analysis
-    .getByText("Recorded activity details", { exact: true })
+    .getByText("Recorded activity details 1", { exact: true })
     .press("Enter");
   await expect(
     analysis.getByRole("heading", { name: "Recorded pace" }),
@@ -1147,6 +1179,22 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   await expect(
     workspace.getByRole("img", { name: "Recorded route" }),
   ).toBeVisible();
+  const recordingSelect = workspace.getByRole("combobox", {
+    name: "Confirmed recording",
+  });
+  await expect(recordingSelect).toHaveValue("synthetic-correction-fit");
+  await recordingSelect.press("End");
+  await expect(recordingSelect).toHaveValue("synthetic-warmup-fit");
+  await expect(
+    workspace.getByText("No laps were recorded in this FIT file."),
+  ).toBeVisible();
+  await expect(
+    workspace.getByRole("img", { name: "Recorded route" }),
+  ).toHaveCount(0);
+  await recordingSelect.press("Home");
+  await expect(
+    workspace.getByRole("img", { name: "Recorded route" }),
+  ).toBeVisible();
   await workspace
     .getByRole("button", { name: "Back to History" })
     .press("Enter");
@@ -1183,7 +1231,7 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
 
   await page.reload();
   const other = page.getByRole("region", { name: "Other activities" });
-  await expect(other.getByText("Recorded: 5.00 mi · 40:00")).toBeVisible();
+  await expect(other.getByText("Recorded: 6.00 mi · 50:00")).toBeVisible();
   const openOther = other.getByRole("button", { name: "View other activity" });
   await openOther.press("Tab");
   await page.keyboard.press("Shift+Tab");

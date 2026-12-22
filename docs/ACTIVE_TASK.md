@@ -108,8 +108,10 @@ The recorded GPS route now follows the same elapsed lap selection as pace.
 The chart takes the full width when usable GPS is absent. Chromium verified the
 rendered route, keyboard lap selection, fixed sample readout, and a synchronized
 route marker. Full Analysis opens the dedicated view and returns focus to the
-selected History record. Next present confirmed recording roles as navigation
-for grouped activities. Logical repetition editing remains a later slice.
+selected History record. Grouped activities can switch among confirmed source
+recordings without conflating their elapsed timelines. Chromium covered keyboard
+switching and the no-GPS recording. Next add optional recorded metric overlays.
+Logical repetition editing remains a later slice.
 
 The [Visual Design Standard](design/visual-handoff/STRIDE_PLAN_VISUAL_SPEC.md)
 governs appearance. [Product design](../DESIGN.md) governs behavior. V0 found
