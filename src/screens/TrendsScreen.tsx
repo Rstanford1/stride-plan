@@ -13,7 +13,14 @@ import {
 } from "recharts";
 import { useAppData } from "../data/app-context";
 import { calculateWeeklyMetrics } from "../domain/metrics";
-import { formatMiles, formatPlannedMiles } from "../utils/format";
+import {
+  formatDate,
+  formatDuration,
+  formatMiles,
+  formatPlannedMiles,
+  formatRecordedMiles,
+} from "../utils/format";
+import { logicalActivityCredits } from "../domain/logical-activity-accounting";
 import { currentPlanSessions } from "../domain/active-plan";
 import "./TrendsScreen.css";
 
@@ -63,6 +70,18 @@ export function TrendsScreen() {
     }),
     { miles: 0, coreCompleted: 0, coreTotal: 0 },
   );
+  const recentActivities = useMemo(() => {
+    const titles = new Map(data.sessions.map(({ id, title }) => [id, title]));
+    return logicalActivityCredits(data.logicalActivities)
+      .sort((left, right) =>
+        right.assignedDate.localeCompare(left.assignedDate),
+      )
+      .slice(0, 5)
+      .map((activity) => ({
+        ...activity,
+        title: titles.get(activity.plannedSessionId ?? "") ?? "Recorded run",
+      }));
+  }, [data.logicalActivities, data.sessions]);
   const rpeData = data.journals
     .filter((entry) => entry.rpe)
     .map((entry) => ({
@@ -104,6 +123,50 @@ export function TrendsScreen() {
               <dd>{weeklyMetrics.length}</dd>
             </div>
           </dl>
+        )}
+      </section>
+      <section aria-labelledby="analytics-recent-title">
+        <h2 id="analytics-recent-title">Recent activity</h2>
+        {recentActivities.length === 0 ? (
+          <p>No confirmed activities yet.</p>
+        ) : (
+          <div
+            className="analytics-recent-table"
+            role="region"
+            aria-label="Recent activity results"
+            tabIndex={0}
+          >
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Activity</th>
+                  <th scope="col">Training date</th>
+                  <th scope="col">Distance</th>
+                  <th scope="col">Duration</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentActivities.map(
+                  ({ logicalActivityId, title, assignedDate, recorded }) => (
+                    <tr key={logicalActivityId}>
+                      <th scope="row">{title}</th>
+                      <td>
+                        <time dateTime={assignedDate}>
+                          {formatDate(assignedDate, { year: "numeric" })}
+                        </time>
+                      </td>
+                      <td>{formatRecordedMiles(recorded.distanceMiles)}</td>
+                      <td>
+                        {recorded.durationSeconds == null
+                          ? "Not recorded"
+                          : formatDuration(recorded.durationSeconds)}
+                      </td>
+                    </tr>
+                  ),
+                )}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
       <div className="trend-grid">

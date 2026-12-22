@@ -19,3 +19,8 @@
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
+
+.analytics-recent-table {
+  margin-block: var(--space-3);
+  overflow-x: auto;
+}

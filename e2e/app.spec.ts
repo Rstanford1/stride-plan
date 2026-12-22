@@ -521,6 +521,12 @@ test("logs an unplanned run on a Rest day without changing the plan", async ({
   await expect(daily.getByRole("heading", { name: "Rest day" })).toBeVisible();
   await expect(due).toHaveText(dueBefore ?? "");
   await expect(other.getByText("Recorded: 3.75 mi · 30:10")).toBeVisible();
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+  const recent = page.getByRole("region", { name: "Recent activity results" });
+  await expect(recent.getByRole("row")).toHaveCount(2);
+  await expect(recent.getByRole("cell", { name: "3.75 mi" })).toBeVisible();
+  await expect(recent.getByRole("cell", { name: "30:10" })).toBeVisible();
+  await page.getByRole("button", { name: /^Today,/ }).click();
   const reopened = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("stride-plan:data:v1")!),
   );
