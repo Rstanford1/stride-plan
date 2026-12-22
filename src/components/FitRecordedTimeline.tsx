@@ -20,9 +20,11 @@ const timeText = (seconds?: number) =>
 export function FitRecordedTimeline({
   recording,
   distanceUnit,
+  summary = "Review activity details",
 }: {
   recording: FitSourceActivity;
   distanceUnit: "mi" | "km";
+  summary?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [selection, setSelection] = useState<string>();
@@ -50,7 +52,7 @@ export function FitRecordedTimeline({
       className="fit-recorded-timeline full"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary>Review activity details</summary>
+      <summary>{summary}</summary>
       <h3>Recorded pace</h3>
       {hasPace ? (
         <>

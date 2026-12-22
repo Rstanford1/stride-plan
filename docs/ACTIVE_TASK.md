@@ -98,6 +98,15 @@ merged at `df6b6e4`, completing the reset foundation. Tauri is retained.
 The [architecture comparison](ACTIVE_EXPERIMENT.md)
 is historical evidence.
 
+### Activity Analysis
+
+Resume `codex/activity-analysis`. Confirmed FIT activities in History expose
+the existing recorded pace and source lap controls for each linked recording.
+Chromium verified keyboard access from confirmed History alongside correction
+and reopen. Local `pnpm verify` passed 496 tests and the production build.
+Next, use the approved Activity Analysis workspace to synchronize the recorded
+timeline and route, with a full-width timeline when GPS is unavailable.
+
 The [Visual Design Standard](design/visual-handoff/STRIDE_PLAN_VISUAL_SPEC.md)
 governs appearance. [Product design](../DESIGN.md) governs behavior. V0 found
 shared theme tokens, native dialogs and form controls, semantic status, and

@@ -14,6 +14,7 @@ import {
   manualRunTypeLabels,
 } from "../domain/run-entry";
 import { FitFeedbackCorrection } from "../components/FitFeedbackCorrection";
+import { FitRecordedTimeline } from "../components/FitRecordedTimeline";
 import { Modal } from "../components/Modal";
 import { RunEntryWorkflow } from "../components/RunEntryWorkflow";
 import { NeedsReviewScreen } from "./NeedsReviewScreen";
@@ -158,6 +159,13 @@ function ActivityHistory({
     );
   }
   const { recorded } = selected.version;
+  const recordings = selected.version.sources.flatMap((source) => {
+    if (source.kind !== "fit") return [];
+    const recording = data.fitSourceActivities.find(
+      (item) => item.id === source.activityId,
+    );
+    return recording ? [recording] : [];
+  });
   const manual = recorded.manualEntry;
   const canCorrectFit = selected.version.sources.some(
     ({ kind }) => kind === "fit",
@@ -324,6 +332,22 @@ function ActivityHistory({
                 ? "Correct FIT feedback"
                 : "Correct manual run"}
             </button>
+          )}
+          {recordings.length > 0 && (
+            <section aria-label="Recorded activity analysis">
+              {recordings.map((recording, index) => (
+                <FitRecordedTimeline
+                  key={recording.id}
+                  recording={recording}
+                  distanceUnit={data.settings.distanceUnit}
+                  summary={
+                    recordings.length === 1
+                      ? "Recorded activity details"
+                      : `Recorded activity details ${index + 1}`
+                  }
+                />
+              ))}
+            </section>
           )}
           {recorded.note && <p className="history-note">{recorded.note}</p>}
           {selected.versions.length > 1 && (

@@ -1067,6 +1067,15 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   const activity = page.getByRole("button", { name: /^Activities,/ });
   await activity.click();
   await page.getByRole("button", { name: "History", exact: true }).click();
+  const analysis = page.getByRole("region", {
+    name: "Recorded activity analysis",
+  });
+  await analysis
+    .getByText("Recorded activity details", { exact: true })
+    .press("Enter");
+  await expect(
+    analysis.getByRole("heading", { name: "Recorded pace" }),
+  ).toBeVisible();
   const trigger = page.getByRole("button", { name: "Correct FIT feedback" });
   await page.setViewportSize({ width: 680, height: 768 });
   await trigger.press("Enter");
