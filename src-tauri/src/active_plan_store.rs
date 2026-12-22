@@ -1387,30 +1387,32 @@ mod tests {
 
     #[tokio::test]
     async fn failed_backup_or_interrupted_migration_does_not_publish_authority() {
-        for fault in ["active_backup_corrupt", "active_after_record"] {
-            let profile = Profile::new().await;
-            let mut store = profile.store();
-            store.fault = Some(fault);
-            let (request, _) = input("rollback-proof", Profile::before()).await;
-            assert!(store.activate(request).await.is_err());
-            let mut db = store.connect(true).await.unwrap();
-            assert_eq!(check_schema(&mut db).await.unwrap(), 4);
-            assert_eq!(
-                sqlx::query_scalar::<_, String>("SELECT payload FROM app_state WHERE id=1")
+        for (install_draft_schema, expected_version) in [(false, 0), (true, 4)] {
+            for fault in ["active_backup_corrupt", "active_after_record"] {
+                let profile = Profile::with_draft_schema(install_draft_schema).await;
+                let mut store = profile.store();
+                store.fault = Some(fault);
+                let (request, _) = input("rollback-proof", Profile::before()).await;
+                assert!(store.activate(request).await.is_err());
+                let mut db = store.connect(true).await.unwrap();
+                assert_eq!(check_schema(&mut db).await.unwrap(), expected_version);
+                assert_eq!(
+                    sqlx::query_scalar::<_, String>("SELECT payload FROM app_state WHERE id=1")
+                        .fetch_one(&mut db)
+                        .await
+                        .unwrap(),
+                    Profile::before()
+                );
+                assert_eq!(
+                    sqlx::query_scalar::<_, i64>(
+                        "SELECT count(*) FROM sqlite_master WHERE name='active_plan_records'"
+                    )
                     .fetch_one(&mut db)
                     .await
                     .unwrap(),
-                Profile::before()
-            );
-            assert_eq!(
-                sqlx::query_scalar::<_, i64>(
-                    "SELECT count(*) FROM sqlite_master WHERE name='active_plan_records'"
-                )
-                .fetch_one(&mut db)
-                .await
-                .unwrap(),
-                0
-            );
+                    0
+                );
+            }
         }
     }
 
