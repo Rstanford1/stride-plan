@@ -24,6 +24,7 @@ import {
   formatRecordedMiles,
 } from "../utils/format";
 import { logicalActivityCredits } from "../domain/logical-activity-accounting";
+import { manualRunTypeLabels } from "../domain/run-entry";
 import { currentPlanSessions } from "../domain/active-plan";
 import { useLocalDate } from "../utils/use-local-date";
 import { isoDate } from "./TodayDashboard";
@@ -105,9 +106,23 @@ export function TrendsScreen() {
     }),
     { miles: 0, coreCompleted: 0, coreTotal: 0 },
   );
+  const confirmed = useMemo(
+    () => logicalActivityCredits(data.logicalActivities),
+    [data.logicalActivities],
+  );
+  const runTypeMix = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const { recorded } of confirmed) {
+      const type = recorded.manualEntry?.runType;
+      const label = type ? manualRunTypeLabels[type] : "Unclassified";
+      counts.set(label, (counts.get(label) ?? 0) + 1);
+    }
+    return [...counts].sort(([left], [right]) => left.localeCompare(right));
+  }, [confirmed]);
   const recentActivities = useMemo(() => {
     const titles = new Map(data.sessions.map(({ id, title }) => [id, title]));
-    return logicalActivityCredits(data.logicalActivities)
+    return confirmed
+      .slice()
       .sort((left, right) =>
         right.assignedDate.localeCompare(left.assignedDate),
       )
@@ -116,9 +131,8 @@ export function TrendsScreen() {
         ...activity,
         title: titles.get(activity.plannedSessionId ?? "") ?? "Recorded run",
       }));
-  }, [data.logicalActivities, data.sessions]);
+  }, [confirmed, data.sessions]);
   const rpeData = useMemo(() => {
-    const confirmed = logicalActivityCredits(data.logicalActivities);
     const ownedJournalIds = new Set(
       confirmed.flatMap(({ manualSourceIds }) => manualSourceIds),
     );
@@ -151,7 +165,7 @@ export function TrendsScreen() {
     ]
       .sort((left, right) => left.date.localeCompare(right.date))
       .map((point) => ({ ...point, day: Date.parse(point.date) }));
-  }, [data.logicalActivities, data.journals]);
+  }, [confirmed, data.journals]);
   return (
     <div className="screen">
       <header className="training-nav page-header">
@@ -429,6 +443,34 @@ export function TrendsScreen() {
                   </table>
                 </details>
               </>
+            )}
+          </section>
+        )}
+        {view === "training" && (
+          <section
+            className="panel chart-panel"
+            aria-labelledby="analytics-run-mix"
+          >
+            <h2 id="analytics-run-mix">Run-type mix</h2>
+            {runTypeMix.length === 0 ? (
+              <p>No confirmed activities yet.</p>
+            ) : (
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Recorded run type</th>
+                    <th scope="col">Confirmed activities</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {runTypeMix.map(([label, count]) => (
+                    <tr key={label}>
+                      <th scope="row">{label}</th>
+                      <td>{count}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             )}
           </section>
         )}

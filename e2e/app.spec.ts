@@ -501,6 +501,9 @@ test("logs an unplanned run on a Rest day without changing the plan", async ({
   ).toHaveValue("easy");
   await correction.getByLabel(/^Local start time/).fill("06:55");
   await correction
+    .getByRole("combobox", { name: /^Run type/ })
+    .selectOption("recovery");
+  await correction
     .getByRole("combobox", { name: /^Environment/ })
     .selectOption("outdoor");
   await correction
@@ -541,6 +544,9 @@ test("logs an unplanned run on a Rest day without changing the plan", async ({
   await expect(effort.getByRole("row")).toHaveCount(2);
   await expect(effort.getByRole("cell", { name: "6/10" })).toBeVisible();
   await expect(effort.getByRole("cell", { name: "4/10" })).toHaveCount(0);
+  const mix = page.getByRole("region", { name: "Run-type mix" });
+  await expect(mix.getByRole("row")).toHaveCount(2);
+  await expect(mix.getByRole("row", { name: "Recovery 1" })).toBeVisible();
   await page.getByRole("button", { name: /^Today,/ }).click();
   const reopened = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("stride-plan:data:v1")!),
@@ -559,7 +565,7 @@ test("logs an unplanned run on a Rest day without changing the plan", async ({
   });
   expect(versions[1].recorded.manualEntry).toMatchObject({
     localStartTime: "06:55",
-    runType: "easy",
+    runType: "recovery",
     environment: "outdoor",
   });
   await other

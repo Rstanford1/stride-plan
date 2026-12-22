@@ -123,7 +123,9 @@ with missing distances left unavailable. Chromium covered both modules.
 RPE reads current confirmed feedback and falls back to unowned legacy journal
 entries. Chromium verified the corrected rating appears once. Overview and Training now have separate keyboard-accessible views. Training
 shows plan-week volume and recorded RPE. Chromium and local verification passed.
-Next add Run-type Mix using explicit journal classifications and an unknown bucket.
+Run-type Mix uses current explicit journal classifications and an unclassified
+row. Chromium verified a corrected run type counts once. Next add long-run
+progression in Training without substituting zero for missing distances.
 
 Synthetic Chromium previews at
 1366×768 cover the planned Today example and the Training schedule in both
