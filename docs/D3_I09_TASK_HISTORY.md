@@ -1,5 +1,41 @@
 # D3 + I09 task record
 
+## Local Windows VM smoke
+
+From the checkout with locked pnpm dependencies installed, use PowerShell 7.4+,
+Node 22.16+ and a trusted, extracted D3 CI artifact. Supply the full source
+SHA independently from its build. A matching manifest checks integrity only.
+
+```powershell
+pwsh -File .\scripts\d3-vm.ps1 -Candidate C:\QA\d3-package -SourceCommit <40-character-build-SHA>
+```
+
+Replace the SHA placeholder. Append `-PreflightOnly` to check packaging and VM
+configuration without restoring. A full run loads the locally stored DPAPI credential when available, otherwise prompts for the disposable guest's
+local credentials and **discards changes since Clean-Windows-Baseline** on the
+powered-off StridePlan-Windows11-Education VM. Keep the VM available exclusively
+for this run. Guest Additions, WebView2 and desktop access for native dialogs
+are required. The runner sends the password over stdin, stages Node and the
+existing smoke via Guest Control, and powers off after the run. RemoteSigned
+applies to the guest PowerShell process only.
+
+Inspect `result.json` and `run.log` in the printed temporary directory. If startup
+times out, check the VM state before retrying. A smoke pass covers the existing
+synthetic D3 checks only. Manual Windows acceptance remains separate.
+
+The first VM run timed out reading both Guest Control streams 30 seconds
+after launching the readiness probe, before transfer. The guest exit status
+was unavailable. The runner now starts each command once and collects
+`readiness.log` and `package.log` after the guest publishes each result.
+Check `phase` in `result.json` for failures after boot. Run
+`pwsh -File scripts/d3-vm.tests.ps1` for synthetic transport checks.
+
+The next run reached package verification. Guest NTFS metadata showed a
+zero-byte ZIP despite successful `copyto --no-replace`. Use ordinary `copyto`
+with a fresh, checked destination. Compare the host and guest byte counts and
+SHA-256 values in the same run's `run.log`. Rebuilding the ZIP can change its
+hash even for the same installer.
+
 ## Current work
 
 - Starting main: `2c5ef17afbd1e0bac1a5838f935ddc844cc03161`.
@@ -44,3 +80,20 @@ passed. The reviewed revision and hosted checks belong in the draft PR.
 The known packaged smoke failure stopped at the WebView debug connection.
 Installed renderer-to-IPC confirmation, correction, restart and complete
 recovery after later edits remain separate acceptance requirements.
+
+## December 20 local VirtualBox acceptance
+
+- Candidate source: `56dfa742396e61754351a53d4f6a6a7e102a243c`.
+- Verified VM automation revision: `43a9f3e`.
+- Evidence directory: `StrideD3-45a2843b-259e-4935-9a65-8d7309321ec9` under the host's local temporary directory.
+- Result: `smoke-passed`, `D3_VM_SMOKE_OK`, and `D3_COMMAND_OK`.
+- Verified installer and payload integrity, activity confirmation, correction,
+  persistence, single credit, SQLite/FIT recovery, portable ZIP export,
+  preview cancellation, clean-profile restore, and restart.
+- Automatic authentication uses a DPAPI-protected credential stored outside
+  the repository at `%LOCALAPPDATA%\StridePlan\vm-credential.xml`.
+- Native dialog automation succeeded using verified control handles without
+  requiring global foreground ownership in the dedicated VM. Thread focus,
+  process identity, filename readback and confirmation control checks remain.
+- Hosted foreground requirements remain unchanged.
+- Repeatability, final review and owner merge authorization remain outstanding.
