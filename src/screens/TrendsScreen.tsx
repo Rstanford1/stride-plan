@@ -15,38 +15,53 @@ import { useAppData } from "../data/app-context";
 import { calculateWeeklyMetrics } from "../domain/metrics";
 import { formatMiles, formatPlannedMiles } from "../utils/format";
 import { currentPlanSessions } from "../domain/active-plan";
+import "./TrendsScreen.css";
 
 export function TrendsScreen() {
   const { data, activePlan } = useAppData();
-  const planSessions = currentPlanSessions(
-    data,
-    activePlan?.activationId ?? null,
-    activePlan?.effectiveDate ?? null,
-  );
-  const maxWeek = Math.max(1, ...planSessions.map((session) => session.week));
-  const chartData = useMemo(
-    () =>
-      Array.from({ length: maxWeek }, (_, index) => {
-        const metrics = calculateWeeklyMetrics(
-          index + 1,
+  const weeklyMetrics = useMemo(() => {
+    const planSessions = currentPlanSessions(
+      data,
+      activePlan?.activationId ?? null,
+      activePlan?.effectiveDate ?? null,
+    );
+    const sourceWeeks = activePlan?.source.weeks ?? [];
+    const weeks = new Set([
+      ...sourceWeeks.map(({ number }) => number),
+      ...planSessions
+        .filter(({ retiredAt }) => !retiredAt)
+        .map(({ week }) => week),
+    ]);
+    return [...weeks]
+      .sort((left, right) => left - right)
+      .map((week) =>
+        calculateWeeklyMetrics(
+          week,
           planSessions,
           data.activities,
           data.journals,
           data.logicalActivities,
-          activePlan?.source.weeks.find((item) => item.number === index + 1),
-        );
-        return {
-          week: `W${index + 1}`,
-          planned: metrics.corePlannedMiles,
-          plannedRange: metrics.corePlannedRange,
-          actual: Number(metrics.actualMiles.toFixed(1)),
-          completion:
-            metrics.coreCompletionRate === null
-              ? 0
-              : Math.round(metrics.coreCompletionRate * 100),
-        };
-      }),
-    [data, maxWeek, planSessions, activePlan],
+          sourceWeeks.find(({ number }) => number === week),
+        ),
+      );
+  }, [data, activePlan]);
+  const chartData = weeklyMetrics.map((metrics) => ({
+    week: `W${metrics.week}`,
+    planned: metrics.corePlannedMiles,
+    plannedRange: metrics.corePlannedRange,
+    actual: metrics.actualMiles,
+    completion:
+      metrics.coreCompletionRate === null
+        ? "Not applicable"
+        : `${metrics.coreCompleted} of ${metrics.coreTotal}`,
+  }));
+  const summary = weeklyMetrics.reduce(
+    (total, week) => ({
+      miles: total.miles + week.actualMiles,
+      coreCompleted: total.coreCompleted + week.coreCompleted,
+      coreTotal: total.coreTotal + week.coreTotal,
+    }),
+    { miles: 0, coreCompleted: 0, coreTotal: 0 },
   );
   const rpeData = data.journals
     .filter((entry) => entry.rpe)
@@ -61,12 +76,36 @@ export function TrendsScreen() {
         <div>
           <p className="eyebrow">Only useful signals</p>
           <h1>Analytics</h1>
-          <p>
-            Weekly mileage and recorded effort, with matching tables for
-            accessibility.
-          </p>
         </div>
       </header>
+      <section
+        className="analytics-summary"
+        aria-labelledby="analytics-summary-title"
+      >
+        <h2 id="analytics-summary-title">Plan summary</h2>
+        {weeklyMetrics.length === 0 ? (
+          <p>No plan weeks are available.</p>
+        ) : (
+          <dl className="analytics-summary-metrics">
+            <div>
+              <dt>Known recorded mileage</dt>
+              <dd>{formatMiles(summary.miles)}</dd>
+            </div>
+            <div>
+              <dt>Core sessions completed</dt>
+              <dd>
+                {summary.coreTotal
+                  ? `${summary.coreCompleted} of ${summary.coreTotal}`
+                  : "Not applicable"}
+              </dd>
+            </div>
+            <div>
+              <dt>Plan weeks</dt>
+              <dd>{weeklyMetrics.length}</dd>
+            </div>
+          </dl>
+        )}
+      </section>
       <div className="trend-grid">
         <section className="panel chart-panel">
           <h2>Planned and actual mileage</h2>
@@ -117,7 +156,7 @@ export function TrendsScreen() {
                     <td>{row.week}</td>
                     <td>{formatPlannedMiles(row.planned, row.plannedRange)}</td>
                     <td>{formatMiles(row.actual)}</td>
-                    <td>{row.completion}%</td>
+                    <td>{row.completion}</td>
                   </tr>
                 ))}
               </tbody>

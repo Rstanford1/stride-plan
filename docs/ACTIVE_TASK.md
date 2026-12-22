@@ -108,6 +108,14 @@ formatters. Existing repository guidance, browser tests, and the isolated
 installed Windows harness cover subsequent development. Evaluate feature-specific
 component and library needs when those features start.
 
+### Analytics Overview
+
+Resume `codex/analytics-overview`, based on `a6810c8`. Plan summary separates
+known recorded mileage from core completion and uses only actual plan weeks.
+Chromium verified a rest-only week without a fabricated completion percentage.
+Local `pnpm verify` passed. Next add Recent Activity from confirmed journal
+credits, with keyboard access to its Activity History record.
+
 Synthetic Chromium previews at
 1366×768 cover the planned Today example and the Training schedule in both
 themes. The planned Today example fits that viewport. Complete the other
