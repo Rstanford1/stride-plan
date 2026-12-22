@@ -4,7 +4,7 @@ param(
     [Parameter(Mandatory)][string]$Candidate,
     [Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{40}$')][string]$SourceCommit,
     [pscredential]$Credential,
-    [switch]$PreflightOnly, [switch]$DialogDiagnostic
+    [switch]$PreflightOnly, [switch]$DialogDiagnostic, [switch]$FirstCandidate
 )
 $ErrorActionPreference = 'Stop'
 $vm = '0f4f5ba1-7bc6-4626-afc5-f8372cb138fb'
@@ -113,8 +113,13 @@ function New-Payload {
     Copy-Item (Get-Command node.exe).Source "$stage\node.exe"
     Copy-Item "$root\package.json" $stage
     Copy-Item "$root\src\test\fit-fixture.ts" "$stage\src\test"
-    foreach ($file in 'd3-check-vm.ps1','d3-vm-guest.ps1','d3-i09-packaged-smoke.mjs','d3-choose-native-backup.ps1') {
+    foreach ($file in 'd3-check-vm.ps1','d3-vm-guest.ps1','d3-i09-packaged-smoke.mjs','d3-i09-daily-use.mjs','d3-choose-native-backup.ps1') {
         Copy-Item "$PSScriptRoot\$file" "$stage\scripts"
+    }
+    if ($FirstCandidate) {
+        $fixtureDir = 'src\domain\__fixtures__\training-plan'
+        New-Item -ItemType Directory -Path "$stage\$fixtureDir" | Out-Null
+        Copy-Item -LiteralPath "$root\$fixtureDir\valid-1.2-40.json" "$stage\$fixtureDir"
     }
     # Resolve pnpm links, never copy the host workspace or user configuration.
     $modules = "$root\node_modules"
@@ -224,6 +229,7 @@ try {
         return
     }
     $run = "$check; Expand-Archive -LiteralPath '$archive' -DestinationPath '$guest'; & '$guest\scripts\d3-vm-guest.ps1'"
+    if ($FirstCandidate) { $run = '$env:D3_FIRST_CANDIDATE = "true"; ' + $run }
     $output = Invoke-Guest package $run 600
     if ($output -notmatch '(?m)^D3_VM_SMOKE_OK\r?$') { throw 'Missing D3 completion marker. Inspect run.log.' }
     $result.status='smoke-passed'

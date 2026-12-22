@@ -17,8 +17,8 @@ because the fixture stayed in rearrangement mode and could not reach the
 schedule. The fixture now exits via Done and checks that the schedule returns.
 
 Next verify the revised candidate with the integrated packaged workflow.
-Use the existing VirtualBox workflow from PR #70 when native dialog evidence
-is needed. Owner visual acceptance and trial authorization remain separate.
+Run scripts/d3-vm.ps1 with -FirstCandidate and the exact source SHA
+to exercise the integrated fixture including native dialogs in the dedicated VM. Owner visual acceptance and trial authorization remain separate.
 
 Portable ZIP export [#54](https://github.com/Rstanford1/stride-plan/pull/54)
 merged as `4caeb0f`. The restore PR tracks exact-revision Windows evidence and
