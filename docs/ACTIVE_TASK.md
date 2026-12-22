@@ -104,8 +104,10 @@ Resume `codex/activity-analysis`. Confirmed FIT activities in History expose
 the existing recorded pace and source lap controls for each linked recording.
 Chromium verified keyboard access from confirmed History alongside correction
 and reopen. Local `pnpm verify` passed 496 tests and the production build.
-Next, use the approved Activity Analysis workspace to synchronize the recorded
-timeline and route, with a full-width timeline when GPS is unavailable.
+The recorded GPS route now follows the same elapsed lap selection as pace.
+The chart takes the full width when usable GPS is absent. Chromium verified the
+rendered route and keyboard lap selection. Next add fixed sample readout and
+synchronized sample inspection in the Activity Analysis workspace.
 
 The [Visual Design Standard](design/visual-handoff/STRIDE_PLAN_VISUAL_SPEC.md)
 governs appearance. [Product design](../DESIGN.md) governs behavior. V0 found

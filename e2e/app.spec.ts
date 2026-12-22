@@ -1007,9 +1007,33 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
       sport: "running",
       distanceMeters: 8046.72,
       durationSeconds: 2400,
-      recordCount: 0,
-      laps: [],
-      samples: [],
+      elapsedDurationSeconds: 2400,
+      recordCount: 2,
+      laps: [
+        {
+          id: "synthetic-lap",
+          sourceIndex: 0,
+          startTime: time,
+          distanceMeters: 8046.72,
+          durationSeconds: 2400,
+        },
+      ],
+      samples: [
+        {
+          id: "synthetic-point-1",
+          sourceIndex: 0,
+          elapsedSeconds: 0,
+          speedMetersPerSecond: 3,
+          position: { latitudeDegrees: 35, longitudeDegrees: -120 },
+        },
+        {
+          id: "synthetic-point-2",
+          sourceIndex: 1,
+          elapsedSeconds: 1800,
+          speedMetersPerSecond: 3.2,
+          position: { latitudeDegrees: 35.01, longitudeDegrees: -120.01 },
+        },
+      ],
     },
   ];
   const confirmed = applyConfirmation(
@@ -1076,6 +1100,27 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   await expect(
     analysis.getByRole("heading", { name: "Recorded pace" }),
   ).toBeVisible();
+  await expect(
+    analysis.getByRole("img", { name: "Recorded route" }),
+  ).toBeVisible();
+  await analysis
+    .getByRole("button", { name: "Lap 1", exact: true })
+    .press("Enter");
+  const route = analysis.getByRole("img", {
+    name: "Recorded route with lap 1 selected",
+  });
+  await expect(route).toBeVisible();
+  await expect
+    .poll(() =>
+      route.evaluate((element) => {
+        const canvas = element as HTMLCanvasElement;
+        const pixels = canvas
+          .getContext("2d")!
+          .getImageData(0, 0, canvas.width, canvas.height).data;
+        return pixels.some((value, index) => index % 4 === 3 && value > 0);
+      }),
+    )
+    .toBe(true);
   const trigger = page.getByRole("button", { name: "Correct FIT feedback" });
   await page.setViewportSize({ width: 680, height: 768 });
   await trigger.press("Enter");

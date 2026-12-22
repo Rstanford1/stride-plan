@@ -26,3 +26,26 @@
 .fit-lap-table .selected {
   background: var(--wash);
 }
+
+.fit-timeline-visuals:has(.fit-recorded-route) {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-3);
+}
+
+.fit-recorded-route {
+  margin: 0;
+  min-width: 0;
+}
+
+.fit-recorded-route canvas {
+  display: block;
+  width: 100%;
+  height: 220px;
+}
+
+@media (max-width: 850px) {
+  .fit-timeline-visuals:has(.fit-recorded-route) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
