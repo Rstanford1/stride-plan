@@ -85,6 +85,9 @@ function ActivityHistory({
     kind: "fit" | "manual";
   }>();
   const [saving, setSaving] = useState(false);
+  const [analysisOpen, setAnalysisOpen] = useState(false);
+  const analysisTrigger = useRef<HTMLButtonElement>(null);
+  const analysisHeading = useRef<HTMLHeadingElement>(null);
   const [notice, setNotice] = useState("");
   const busy = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -180,6 +183,45 @@ function ActivityHistory({
     : canCorrectManual
       ? "manual"
       : undefined;
+
+  if (analysisOpen && recordings.length > 0) {
+    return (
+      <section
+        className="screen activity-history"
+        aria-labelledby="activity-analysis-heading"
+      >
+        <button
+          className="button"
+          onClick={() => {
+            setAnalysisOpen(false);
+            requestAnimationFrame(() => analysisTrigger.current?.focus());
+          }}
+        >
+          Back to History
+        </button>
+        <h2 id="activity-analysis-heading" ref={analysisHeading} tabIndex={-1}>
+          Activity Analysis
+        </h2>
+        <p>
+          {selected.title} ·{" "}
+          {formatDate(selected.version.assignedDate, { year: "numeric" })}
+        </p>
+        {recordings.map((recording, index) => (
+          <FitRecordedTimeline
+            key={recording.id}
+            recording={recording}
+            distanceUnit={data.settings.distanceUnit}
+            summary={
+              recordings.length === 1
+                ? "Recorded activity details"
+                : `Recorded activity details ${index + 1}`
+            }
+            initiallyOpen={index === 0}
+          />
+        ))}
+      </section>
+    );
+  }
 
   function onBusyChange(value: boolean) {
     busy.current = value;
@@ -331,6 +373,19 @@ function ActivityHistory({
               {correctionKind === "fit"
                 ? "Correct FIT feedback"
                 : "Correct manual run"}
+            </button>
+          )}
+          {recordings.length > 0 && (
+            <button
+              ref={analysisTrigger}
+              className="button"
+              onClick={() => {
+                select(selected.id);
+                setAnalysisOpen(true);
+                requestAnimationFrame(() => analysisHeading.current?.focus());
+              }}
+            >
+              Full Analysis
             </button>
           )}
           {recordings.length > 0 && (

@@ -107,8 +107,9 @@ and reopen. Local `pnpm verify` passed 496 tests and the production build.
 The recorded GPS route now follows the same elapsed lap selection as pace.
 The chart takes the full width when usable GPS is absent. Chromium verified the
 rendered route, keyboard lap selection, fixed sample readout, and a synchronized
-route marker. Next add the dedicated Activity Analysis workspace with a return
-path to the selected History record.
+route marker. Full Analysis opens the dedicated view and returns focus to the
+selected History record. Next present confirmed recording roles as navigation
+for grouped activities. Logical repetition editing remains a later slice.
 
 The [Visual Design Standard](design/visual-handoff/STRIDE_PLAN_VISUAL_SPEC.md)
 governs appearance. [Product design](../DESIGN.md) governs behavior. V0 found

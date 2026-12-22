@@ -22,12 +22,14 @@ export function FitRecordedTimeline({
   recording,
   distanceUnit,
   summary = "Review activity details",
+  initiallyOpen = false,
 }: {
   recording: FitSourceActivity;
   distanceUnit: "mi" | "km";
   summary?: string;
+  initiallyOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const [selection, setSelection] = useState<string>();
   const [sampleIndex, setSampleIndex] = useState(0);
   const { points, laps, unplacedSamples } = useMemo(
@@ -54,6 +56,7 @@ export function FitRecordedTimeline({
   return (
     <details
       className="fit-recorded-timeline full"
+      open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary>{summary}</summary>

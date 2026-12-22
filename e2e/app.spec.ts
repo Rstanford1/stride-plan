@@ -1135,6 +1135,23 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
       route.evaluate((element) => (element as HTMLCanvasElement).toDataURL()),
     )
     .not.toBe(firstSampleRoute);
+  const openAnalysis = page.getByRole("button", { name: "Full Analysis" });
+  await openAnalysis.press("Enter");
+  const workspace = page.getByRole("region", {
+    name: "Activity Analysis",
+    exact: true,
+  });
+  await expect(
+    workspace.getByRole("heading", { name: "Activity Analysis" }),
+  ).toBeFocused();
+  await expect(
+    workspace.getByRole("img", { name: "Recorded route" }),
+  ).toBeVisible();
+  await workspace
+    .getByRole("button", { name: "Back to History" })
+    .press("Enter");
+  await expect(openAnalysis).toBeFocused();
+  await expect(workspace).toHaveCount(0);
   const trigger = page.getByRole("button", { name: "Correct FIT feedback" });
   await page.setViewportSize({ width: 680, height: 768 });
   await trigger.press("Enter");
