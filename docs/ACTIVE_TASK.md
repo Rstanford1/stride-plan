@@ -9,18 +9,16 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
 ## First Usable Windows Candidate
 
-Integrate portable recovery [PR #56](https://github.com/Rstanford1/stride-plan/pull/56)
-before the [integrated installed acceptance](D3_I09_PACKAGED_ACCEPTANCE.md).
-Keep new feature work paused from this checkpoint through the readiness report.
-Collect acceptance evidence on the isolated Windows candidate and distinguish it
-from automated checks, owner visual acceptance, and permission for a trial.
+Resume [PR #69](https://github.com/Rstanford1/stride-plan/pull/69) on
+`codex/native-first-activation`. PR #56 and the recorded FIT timeline (#68)
+are merged. Hosted packaged smoke at `56dfa74` passed fresh-profile
+activation, Today, Training, and keyboard rearrangement. It then timed out
+because the fixture stayed in rearrangement mode and could not reach the
+schedule. The fixture now exits via Done and checks that the schedule returns.
 
-## Current queue
-
-| Work                            | Where to resume                                             | Next decision or criterion                                                                                         |
-| ------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| I05 portable recovery           | [PR #56](https://github.com/Rstanford1/stride-plan/pull/56) | Verify archive selection, preview cancellation, clean-profile restore, and reopen in the isolated Windows package. |
-| Integrated installed acceptance | `codex/first-windows-candidate`                             | Exercise the complete synthetic daily-use flow and capture exact artifact and recovery evidence.                   |
+Next verify the revised candidate with the integrated packaged workflow.
+Use the existing VirtualBox workflow from PR #70 when native dialog evidence
+is needed. Owner visual acceptance and trial authorization remain separate.
 
 Portable ZIP export [#54](https://github.com/Rstanford1/stride-plan/pull/54)
 merged as `4caeb0f`. The restore PR tracks exact-revision Windows evidence and
