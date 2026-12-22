@@ -104,7 +104,9 @@ export async function importActivateAndRearrange(page, fixture) {
   await expect(moved).toContainText("Rest");
   await expect(rest).toContainText("Prescribed easy mileage");
   await page.getByRole("button", { name: "Done", exact: true }).press("Enter");
-  await expect(page.getByRole("table", { name: "Week 1 schedule" })).toBeVisible();
+  await expect(
+    page.getByRole("table", { name: "Week 1 schedule" }),
+  ).toBeVisible();
   console.log(
     "Installed synthetic JSON 1.2 activation, Today, Training, and keyboard rearrangement passed.",
   );
