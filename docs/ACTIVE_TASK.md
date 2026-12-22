@@ -120,7 +120,9 @@ integrated. Upcoming Context shows the next scheduled workouts by their current
 local schedule dates. Chromium verified moved, past, and rest-day cases.
 Weekly run details show recorded run days and the longest recorded long run,
 with missing distances left unavailable. Chromium covered both modules.
-Next build the Analytics Training view and read current confirmed RPE.
+RPE reads current confirmed feedback and falls back to unowned legacy journal
+entries. Chromium verified the corrected rating appears once. Next organize
+Overview and Training as separate views and add plan-week volume to Training.
 
 Synthetic Chromium previews at
 1366×768 cover the planned Today example and the Training schedule in both

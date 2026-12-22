@@ -4,8 +4,8 @@ import {
   BarChart,
   CartesianGrid,
   Legend,
-  Line,
-  LineChart,
+  Scatter,
+  ScatterChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -116,13 +116,41 @@ export function TrendsScreen() {
         title: titles.get(activity.plannedSessionId ?? "") ?? "Recorded run",
       }));
   }, [data.logicalActivities, data.sessions]);
-  const rpeData = data.journals
-    .filter((entry) => entry.rpe)
-    .map((entry) => ({
-      date: entry.date.slice(5),
-      rpe: entry.rpe,
-      hr: entry.averageHr,
-    }));
+  const rpeData = useMemo(() => {
+    const confirmed = logicalActivityCredits(data.logicalActivities);
+    const ownedJournalIds = new Set(
+      confirmed.flatMap(({ manualSourceIds }) => manualSourceIds),
+    );
+    return [
+      ...confirmed.flatMap(({ logicalActivityId, assignedDate, recorded }) => {
+        const rpe = recorded.fitReview?.rpe ?? recorded.manualEntry?.rpe;
+        return rpe == null
+          ? []
+          : [
+              {
+                id: logicalActivityId,
+                date: assignedDate,
+                rpe,
+                hr: recorded.averageHr,
+              },
+            ];
+      }),
+      ...data.journals.flatMap((entry) =>
+        entry.rpe == null || ownedJournalIds.has(entry.id)
+          ? []
+          : [
+              {
+                id: entry.id,
+                date: entry.date,
+                rpe: entry.rpe,
+                hr: entry.averageHr,
+              },
+            ],
+      ),
+    ]
+      .sort((left, right) => left.date.localeCompare(right.date))
+      .map((point) => ({ ...point, day: Date.parse(point.date) }));
+  }, [data.logicalActivities, data.journals]);
   return (
     <div className="screen">
       <header className="page-header">
@@ -311,52 +339,66 @@ export function TrendsScreen() {
         </section>
         <section className="panel chart-panel">
           <h2>Recorded RPE</h2>
-          <div className="chart" aria-hidden="true">
-            <ResponsiveContainer width="100%" height={280}>
-              <LineChart
-                data={rpeData}
-                margin={{ top: 15, right: 10, left: -20, bottom: 0 }}
-              >
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  vertical={false}
-                  stroke="#dfe2dc"
-                />
-                <XAxis dataKey="date" />
-                <YAxis domain={[1, 10]} />
-                <Tooltip />
-                <Line
-                  type="monotone"
-                  dataKey="rpe"
-                  name="RPE"
-                  stroke="#b75d35"
-                  strokeWidth={3}
-                  dot={{ r: 4 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-          <details className="table-alternative">
-            <summary>View as table</summary>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>RPE</th>
-                  <th>Average HR</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rpeData.map((row) => (
-                  <tr key={row.date}>
-                    <td>{row.date}</td>
-                    <td>{row.rpe}/10</td>
-                    <td>{row.hr ?? "Missing"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </details>
+          {rpeData.length === 0 ? (
+            <p>No effort ratings recorded.</p>
+          ) : (
+            <>
+              <div className="chart" aria-hidden="true">
+                <ResponsiveContainer width="100%" height={280}>
+                  <ScatterChart
+                    margin={{ top: 15, right: 10, left: -20, bottom: 0 }}
+                  >
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      vertical={false}
+                      stroke="#dfe2dc"
+                    />
+                    <XAxis
+                      type="number"
+                      dataKey="day"
+                      domain={["dataMin - 86400000", "dataMax + 86400000"]}
+                      tickFormatter={(day: number) =>
+                        formatDate(new Date(day).toISOString().slice(0, 10))
+                      }
+                    />
+                    <YAxis
+                      type="number"
+                      dataKey="rpe"
+                      domain={[1, 10]}
+                      allowDecimals={false}
+                    />
+                    <Scatter
+                      name="RPE"
+                      data={rpeData}
+                      fill="var(--accent)"
+                      isAnimationActive={false}
+                    />
+                  </ScatterChart>
+                </ResponsiveContainer>
+              </div>
+              <details className="table-alternative">
+                <summary>View as table</summary>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>RPE</th>
+                      <th>Average HR</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rpeData.map((row) => (
+                      <tr key={row.id}>
+                        <td>{formatDate(row.date, { year: "numeric" })}</td>
+                        <td>{row.rpe}/10</td>
+                        <td>{row.hr ?? "Missing"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </details>
+            </>
+          )}
         </section>
       </div>
     </div>

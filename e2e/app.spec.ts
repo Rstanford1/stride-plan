@@ -454,6 +454,7 @@ test("logs an unplanned run on a Rest day without changing the plan", async ({
   await dialog
     .getByRole("textbox", { name: /^Note/ })
     .fill("Synthetic unplanned entry.");
+  await dialog.getByRole("button", { name: "Easy 4", exact: true }).click();
   await dialog.getByRole("button", { name: "Review entry" }).press("Enter");
   await expect(dialog.getByText("Unplanned", { exact: true })).toBeVisible();
   await expect(dialog.getByText("06:45", { exact: true })).toBeVisible();
@@ -505,6 +506,9 @@ test("logs an unplanned run on a Rest day without changing the plan", async ({
   await correction
     .getByRole("combobox", { name: /^Shoes/ })
     .selectOption("shoe-workout");
+  await correction
+    .getByRole("button", { name: "Moderate 6", exact: true })
+    .click();
   await correction.getByRole("button", { name: "Review entry" }).press("Enter");
   await correction
     .getByRole("button", { name: "Confirm and save" })
@@ -526,6 +530,13 @@ test("logs an unplanned run on a Rest day without changing the plan", async ({
   await expect(recent.getByRole("row")).toHaveCount(2);
   await expect(recent.getByRole("cell", { name: "3.75 mi" })).toBeVisible();
   await expect(recent.getByRole("cell", { name: "30:10" })).toBeVisible();
+  const effort = page.locator("section").filter({
+    has: page.getByRole("heading", { name: "Recorded RPE" }),
+  });
+  await effort.getByText("View as table").press("Enter");
+  await expect(effort.getByRole("row")).toHaveCount(2);
+  await expect(effort.getByRole("cell", { name: "6/10" })).toBeVisible();
+  await expect(effort.getByRole("cell", { name: "4/10" })).toHaveCount(0);
   await page.getByRole("button", { name: /^Today,/ }).click();
   const reopened = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("stride-plan:data:v1")!),
