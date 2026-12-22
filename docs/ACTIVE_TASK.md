@@ -117,8 +117,10 @@ Local `pnpm verify` passed. Recent Activity uses confirmed journal credits.
 Chromium verified that a corrected run appears once after restart. Recent
 Activity drill-down can reuse the Activity History route after PR #72 is
 integrated. Upcoming Context shows the next scheduled workouts by their current
-local schedule dates. Chromium verified moved, past, and rest-day cases. Next
-add weekly run days and recorded long-run distance.
+local schedule dates. Chromium verified moved, past, and rest-day cases.
+Weekly run details show recorded run days and the longest recorded long run,
+with missing distances left unavailable. Chromium covered both modules.
+Next build the Analytics Training view and read current confirmed RPE.
 
 Synthetic Chromium previews at
 1366×768 cover the planned Today example and the Training schedule in both

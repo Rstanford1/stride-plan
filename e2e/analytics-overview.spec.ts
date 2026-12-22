@@ -66,6 +66,22 @@ test("Upcoming context uses scheduled dates and excludes past sessions and rest 
       scheduledDate: "2026-11-05",
     },
   ];
+  const longRun = data.sessions[1];
+  longRun.kind = "long";
+  data.activities = [
+    {
+      id: "recorded-long-run",
+      sourceHash: "a".repeat(64),
+      fileName: "synthetic.fit",
+      occurredAt: "2026-11-03T12:00:00Z",
+      importedAt: "2026-11-03T12:00:00Z",
+      distanceMiles: 7.25,
+      role: "primary-long",
+      plannedSessionId: longRun.id,
+      isPrimary: true,
+      laps: [],
+    },
+  ];
   await page.addInitScript((snapshot) => {
     localStorage.setItem("stride-plan:data:v1", snapshot);
   }, JSON.stringify(data));
@@ -81,4 +97,9 @@ test("Upcoming context uses scheduled dates and excludes past sessions and rest 
     "2026-11-05",
   );
   await expect(sessions.nth(1)).toContainText("Later run");
+  const runs = page.getByRole("region", { name: "Weekly run details" });
+  await expect(runs.getByRole("cell", { name: "7.25 mi" })).toBeVisible();
+  await expect(
+    runs.getByRole("cell", { name: "1", exact: true }),
+  ).toBeVisible();
 });

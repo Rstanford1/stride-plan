@@ -20,7 +20,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.analytics-recent-table {
+.analytics-scroll-table {
   margin-block: var(--space-3);
   overflow-x: auto;
 }

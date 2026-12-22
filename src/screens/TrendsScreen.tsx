@@ -12,7 +12,10 @@ import {
   YAxis,
 } from "recharts";
 import { useAppData } from "../data/app-context";
-import { calculateWeeklyMetrics } from "../domain/metrics";
+import {
+  calculateWeeklyMetrics,
+  recordedMilesForSession,
+} from "../domain/metrics";
 import {
   formatDate,
   formatDuration,
@@ -57,16 +60,31 @@ export function TrendsScreen() {
     ]);
     return [...weeks]
       .sort((left, right) => left - right)
-      .map((week) =>
-        calculateWeeklyMetrics(
-          week,
-          planSessions,
-          data.activities,
-          data.journals,
-          data.logicalActivities,
-          sourceWeeks.find(({ number }) => number === week),
-        ),
-      );
+      .map((week) => {
+        const recordedLongRuns = planSessions.flatMap((session) => {
+          if (session.week !== week || session.kind !== "long") return [];
+          const miles = recordedMilesForSession(
+            session.id,
+            data.activities,
+            data.journals,
+            data.logicalActivities,
+          );
+          return miles === null ? [] : [miles];
+        });
+        return {
+          ...calculateWeeklyMetrics(
+            week,
+            planSessions,
+            data.activities,
+            data.journals,
+            data.logicalActivities,
+            sourceWeeks.find(({ number }) => number === week),
+          ),
+          recordedLongRun: recordedLongRuns.length
+            ? Math.max(...recordedLongRuns)
+            : null,
+        };
+      });
   }, [data, activePlan, planSessions]);
   const chartData = weeklyMetrics.map((metrics) => ({
     week: `W${metrics.week}`,
@@ -141,13 +159,45 @@ export function TrendsScreen() {
           </dl>
         )}
       </section>
+      <section aria-labelledby="analytics-run-days-title">
+        <h2 id="analytics-run-days-title">Run days and long runs</h2>
+        {weeklyMetrics.length === 0 ? (
+          <p>No plan weeks are available.</p>
+        ) : (
+          <div
+            className="analytics-scroll-table"
+            role="region"
+            aria-label="Weekly run details"
+            tabIndex={0}
+          >
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Week</th>
+                  <th scope="col">Recorded run days</th>
+                  <th scope="col">Longest recorded long run</th>
+                </tr>
+              </thead>
+              <tbody>
+                {weeklyMetrics.map(({ week, runDays, recordedLongRun }) => (
+                  <tr key={week}>
+                    <th scope="row">{week}</th>
+                    <td>{runDays}</td>
+                    <td>{formatRecordedMiles(recordedLongRun)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
       <section aria-labelledby="analytics-recent-title">
         <h2 id="analytics-recent-title">Recent activity</h2>
         {recentActivities.length === 0 ? (
           <p>No confirmed activities yet.</p>
         ) : (
           <div
-            className="analytics-recent-table"
+            className="analytics-scroll-table"
             role="region"
             aria-label="Recent activity results"
             tabIndex={0}
