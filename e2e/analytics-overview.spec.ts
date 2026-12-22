@@ -27,6 +27,24 @@ test("Analytics separates known mileage from core completion and omits unschedul
   await expect(mileage.getByRole("row", { name: /^W3/ })).toContainText(
     "Not applicable",
   );
+  const views = page.getByRole("navigation", { name: "Analytics views" });
+  const training = views.getByRole("button", { name: "Training", exact: true });
+  await training.press("Enter");
+  await expect(training).toBeFocused();
+  await expect(training).toHaveAttribute("aria-current", "page");
+  await expect(
+    page.getByRole("heading", { name: "Volume over time" }),
+  ).toBeVisible();
+  await expect(page.getByText("No effort ratings recorded.")).toBeVisible();
+  await expect(summary).toHaveCount(0);
+
+  const overview = views.getByRole("button", { name: "Overview", exact: true });
+  await overview.press("Enter");
+  await expect(overview).toHaveAttribute("aria-current", "page");
+  await expect(summary).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recorded RPE" })).toHaveCount(
+    0,
+  );
 });
 
 test("Upcoming context uses scheduled dates and excludes past sessions and rest days", async ({

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -31,6 +31,7 @@ import "./TrendsScreen.css";
 
 export function TrendsScreen() {
   const { data, activePlan } = useAppData();
+  const [view, setView] = useState<"overview" | "training">("overview");
   const today = isoDate(useLocalDate());
   const planSessions = useMemo(
     () =>
@@ -153,136 +154,165 @@ export function TrendsScreen() {
   }, [data.logicalActivities, data.journals]);
   return (
     <div className="screen">
-      <header className="page-header">
+      <header className="training-nav page-header">
         <div>
           <p className="eyebrow">Only useful signals</p>
           <h1>Analytics</h1>
         </div>
+        <nav aria-label="Analytics views">
+          <button
+            className={view === "overview" ? "active" : ""}
+            aria-current={view === "overview" ? "page" : undefined}
+            onClick={() => setView("overview")}
+          >
+            Overview
+          </button>
+          <button
+            className={view === "training" ? "active" : ""}
+            aria-current={view === "training" ? "page" : undefined}
+            onClick={() => setView("training")}
+          >
+            Training
+          </button>
+        </nav>
       </header>
-      <section
-        className="analytics-summary"
-        aria-labelledby="analytics-summary-title"
-      >
-        <h2 id="analytics-summary-title">Plan summary</h2>
-        {weeklyMetrics.length === 0 ? (
-          <p>No plan weeks are available.</p>
-        ) : (
-          <dl className="analytics-summary-metrics">
-            <div>
-              <dt>Known recorded mileage</dt>
-              <dd>{formatMiles(summary.miles)}</dd>
-            </div>
-            <div>
-              <dt>Core sessions completed</dt>
-              <dd>
-                {summary.coreTotal
-                  ? `${summary.coreCompleted} of ${summary.coreTotal}`
-                  : "Not applicable"}
-              </dd>
-            </div>
-            <div>
-              <dt>Plan weeks</dt>
-              <dd>{weeklyMetrics.length}</dd>
-            </div>
-          </dl>
-        )}
-      </section>
-      <section aria-labelledby="analytics-run-days-title">
-        <h2 id="analytics-run-days-title">Run days and long runs</h2>
-        {weeklyMetrics.length === 0 ? (
-          <p>No plan weeks are available.</p>
-        ) : (
-          <div
-            className="analytics-scroll-table"
-            role="region"
-            aria-label="Weekly run details"
-            tabIndex={0}
+      {view === "overview" && (
+        <>
+          <section
+            className="analytics-summary"
+            aria-labelledby="analytics-summary-title"
           >
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th scope="col">Week</th>
-                  <th scope="col">Recorded run days</th>
-                  <th scope="col">Longest recorded long run</th>
-                </tr>
-              </thead>
-              <tbody>
-                {weeklyMetrics.map(({ week, runDays, recordedLongRun }) => (
-                  <tr key={week}>
-                    <th scope="row">{week}</th>
-                    <td>{runDays}</td>
-                    <td>{formatRecordedMiles(recordedLongRun)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-      <section aria-labelledby="analytics-recent-title">
-        <h2 id="analytics-recent-title">Recent activity</h2>
-        {recentActivities.length === 0 ? (
-          <p>No confirmed activities yet.</p>
-        ) : (
-          <div
-            className="analytics-scroll-table"
-            role="region"
-            aria-label="Recent activity results"
-            tabIndex={0}
-          >
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th scope="col">Activity</th>
-                  <th scope="col">Training date</th>
-                  <th scope="col">Distance</th>
-                  <th scope="col">Duration</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recentActivities.map(
-                  ({ logicalActivityId, title, assignedDate, recorded }) => (
-                    <tr key={logicalActivityId}>
-                      <th scope="row">{title}</th>
-                      <td>
-                        <time dateTime={assignedDate}>
-                          {formatDate(assignedDate, { year: "numeric" })}
-                        </time>
-                      </td>
-                      <td>{formatRecordedMiles(recorded.distanceMiles)}</td>
-                      <td>
-                        {recorded.durationSeconds == null
-                          ? "Not recorded"
-                          : formatDuration(recorded.durationSeconds)}
-                      </td>
+            <h2 id="analytics-summary-title">Plan summary</h2>
+            {weeklyMetrics.length === 0 ? (
+              <p>No plan weeks are available.</p>
+            ) : (
+              <dl className="analytics-summary-metrics">
+                <div>
+                  <dt>Known recorded mileage</dt>
+                  <dd>{formatMiles(summary.miles)}</dd>
+                </div>
+                <div>
+                  <dt>Core sessions completed</dt>
+                  <dd>
+                    {summary.coreTotal
+                      ? `${summary.coreCompleted} of ${summary.coreTotal}`
+                      : "Not applicable"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Plan weeks</dt>
+                  <dd>{weeklyMetrics.length}</dd>
+                </div>
+              </dl>
+            )}
+          </section>
+          <section aria-labelledby="analytics-run-days-title">
+            <h2 id="analytics-run-days-title">Run days and long runs</h2>
+            {weeklyMetrics.length === 0 ? (
+              <p>No plan weeks are available.</p>
+            ) : (
+              <div
+                className="analytics-scroll-table"
+                role="region"
+                aria-label="Weekly run details"
+                tabIndex={0}
+              >
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Week</th>
+                      <th scope="col">Recorded run days</th>
+                      <th scope="col">Longest recorded long run</th>
                     </tr>
-                  ),
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-      <section aria-labelledby="analytics-upcoming-title">
-        <h2 id="analytics-upcoming-title">Upcoming context</h2>
-        {upcomingSessions.length === 0 ? (
-          <p>No future workouts are scheduled.</p>
-        ) : (
-          <ul>
-            {upcomingSessions.map((session) => (
-              <li key={session.id}>
-                <time dateTime={session.scheduledDate}>
-                  {formatDate(session.scheduledDate, { year: "numeric" })}
-                </time>{" "}
-                · {session.title}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <div className="trend-grid">
+                  </thead>
+                  <tbody>
+                    {weeklyMetrics.map(({ week, runDays, recordedLongRun }) => (
+                      <tr key={week}>
+                        <th scope="row">{week}</th>
+                        <td>{runDays}</td>
+                        <td>{formatRecordedMiles(recordedLongRun)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+          <section aria-labelledby="analytics-recent-title">
+            <h2 id="analytics-recent-title">Recent activity</h2>
+            {recentActivities.length === 0 ? (
+              <p>No confirmed activities yet.</p>
+            ) : (
+              <div
+                className="analytics-scroll-table"
+                role="region"
+                aria-label="Recent activity results"
+                tabIndex={0}
+              >
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Activity</th>
+                      <th scope="col">Training date</th>
+                      <th scope="col">Distance</th>
+                      <th scope="col">Duration</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {recentActivities.map(
+                      ({
+                        logicalActivityId,
+                        title,
+                        assignedDate,
+                        recorded,
+                      }) => (
+                        <tr key={logicalActivityId}>
+                          <th scope="row">{title}</th>
+                          <td>
+                            <time dateTime={assignedDate}>
+                              {formatDate(assignedDate, { year: "numeric" })}
+                            </time>
+                          </td>
+                          <td>{formatRecordedMiles(recorded.distanceMiles)}</td>
+                          <td>
+                            {recorded.durationSeconds == null
+                              ? "Not recorded"
+                              : formatDuration(recorded.durationSeconds)}
+                          </td>
+                        </tr>
+                      ),
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+          <section aria-labelledby="analytics-upcoming-title">
+            <h2 id="analytics-upcoming-title">Upcoming context</h2>
+            {upcomingSessions.length === 0 ? (
+              <p>No future workouts are scheduled.</p>
+            ) : (
+              <ul>
+                {upcomingSessions.map((session) => (
+                  <li key={session.id}>
+                    <time dateTime={session.scheduledDate}>
+                      {formatDate(session.scheduledDate, { year: "numeric" })}
+                    </time>{" "}
+                    · {session.title}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
+      )}
+      <div className={view === "training" ? "trend-grid" : undefined}>
         <section className="panel chart-panel">
-          <h2>Planned and actual mileage</h2>
+          <h2>
+            {view === "overview"
+              ? "Planned and actual mileage"
+              : "Volume over time"}
+          </h2>
           <div className="chart" aria-hidden="true">
             <ResponsiveContainer width="100%" height={280}>
               <BarChart
@@ -337,69 +367,71 @@ export function TrendsScreen() {
             </table>
           </details>
         </section>
-        <section className="panel chart-panel">
-          <h2>Recorded RPE</h2>
-          {rpeData.length === 0 ? (
-            <p>No effort ratings recorded.</p>
-          ) : (
-            <>
-              <div className="chart" aria-hidden="true">
-                <ResponsiveContainer width="100%" height={280}>
-                  <ScatterChart
-                    margin={{ top: 15, right: 10, left: -20, bottom: 0 }}
-                  >
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      vertical={false}
-                      stroke="#dfe2dc"
-                    />
-                    <XAxis
-                      type="number"
-                      dataKey="day"
-                      domain={["dataMin - 86400000", "dataMax + 86400000"]}
-                      tickFormatter={(day: number) =>
-                        formatDate(new Date(day).toISOString().slice(0, 10))
-                      }
-                    />
-                    <YAxis
-                      type="number"
-                      dataKey="rpe"
-                      domain={[1, 10]}
-                      allowDecimals={false}
-                    />
-                    <Scatter
-                      name="RPE"
-                      data={rpeData}
-                      fill="var(--accent)"
-                      isAnimationActive={false}
-                    />
-                  </ScatterChart>
-                </ResponsiveContainer>
-              </div>
-              <details className="table-alternative">
-                <summary>View as table</summary>
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>RPE</th>
-                      <th>Average HR</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rpeData.map((row) => (
-                      <tr key={row.id}>
-                        <td>{formatDate(row.date, { year: "numeric" })}</td>
-                        <td>{row.rpe}/10</td>
-                        <td>{row.hr ?? "Missing"}</td>
+        {view === "training" && (
+          <section className="panel chart-panel">
+            <h2>Recorded RPE</h2>
+            {rpeData.length === 0 ? (
+              <p>No effort ratings recorded.</p>
+            ) : (
+              <>
+                <div className="chart" aria-hidden="true">
+                  <ResponsiveContainer width="100%" height={280}>
+                    <ScatterChart
+                      margin={{ top: 15, right: 10, left: -20, bottom: 0 }}
+                    >
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        vertical={false}
+                        stroke="#dfe2dc"
+                      />
+                      <XAxis
+                        type="number"
+                        dataKey="day"
+                        domain={["dataMin - 86400000", "dataMax + 86400000"]}
+                        tickFormatter={(day: number) =>
+                          formatDate(new Date(day).toISOString().slice(0, 10))
+                        }
+                      />
+                      <YAxis
+                        type="number"
+                        dataKey="rpe"
+                        domain={[1, 10]}
+                        allowDecimals={false}
+                      />
+                      <Scatter
+                        name="RPE"
+                        data={rpeData}
+                        fill="var(--accent)"
+                        isAnimationActive={false}
+                      />
+                    </ScatterChart>
+                  </ResponsiveContainer>
+                </div>
+                <details className="table-alternative">
+                  <summary>View as table</summary>
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>RPE</th>
+                        <th>Average HR</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </details>
-            </>
-          )}
-        </section>
+                    </thead>
+                    <tbody>
+                      {rpeData.map((row) => (
+                        <tr key={row.id}>
+                          <td>{formatDate(row.date, { year: "numeric" })}</td>
+                          <td>{row.rpe}/10</td>
+                          <td>{row.hr ?? "Missing"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </details>
+              </>
+            )}
+          </section>
+        )}
       </div>
     </div>
   );

@@ -121,8 +121,9 @@ local schedule dates. Chromium verified moved, past, and rest-day cases.
 Weekly run details show recorded run days and the longest recorded long run,
 with missing distances left unavailable. Chromium covered both modules.
 RPE reads current confirmed feedback and falls back to unowned legacy journal
-entries. Chromium verified the corrected rating appears once. Next organize
-Overview and Training as separate views and add plan-week volume to Training.
+entries. Chromium verified the corrected rating appears once. Overview and Training now have separate keyboard-accessible views. Training
+shows plan-week volume and recorded RPE. Chromium and local verification passed.
+Next add Run-type Mix using explicit journal classifications and an unknown bucket.
 
 Synthetic Chromium previews at
 1366×768 cover the planned Today example and the Training schedule in both
