@@ -1121,6 +1121,20 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
       }),
     )
     .toBe(true);
+  const inspector = analysis.getByRole("slider", { name: "Recorded sample" });
+  const firstSampleRoute = await route.evaluate((element) =>
+    (element as HTMLCanvasElement).toDataURL(),
+  );
+  await inspector.press("End");
+  await expect(inspector).toHaveValue("1");
+  await expect(
+    analysis.getByText("Elapsed 30:00 · Pace 8:23/mi"),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      route.evaluate((element) => (element as HTMLCanvasElement).toDataURL()),
+    )
+    .not.toBe(firstSampleRoute);
   const trigger = page.getByRole("button", { name: "Correct FIT feedback" });
   await page.setViewportSize({ width: 680, height: 768 });
   await trigger.press("Enter");

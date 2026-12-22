@@ -6,8 +6,10 @@ type TimelinePoint = ReturnType<typeof recordedFitTimeline>["points"][number];
 export function FitRecordedRoute({
   points,
   lap,
+  sampleElapsed,
 }: {
   points: TimelinePoint[];
+  sampleElapsed?: number;
   lap?: { start?: number; end?: number; number: number };
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -84,6 +86,21 @@ export function FitRecordedRoute({
       }
       trace(style.getPropertyValue("--muted"), 2, false);
       if (lap) trace(style.getPropertyValue("--accent"), 4, true);
+      const sample = projected.find(
+        (point) => point && point.elapsed === sampleElapsed,
+      );
+      if (sample) {
+        context.fillStyle = style.getPropertyValue("--ink");
+        context.beginPath();
+        context.arc(
+          width / 2 + (sample.x - (minX + maxX) / 2) * zoom,
+          height / 2 + (sample.y - (minY + maxY) / 2) * zoom,
+          4,
+          0,
+          2 * Math.PI,
+        );
+        context.fill();
+      }
     }
 
     const redraw = () => draw(element, context);
@@ -96,7 +113,7 @@ export function FitRecordedRoute({
       observer.disconnect();
       theme.removeEventListener("change", redraw);
     };
-  }, [points, lap]);
+  }, [points, lap, sampleElapsed]);
 
   return (
     <figure className="fit-recorded-route">

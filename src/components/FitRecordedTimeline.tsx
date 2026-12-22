@@ -29,11 +29,13 @@ export function FitRecordedTimeline({
 }) {
   const [open, setOpen] = useState(false);
   const [selection, setSelection] = useState<string>();
+  const [sampleIndex, setSampleIndex] = useState(0);
   const { points, laps, unplacedSamples } = useMemo(
     () => recordedFitTimeline(recording, distanceUnit),
     [recording, distanceUnit],
   );
   const selected = laps.find(({ id }) => id === selection);
+  const sample = points[sampleIndex];
   const hasRoute = points.some(({ position }) => position !== undefined);
   const hasPace = points.some(({ pace }) => pace !== null);
   const unit = "min/" + distanceUnit;
@@ -58,6 +60,30 @@ export function FitRecordedTimeline({
       <div className="fit-timeline-visuals">
         <div className="fit-timeline-pace">
           <h3>Recorded pace</h3>
+          {open && sample && (
+            <div className="fit-sample-inspector">
+              <label>
+                Recorded sample
+                <input
+                  type="range"
+                  min={0}
+                  max={points.length - 1}
+                  value={sampleIndex}
+                  disabled={points.length === 1}
+                  aria-valuetext={timeText(sample.elapsed)}
+                  onChange={(event) =>
+                    setSampleIndex(event.currentTarget.valueAsNumber)
+                  }
+                />
+              </label>
+              <p>
+                Elapsed {timeText(sample.elapsed)} · Pace{" "}
+                {sample.pace === null
+                  ? "Not recorded"
+                  : timeText(sample.pace) + "/" + distanceUnit}
+              </p>
+            </div>
+          )}
           {hasPace ? (
             <>
               <p>Elapsed time · Pace ({unit})</p>
@@ -66,6 +92,11 @@ export function FitRecordedTimeline({
                   <ResponsiveContainer width="100%" height={220}>
                     <LineChart
                       data={points}
+                      onMouseMove={({ activeTooltipIndex }) => {
+                        if (typeof activeTooltipIndex === "number") {
+                          setSampleIndex(activeTooltipIndex);
+                        }
+                      }}
                       onClick={({ activeLabel }) => {
                         if (typeof activeLabel === "number")
                           selectAt(activeLabel);
@@ -82,14 +113,14 @@ export function FitRecordedTimeline({
                         domain={["auto", "auto"]}
                         tickFormatter={timeText}
                       />
-                      <Tooltip
-                        formatter={(value) =>
-                          typeof value === "number"
-                            ? timeText(value) + "/" + distanceUnit
-                            : "Not recorded"
-                        }
-                        labelFormatter={timeText}
-                      />
+                      <Tooltip content={() => null} cursor={false} />
+                      {sample && (
+                        <ReferenceLine
+                          x={sample.elapsed}
+                          stroke="var(--ink)"
+                          strokeDasharray="4 3"
+                        />
+                      )}
                       {laps.map(({ id, start }) =>
                         start === undefined ? null : (
                           <ReferenceLine
@@ -139,7 +170,11 @@ export function FitRecordedTimeline({
           )}
         </div>
         {open && hasRoute && (
-          <FitRecordedRoute points={points} lap={selected} />
+          <FitRecordedRoute
+            points={points}
+            lap={selected}
+            sampleElapsed={sample?.elapsed}
+          />
         )}
       </div>
       {laps.length === 0 ? (

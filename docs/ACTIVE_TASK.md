@@ -106,8 +106,9 @@ Chromium verified keyboard access from confirmed History alongside correction
 and reopen. Local `pnpm verify` passed 496 tests and the production build.
 The recorded GPS route now follows the same elapsed lap selection as pace.
 The chart takes the full width when usable GPS is absent. Chromium verified the
-rendered route and keyboard lap selection. Next add fixed sample readout and
-synchronized sample inspection in the Activity Analysis workspace.
+rendered route, keyboard lap selection, fixed sample readout, and a synchronized
+route marker. Next add the dedicated Activity Analysis workspace with a return
+path to the selected History record.
 
 The [Visual Design Standard](design/visual-handoff/STRIDE_PLAN_VISUAL_SPEC.md)
 governs appearance. [Product design](../DESIGN.md) governs behavior. V0 found

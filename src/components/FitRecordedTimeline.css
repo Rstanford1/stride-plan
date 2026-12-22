@@ -49,3 +49,17 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.fit-sample-inspector label {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.fit-sample-inspector input {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.fit-sample-inspector p {
+  font-variant-numeric: tabular-nums;
+}
