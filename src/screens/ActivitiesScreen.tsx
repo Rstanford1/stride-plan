@@ -250,6 +250,7 @@ function ActivityHistory({
           distanceUnit={data.settings.distanceUnit}
           summary="Recorded activity details"
           initiallyOpen
+          zoomOnLap
         />
       </section>
     );

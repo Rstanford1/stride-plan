@@ -1,5 +1,8 @@
 import { expect, it } from "vitest";
-import { recordedFitTimeline } from "./fit-recorded-timeline";
+import {
+  recordedFitTimeline,
+  recordedLapWindow,
+} from "./fit-recorded-timeline";
 import type { FitSourceActivity } from "./types";
 
 const recording: FitSourceActivity = {
@@ -90,4 +93,13 @@ it("uses elapsed lap anchors and never substitutes timer duration for the end", 
       "km",
     ).laps[1].end,
   ).toBeUndefined();
+});
+
+it("keeps nearby elapsed context and clips the lap window to the source", () => {
+  expect(recordedLapWindow({ start: 100, end: 200 }, 0, 250)).toEqual([
+    90, 210,
+  ]);
+  expect(recordedLapWindow({ start: 0, end: 100 }, 0, 105)).toEqual([0, 105]);
+  expect(recordedLapWindow({ start: 100 }, 0, 250)).toBeUndefined();
+  expect(recordedLapWindow({ start: 300, end: 400 }, 0, 250)).toBeUndefined();
 });

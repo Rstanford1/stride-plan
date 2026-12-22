@@ -1017,6 +1017,13 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
           distanceMeters: 8046.72,
           durationSeconds: 3000,
         },
+        {
+          id: "synthetic-lap-2",
+          sourceIndex: 1,
+          startTime: new Date(Date.parse(time) + 1_200_000).toISOString(),
+          distanceMeters: 4046.72,
+          durationSeconds: 1200,
+        },
       ],
       samples: [
         {
@@ -1189,6 +1196,19 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   await expect(workspace.getByText(/Heart rate 145 bpm/)).toBeVisible();
   await workspace.getByRole("slider", { name: "Recorded sample" }).press("End");
   await expect(workspace.getByText(/Heart rate Not recorded/)).toBeVisible();
+  const zoomSample = workspace.getByRole("slider", { name: "Recorded sample" });
+  await workspace
+    .getByRole("button", { name: "Lap 1", exact: true })
+    .press("Enter");
+  await expect(
+    workspace.getByText("Zoomed to lap 1 · 0:00 to 22:00"),
+  ).toBeVisible();
+  await expect(zoomSample).toBeDisabled();
+  await workspace
+    .getByRole("button", { name: "Show full recording" })
+    .press("Enter");
+  await expect(workspace.getByText(/Zoomed to lap/)).toHaveCount(0);
+  await expect(zoomSample).toBeEnabled();
   const recordingSelect = workspace.getByRole("combobox", {
     name: "Confirmed recording",
   });

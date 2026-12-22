@@ -82,3 +82,17 @@ export function recordedFitTimeline(
   });
   return { points, unplacedSamples, laps };
 }
+
+/** Keep a small amount of neighboring elapsed time around a recorded lap. */
+export function recordedLapWindow(
+  lap: { start?: number; end?: number },
+  elapsedStart: number,
+  elapsedEnd: number,
+): [number, number] | undefined {
+  const { start, end } = lap;
+  if (start === undefined || end === undefined) return undefined;
+  const context = (end - start) * 0.1;
+  const lower = Math.max(elapsedStart, start - context);
+  const upper = Math.min(elapsedEnd, end + context);
+  return lower < upper ? [lower, upper] : undefined;
+}

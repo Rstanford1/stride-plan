@@ -115,7 +115,10 @@ recorded metric on a labeled secondary scale. Chromium verified a heart-rate
 sample and its missing-data state. Confirmed Today results can open Full Analysis
 directly when a linked recording is available. Chromium passed the Today entry
 point, and unit tests covered presence and absence of linked FIT evidence.
-Next add elapsed lap zoom with adjacent context and a reset in Analysis.
+Full Analysis zooms to timestamped laps with adjacent elapsed context and offers
+a full-recording reset. The elapsed calculation and Chromium interaction passed.
+Next verify missing samples and recorded pause boundaries before adding pause
+presentation. Continue independent Analytics where the approved data is ready.
 Logical repetition editing remains a later slice.
 
 The [Visual Design Standard](design/visual-handoff/STRIDE_PLAN_VISUAL_SPEC.md)

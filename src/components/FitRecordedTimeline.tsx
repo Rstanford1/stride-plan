@@ -9,7 +9,10 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { recordedFitTimeline } from "../domain/fit-recorded-timeline";
+import {
+  recordedFitTimeline,
+  recordedLapWindow,
+} from "../domain/fit-recorded-timeline";
 import type { FitSourceActivity } from "../domain/types";
 import { formatDuration } from "../utils/format";
 import { FitRecordedRoute } from "./FitRecordedRoute";
@@ -45,11 +48,13 @@ export function FitRecordedTimeline({
   distanceUnit,
   summary = "Review activity details",
   initiallyOpen = false,
+  zoomOnLap = false,
 }: {
   recording: FitSourceActivity;
   distanceUnit: "mi" | "km";
   summary?: string;
   initiallyOpen?: boolean;
+  zoomOnLap?: boolean;
 }) {
   const [open, setOpen] = useState(initiallyOpen);
   const [selection, setSelection] = useState<string>();
@@ -60,7 +65,27 @@ export function FitRecordedTimeline({
     [recording, distanceUnit],
   );
   const selected = laps.find(({ id }) => id === selection);
-  const sample = points[sampleIndex];
+  const chart = useMemo(() => {
+    if (!zoomOnLap || !selected || !points.length) return { points, offset: 0 };
+    const window = recordedLapWindow(
+      selected,
+      points[0].elapsed,
+      points[points.length - 1].elapsed,
+    );
+    if (!window) return { points, offset: 0 };
+    const first = points.findIndex(({ elapsed }) => elapsed >= window[0]);
+    const end = points.findIndex(({ elapsed }) => elapsed > window[1]);
+    const visible =
+      first < 0 ? [] : points.slice(first, end < 0 ? undefined : end);
+    return visible.length
+      ? { points: visible, offset: first, window }
+      : { points, offset: 0 };
+  }, [points, selected, zoomOnLap]);
+  const visibleSampleIndex = Math.min(
+    Math.max(sampleIndex - chart.offset, 0),
+    chart.points.length - 1,
+  );
+  const sample = chart.points[visibleSampleIndex];
   const hasRoute = points.some(({ position }) => position !== undefined);
   const hasPace = points.some(({ pace }) => pace !== null);
   const unit = "min/" + distanceUnit;
@@ -76,8 +101,8 @@ export function FitRecordedTimeline({
   const singleOverlayPoint = useMemo(
     () =>
       overlay &&
-      points.filter((point) => point[overlay.key] !== null).length === 1,
-    [points, overlay],
+      chart.points.filter((point) => point[overlay.key] !== null).length === 1,
+    [chart.points, overlay],
   );
   const overlayValue = sample && overlay ? sample[overlay.key] : null;
 
@@ -118,6 +143,23 @@ export function FitRecordedTimeline({
               </select>
             </label>
           )}
+          {open && zoomOnLap && laps.some(({ end }) => end !== undefined) && (
+            <div className="button-row">
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => setSelection(undefined)}
+              >
+                Show full recording
+              </button>
+              {chart.window && (
+                <p>
+                  Zoomed to lap {selected?.number} · {timeText(chart.window[0])}{" "}
+                  to {timeText(chart.window[1])}
+                </p>
+              )}
+            </div>
+          )}
           {open && sample && (
             <div className="fit-sample-inspector">
               <label>
@@ -125,12 +167,14 @@ export function FitRecordedTimeline({
                 <input
                   type="range"
                   min={0}
-                  max={points.length - 1}
-                  value={sampleIndex}
-                  disabled={points.length === 1}
+                  max={chart.points.length - 1}
+                  value={visibleSampleIndex}
+                  disabled={chart.points.length === 1}
                   aria-valuetext={timeText(sample.elapsed)}
                   onChange={(event) =>
-                    setSampleIndex(event.currentTarget.valueAsNumber)
+                    setSampleIndex(
+                      chart.offset + event.currentTarget.valueAsNumber,
+                    )
                   }
                 />
               </label>
@@ -167,10 +211,10 @@ export function FitRecordedTimeline({
                 <div className="fit-pace-chart" aria-hidden="true">
                   <ResponsiveContainer width="100%" height={220}>
                     <LineChart
-                      data={points}
+                      data={chart.points}
                       onMouseMove={({ activeTooltipIndex }) => {
                         if (typeof activeTooltipIndex === "number") {
-                          setSampleIndex(activeTooltipIndex);
+                          setSampleIndex(chart.offset + activeTooltipIndex);
                         }
                       }}
                       onClick={({ activeLabel }) => {
@@ -181,7 +225,8 @@ export function FitRecordedTimeline({
                       <XAxis
                         dataKey="elapsed"
                         type="number"
-                        domain={["dataMin", "dataMax"]}
+                        domain={chart.window ?? ["dataMin", "dataMax"]}
+                        allowDataOverflow
                         tickFormatter={timeText}
                       />
                       <YAxis
@@ -251,7 +296,7 @@ export function FitRecordedTimeline({
                           stroke={overlay.color}
                           strokeDasharray="5 3"
                           strokeWidth={2}
-                          dot={points.length === 1}
+                          dot={chart.points.length === 1}
                           connectNulls={false}
                           isAnimationActive={false}
                         />
