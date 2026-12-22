@@ -18,6 +18,28 @@ import "./FitRecordedTimeline.css";
 const timeText = (seconds?: number) =>
   seconds === undefined ? "Not recorded" : formatDuration(Math.round(seconds));
 
+const recordedOverlays = [
+  {
+    key: "heartRate",
+    label: "Heart rate",
+    unit: "bpm",
+    color: "var(--fit-heart-rate)",
+  },
+  {
+    key: "altitude",
+    label: "Elevation",
+    unit: "m",
+    color: "var(--fit-elevation)",
+  },
+  {
+    key: "cadence",
+    label: "Cadence",
+    unit: "rpm",
+    color: "var(--fit-cadence)",
+  },
+  { key: "power", label: "Power", unit: "W", color: "var(--fit-power)" },
+] as const;
+
 export function FitRecordedTimeline({
   recording,
   distanceUnit,
@@ -32,6 +54,7 @@ export function FitRecordedTimeline({
   const [open, setOpen] = useState(initiallyOpen);
   const [selection, setSelection] = useState<string>();
   const [sampleIndex, setSampleIndex] = useState(0);
+  const [overlayKey, setOverlayKey] = useState("");
   const { points, laps, unplacedSamples } = useMemo(
     () => recordedFitTimeline(recording, distanceUnit),
     [recording, distanceUnit],
@@ -41,6 +64,22 @@ export function FitRecordedTimeline({
   const hasRoute = points.some(({ position }) => position !== undefined);
   const hasPace = points.some(({ pace }) => pace !== null);
   const unit = "min/" + distanceUnit;
+
+  const availableOverlays = useMemo(
+    () =>
+      recordedOverlays.filter(({ key }) =>
+        points.some((point) => point[key] !== null),
+      ),
+    [points],
+  );
+  const overlay = availableOverlays.find(({ key }) => key === overlayKey);
+  const singleOverlayPoint = useMemo(
+    () =>
+      overlay &&
+      points.filter((point) => point[overlay.key] !== null).length === 1,
+    [points, overlay],
+  );
+  const overlayValue = sample && overlay ? sample[overlay.key] : null;
 
   function selectAt(elapsed: number) {
     const matches = laps.filter(
@@ -63,6 +102,22 @@ export function FitRecordedTimeline({
       <div className="fit-timeline-visuals">
         <div className="fit-timeline-pace">
           <h3>Recorded pace</h3>
+          {open && availableOverlays.length > 0 && (
+            <label className="header-select">
+              Metric overlay
+              <select
+                value={overlay?.key ?? ""}
+                onChange={(event) => setOverlayKey(event.currentTarget.value)}
+              >
+                <option value="">None</option>
+                {availableOverlays.map(({ key, label, unit }) => (
+                  <option key={key} value={key}>
+                    {label} ({unit})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {open && sample && (
             <div className="fit-sample-inspector">
               <label>
@@ -84,12 +139,30 @@ export function FitRecordedTimeline({
                 {sample.pace === null
                   ? "Not recorded"
                   : timeText(sample.pace) + "/" + distanceUnit}
+                {overlay && (
+                  <>
+                    {" "}
+                    · {overlay.label}{" "}
+                    {overlayValue === null
+                      ? "Not recorded"
+                      : overlayValue + " " + overlay.unit}
+                  </>
+                )}
               </p>
             </div>
           )}
-          {hasPace ? (
+          {hasPace || overlay ? (
             <>
-              <p>Elapsed time · Pace ({unit})</p>
+              <p>
+                Elapsed time
+                {hasPace && <> · Pace ({unit}, faster = lower)</>}
+                {overlay && (
+                  <>
+                    {" "}
+                    · {overlay.label} ({overlay.unit}, right axis)
+                  </>
+                )}
+              </p>
               {open && (
                 <div className="fit-pace-chart" aria-hidden="true">
                   <ResponsiveContainer width="100%" height={220}>
@@ -112,10 +185,20 @@ export function FitRecordedTimeline({
                         tickFormatter={timeText}
                       />
                       <YAxis
+                        hide={!hasPace}
                         width={54}
                         domain={["auto", "auto"]}
                         tickFormatter={timeText}
                       />
+                      {overlay && (
+                        <YAxis
+                          yAxisId="overlay"
+                          orientation="right"
+                          width={48}
+                          domain={["auto", "auto"]}
+                          unit={" " + overlay.unit}
+                        />
+                      )}
                       <Tooltip content={() => null} cursor={false} />
                       {sample && (
                         <ReferenceLine
@@ -156,10 +239,23 @@ export function FitRecordedTimeline({
                         name="Pace"
                         stroke="var(--accent)"
                         strokeWidth={2}
-                        dot={points.length === 1}
+                        dot={singleOverlayPoint === true}
                         connectNulls={false}
                         isAnimationActive={false}
                       />
+                      {overlay && (
+                        <Line
+                          yAxisId="overlay"
+                          dataKey={overlay.key}
+                          name={overlay.label}
+                          stroke={overlay.color}
+                          strokeDasharray="5 3"
+                          strokeWidth={2}
+                          dot={points.length === 1}
+                          connectNulls={false}
+                          isAnimationActive={false}
+                        />
+                      )}
                     </LineChart>
                   </ResponsiveContainer>
                 </div>

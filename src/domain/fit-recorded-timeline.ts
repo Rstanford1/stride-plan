@@ -1,5 +1,9 @@
 import type { FitSourceActivity } from "./types";
 
+function recordedMetric(value: number | undefined) {
+  return value !== undefined && Number.isFinite(value) ? value : null;
+}
+
 export function recordedFitTimeline(
   recording: FitSourceActivity,
   distanceUnit: "mi" | "km",
@@ -24,6 +28,10 @@ export function recordedFitTimeline(
     return [
       {
         elapsed,
+        heartRate: recordedMetric(sample.heartRate),
+        altitude: recordedMetric(sample.altitudeMeters),
+        cadence: recordedMetric(sample.cadence),
+        power: recordedMetric(sample.powerWatts),
         position:
           position &&
           Math.abs(position.latitudeDegrees) <= 90 &&

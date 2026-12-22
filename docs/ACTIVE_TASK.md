@@ -110,7 +110,10 @@ rendered route, keyboard lap selection, fixed sample readout, and a synchronized
 route marker. Full Analysis opens the dedicated view and returns focus to the
 selected History record. Grouped activities can switch among confirmed source
 recordings without conflating their elapsed timelines. Chromium covered keyboard
-switching and the no-GPS recording. Next add optional recorded metric overlays.
+switching and the no-GPS recording. The pace chart can show one optional
+recorded metric on a labeled secondary scale. Chromium verified a heart-rate
+sample and its missing-data state. Next connect confirmed Today results to
+Full Analysis where recorded FIT evidence is available.
 Logical repetition editing remains a later slice.
 
 The [Visual Design Standard](design/visual-handoff/STRIDE_PLAN_VISUAL_SPEC.md)

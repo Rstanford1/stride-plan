@@ -63,3 +63,19 @@
 .fit-sample-inspector p {
   font-variant-numeric: tabular-nums;
 }
+
+.fit-recorded-timeline {
+  --fit-heart-rate: #e64940;
+  --fit-elevation: #159447;
+  --fit-cadence: #d88b16;
+  --fit-power: #8062bd;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .fit-recorded-timeline {
+    --fit-heart-rate: #f76b64;
+    --fit-elevation: #42ca83;
+    --fit-cadence: #ffb74a;
+    --fit-power: #b799ff;
+  }
+}

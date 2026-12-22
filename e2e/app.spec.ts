@@ -1020,6 +1020,7 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
       ],
       samples: [
         {
+          heartRate: 145,
           id: "synthetic-point-1",
           sourceIndex: 0,
           elapsedSeconds: 0,
@@ -1179,6 +1180,15 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   await expect(
     workspace.getByRole("img", { name: "Recorded route" }),
   ).toBeVisible();
+  const overlay = workspace.getByRole("combobox", { name: "Metric overlay" });
+  await expect(overlay).toHaveValue("");
+  await overlay.selectOption("heartRate");
+  await expect(
+    workspace.getByText(/Heart rate \(bpm, right axis\)/),
+  ).toBeVisible();
+  await expect(workspace.getByText(/Heart rate 145 bpm/)).toBeVisible();
+  await workspace.getByRole("slider", { name: "Recorded sample" }).press("End");
+  await expect(workspace.getByText(/Heart rate Not recorded/)).toBeVisible();
   const recordingSelect = workspace.getByRole("combobox", {
     name: "Confirmed recording",
   });
