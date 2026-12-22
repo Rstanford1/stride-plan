@@ -28,3 +28,57 @@ test("Analytics separates known mileage from core completion and omits unschedul
     "Not applicable",
   );
 });
+
+test("Upcoming context uses scheduled dates and excludes past sessions and rest days", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(2026, 10, 4, 12));
+  const data = createInitialData();
+  const run = data.sessions.find(({ kind }) => kind === "easy")!;
+  const rest = data.sessions.find(({ kind }) => kind === "rest")!;
+  data.sessions = [
+    {
+      ...run,
+      id: "later",
+      title: "Later run",
+      originalDate: "2026-11-07",
+      scheduledDate: "2026-11-07",
+    },
+    {
+      ...run,
+      id: "past",
+      title: "Past run",
+      originalDate: "2026-11-03",
+      scheduledDate: "2026-11-03",
+    },
+    {
+      ...rest,
+      id: "rest",
+      title: "Future rest",
+      originalDate: "2026-11-06",
+      scheduledDate: "2026-11-06",
+    },
+    {
+      ...run,
+      id: "moved",
+      title: "Moved run",
+      originalDate: "2026-11-03",
+      scheduledDate: "2026-11-05",
+    },
+  ];
+  await page.addInitScript((snapshot) => {
+    localStorage.setItem("stride-plan:data:v1", snapshot);
+  }, JSON.stringify(data));
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+
+  const upcoming = page.getByRole("region", { name: "Upcoming context" });
+  const sessions = upcoming.getByRole("listitem");
+  await expect(sessions).toHaveCount(2);
+  await expect(sessions.nth(0)).toContainText("Moved run");
+  await expect(sessions.nth(0).locator("time")).toHaveAttribute(
+    "datetime",
+    "2026-11-05",
+  );
+  await expect(sessions.nth(1)).toContainText("Later run");
+});

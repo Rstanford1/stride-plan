@@ -22,16 +22,32 @@ import {
 } from "../utils/format";
 import { logicalActivityCredits } from "../domain/logical-activity-accounting";
 import { currentPlanSessions } from "../domain/active-plan";
+import { useLocalDate } from "../utils/use-local-date";
+import { isoDate } from "./TodayDashboard";
 import "./TrendsScreen.css";
 
 export function TrendsScreen() {
   const { data, activePlan } = useAppData();
+  const today = isoDate(useLocalDate());
+  const planSessions = useMemo(
+    () =>
+      currentPlanSessions(
+        data,
+        activePlan?.activationId ?? null,
+        activePlan?.effectiveDate ?? null,
+      ),
+    [data, activePlan],
+  );
+  const upcomingSessions = planSessions
+    .filter(
+      ({ kind, scheduledDate, retiredAt }) =>
+        kind !== "rest" && !retiredAt && scheduledDate > today,
+    )
+    .sort((left, right) =>
+      left.scheduledDate.localeCompare(right.scheduledDate),
+    )
+    .slice(0, 3);
   const weeklyMetrics = useMemo(() => {
-    const planSessions = currentPlanSessions(
-      data,
-      activePlan?.activationId ?? null,
-      activePlan?.effectiveDate ?? null,
-    );
     const sourceWeeks = activePlan?.source.weeks ?? [];
     const weeks = new Set([
       ...sourceWeeks.map(({ number }) => number),
@@ -51,7 +67,7 @@ export function TrendsScreen() {
           sourceWeeks.find(({ number }) => number === week),
         ),
       );
-  }, [data, activePlan]);
+  }, [data, activePlan, planSessions]);
   const chartData = weeklyMetrics.map((metrics) => ({
     week: `W${metrics.week}`,
     planned: metrics.corePlannedMiles,
@@ -167,6 +183,23 @@ export function TrendsScreen() {
               </tbody>
             </table>
           </div>
+        )}
+      </section>
+      <section aria-labelledby="analytics-upcoming-title">
+        <h2 id="analytics-upcoming-title">Upcoming context</h2>
+        {upcomingSessions.length === 0 ? (
+          <p>No future workouts are scheduled.</p>
+        ) : (
+          <ul>
+            {upcomingSessions.map((session) => (
+              <li key={session.id}>
+                <time dateTime={session.scheduledDate}>
+                  {formatDate(session.scheduledDate, { year: "numeric" })}
+                </time>{" "}
+                · {session.title}
+              </li>
+            ))}
+          </ul>
         )}
       </section>
       <div className="trend-grid">
