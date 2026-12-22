@@ -113,8 +113,12 @@ component and library needs when those features start.
 Resume `codex/analytics-overview`, based on `a6810c8`. Plan summary separates
 known recorded mileage from core completion and uses only actual plan weeks.
 Chromium verified a rest-only week without a fabricated completion percentage.
-Local `pnpm verify` passed. Next add Recent Activity from confirmed journal
-credits, with keyboard access to its Activity History record.
+Local `pnpm verify` passed. Recent Activity uses confirmed journal credits.
+Chromium verified that a corrected run appears once after restart. Recent
+Activity drill-down can reuse the Activity History route after PR #72 is
+integrated. Upcoming Context shows the next scheduled workouts by their current
+local schedule dates. Chromium verified moved, past, and rest-day cases. Next
+add weekly run days and recorded long-run distance.
 
 Synthetic Chromium previews at
 1366×768 cover the planned Today example and the Training schedule in both
