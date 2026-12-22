@@ -226,7 +226,7 @@ export function assertIntegratedSnapshot(snapshot, fitHash, fixture) {
     (session) => session.id === fit.versions[1].plannedSessionId,
   );
   assert.equal(fitSession?.sourceSessionId, "optional-double");
-  assert.equal(fitSession?.completionClass, "flexible");
+  assert.equal(fitSession.flexible, true);
   const manual = activities.find((item) =>
     item.versions[0].sources.some((source) => source.kind === "manual"),
   );
@@ -234,7 +234,7 @@ export function assertIntegratedSnapshot(snapshot, fitHash, fixture) {
     (session) => session.id === manual?.versions.at(-1)?.plannedSessionId,
   );
   assert.equal(manualSession?.sourceSessionId, "session-2");
-  assert.equal(manualSession?.completionClass, "core");
+  assert.equal(manualSession.flexible, false);
   assert.equal(fit.versions[1].recorded.note, "Synthetic FIT correction");
   assert.equal(fit.versions[1].recorded.outcome, "completed");
   assert.equal(fit.versions[1].recorded.shoeAllocations.length, 1);
