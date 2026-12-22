@@ -112,8 +112,10 @@ selected History record. Grouped activities can switch among confirmed source
 recordings without conflating their elapsed timelines. Chromium covered keyboard
 switching and the no-GPS recording. The pace chart can show one optional
 recorded metric on a labeled secondary scale. Chromium verified a heart-rate
-sample and its missing-data state. Next connect confirmed Today results to
-Full Analysis where recorded FIT evidence is available.
+sample and its missing-data state. Confirmed Today results can open Full Analysis
+directly when a linked recording is available. Chromium passed the Today entry
+point, and unit tests covered presence and absence of linked FIT evidence.
+Next add elapsed lap zoom with adjacent context and a reset in Analysis.
 Logical repetition editing remains a later slice.
 
 The [Visual Design Standard](design/visual-handoff/STRIDE_PLAN_VISUAL_SPEC.md)

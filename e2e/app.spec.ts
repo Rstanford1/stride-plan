@@ -1242,6 +1242,16 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   await page.reload();
   const other = page.getByRole("region", { name: "Other activities" });
   await expect(other.getByText("Recorded: 6.00 mi · 50:00")).toBeVisible();
+  await other
+    .getByRole("button", { name: "Full Analysis for other activity" })
+    .press("Enter");
+  await expect(
+    workspace.getByRole("img", { name: "Recorded route" }),
+  ).toBeVisible();
+  await expect(
+    workspace.getByRole("combobox", { name: "Confirmed recording" }),
+  ).toHaveValue("synthetic-correction-fit");
+  await page.getByRole("button", { name: /^Today,/ }).click();
   const openOther = other.getByRole("button", { name: "View other activity" });
   await openOther.press("Tab");
   await page.keyboard.press("Shift+Tab");

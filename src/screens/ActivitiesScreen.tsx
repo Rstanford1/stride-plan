@@ -34,11 +34,13 @@ export function ActivitiesScreen({
   onViewChange,
   initialReviewId,
   initialActivityId,
+  initialAnalysisOpen,
 }: {
   view: ActivitiesView;
   onViewChange: (view: ActivitiesView) => void;
   initialReviewId?: string;
   initialActivityId?: string;
+  initialAnalysisOpen?: boolean;
 }) {
   const [selectedId, setSelectedId] = useState(initialActivityId);
   return (
@@ -63,7 +65,11 @@ export function ActivitiesScreen({
         </nav>
       </div>
       {view === "history" ? (
-        <ActivityHistory selectedId={selectedId} select={setSelectedId} />
+        <ActivityHistory
+          selectedId={selectedId}
+          select={setSelectedId}
+          initiallyOpenAnalysis={initialAnalysisOpen}
+        />
       ) : (
         <NeedsReviewScreen initialActivityId={initialReviewId} />
       )}
@@ -74,9 +80,11 @@ export function ActivitiesScreen({
 function ActivityHistory({
   selectedId,
   select,
+  initiallyOpenAnalysis = false,
 }: {
   selectedId?: string;
   select: (id: string) => void;
+  initiallyOpenAnalysis?: boolean;
 }) {
   const { data, correctLogicalActivity } = useAppData();
   const [correction, setCorrection] = useState<{
@@ -85,7 +93,7 @@ function ActivityHistory({
     kind: "fit" | "manual";
   }>();
   const [saving, setSaving] = useState(false);
-  const [analysisOpen, setAnalysisOpen] = useState(false);
+  const [analysisOpen, setAnalysisOpen] = useState(initiallyOpenAnalysis);
   const [analysisRecordingId, setAnalysisRecordingId] = useState<string>();
   const analysisTrigger = useRef<HTMLButtonElement>(null);
   const analysisHeading = useRef<HTMLHeadingElement>(null);
