@@ -20,9 +20,16 @@ export function recordedFitTimeline(
     }
     lastElapsed = elapsed;
     const speed = sample.speedMetersPerSecond;
+    const position = sample.position;
     return [
       {
         elapsed,
+        position:
+          position &&
+          Math.abs(position.latitudeDegrees) <= 90 &&
+          Math.abs(position.longitudeDegrees) <= 180
+            ? position
+            : undefined,
         pace:
           speed !== undefined && Number.isFinite(speed) && speed > 0
             ? metersPerUnit / speed

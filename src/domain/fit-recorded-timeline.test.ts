@@ -15,7 +15,12 @@ const recording: FitSourceActivity = {
   samples: [
     { id: "unknown-start", sourceIndex: 0, speedMetersPerSecond: 2 },
     { id: "start", sourceIndex: 1, elapsedSeconds: 0, speedMetersPerSecond: 2 },
-    { id: "missing-speed", sourceIndex: 2, elapsedSeconds: 200 },
+    {
+      id: "missing-speed",
+      sourceIndex: 2,
+      elapsedSeconds: 200,
+      position: { latitudeDegrees: 35, longitudeDegrees: -120 },
+    },
     {
       id: "out-of-order",
       sourceIndex: 3,
@@ -27,6 +32,7 @@ const recording: FitSourceActivity = {
       sourceIndex: 4,
       elapsedSeconds: 400,
       speedMetersPerSecond: 0,
+      position: { latitudeDegrees: 95, longitudeDegrees: -120 },
     },
   ],
   laps: [
@@ -57,9 +63,13 @@ it("plots recorded speed at usable elapsed timestamps and preserves gaps", () =>
     ],
     unplacedSamples: 2,
   });
-  expect(recordedFitTimeline(recording, "mi").points[0].pace).toBeCloseTo(
-    804.672,
-  );
+  const timeline = recordedFitTimeline(recording, "mi");
+  expect(timeline.points[1].position).toEqual({
+    latitudeDegrees: 35,
+    longitudeDegrees: -120,
+  });
+  expect(timeline.points[2].position).toBeUndefined();
+  expect(timeline.points[0].pace).toBeCloseTo(804.672);
 });
 
 it("uses elapsed lap anchors and never substitutes timer duration for the end", () => {
