@@ -16,9 +16,22 @@ activation, Today, Training, and keyboard rearrangement. It then timed out
 because the fixture stayed in rearrangement mode and could not reach the
 schedule. The fixture now exits via Done and checks that the schedule returns.
 
-Next verify the revised candidate with the integrated packaged workflow.
-Run scripts/d3-vm.ps1 with -FirstCandidate and the exact source SHA
-to exercise the integrated fixture including native dialogs in the dedicated VM. Owner visual acceptance and trial authorization remain separate.
+Candidate `e7511755b40715f1ca4b86a5188a7b9a9a1b167a` passed hosted Verify,
+Chromium, Windows Rust, package build, and integrated packaged smoke
+([run](https://github.com/Rstanford1/stride-plan/actions/runs/51139200256)).
+The dedicated VirtualBox guest also passed integrated acceptance with
+`d3-vm.ps1 -FirstCandidate`. It verified fresh activation, the exact imported
+source after reopen, schedule rearrangement, manual and FIT confirmation and
+correction, single-credit shoe attribution, SQLite/FIT recovery, native ZIP
+Save/Open, preview cancellation, clean-profile restore, and restart.
+
+- Installer SHA-256: `42C073A2EFB59088430D42570981E32A51E4C0B661CBF5F81FECC35445B07EC2`.
+- Host evidence: `StrideD3-e2ec82b3-55ff-419e-b773-a9249cadaa3c` under the
+  local temporary directory. `run.log` contains `D3_VM_SMOKE_OK` and
+  `D3_COMMAND_OK`.
+
+Next checkpoint: independent data-integrity and recovery audit, owner visual
+review, and explicit merge authorization. Trial authorization remains separate.
 
 Portable ZIP export [#54](https://github.com/Rstanford1/stride-plan/pull/54)
 merged as `4caeb0f`. The restore PR tracks exact-revision Windows evidence and
