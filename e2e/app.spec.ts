@@ -1192,6 +1192,20 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   ).toBeVisible();
   await expect(analysis.getByText("Elapsed 10:00 to 12:00")).toBeVisible();
   await compact.uncheck();
+  const average = analysis.getByRole("checkbox", {
+    name: "Show 10-second pace average",
+  });
+  await expect(average).not.toBeChecked();
+  await average.check();
+  await expect(
+    analysis.getByText(
+      "Elapsed 30:00 · Pace 8:23/mi · 10-second average 8:23/mi",
+    ),
+  ).toBeVisible();
+  await average.uncheck();
+  await expect(
+    analysis.getByText("Elapsed 30:00 · Pace 8:23/mi", { exact: true }),
+  ).toBeVisible();
   await expect(analysis.locator(".fit-timer-pause")).toBeVisible();
   const openAnalysis = page.getByRole("button", { name: "Full Analysis" });
   await openAnalysis.press("Enter");

@@ -3,6 +3,7 @@ import {
   compactFitElapsed,
   recordedFitTimeline,
   recordedLapWindow,
+  trailingPaceAverage,
 } from "./fit-recorded-timeline";
 import type { FitSourceActivity } from "./types";
 
@@ -116,4 +117,30 @@ it("compresses only recorded pause time, including positions inside a pause", ()
     ),
   ).toEqual([0, 60, 60, 60, 90, 120, 120, 120, 160]);
   expect(compactFitElapsed(220, [])).toBe(220);
+});
+
+it("averages trailing recorded pace within ten seconds and resets at gaps", () => {
+  expect(
+    trailingPaceAverage([
+      { elapsed: 0, pace: 300 },
+      { elapsed: 4, pace: 400 },
+      { elapsed: 11, pace: 500 },
+      { elapsed: 12, pace: null },
+      { elapsed: 13, pace: 350 },
+      { elapsed: 25, pace: 600 },
+    ]),
+  ).toEqual([300, 350, 450, null, 350, 600]);
+});
+
+it("does not average pace across a source timer pause", () => {
+  expect(
+    trailingPaceAverage(
+      [
+        { elapsed: 1, pace: 300 },
+        { elapsed: 6, pace: 400 },
+        { elapsed: 8, pace: 500 },
+      ],
+      [{ startElapsedSeconds: 2, endElapsedSeconds: 5 }],
+    ),
+  ).toEqual([300, 400, 450]);
 });

@@ -124,8 +124,10 @@ verification passed. Older snapshots without timer evidence remain readable.
 Compact pauses is opt-in and changes only the chart axis. The inspector and
 pause list retain source elapsed time. Unit tests and Chromium verified the
 mapping, unchanged source readout, and reset. Installed Windows pause
-evidence remains open. Next add an optional, explicitly labeled pace smoothing
-overlay that keeps raw pace available and respects gaps.
+evidence remains open. The optional ten-second sample-average overlay is off by default and preserves
+raw pace. Tests covered gap and timer-pause resets, and Chromium verified the
+raw and averaged readouts. Next verify a dense recording during keyboard and
+pointer inspection before broadening analysis editing.
 
 The [Visual Design Standard](design/visual-handoff/STRIDE_PLAN_VISUAL_SPEC.md)
 governs appearance. [Product design](../DESIGN.md) governs behavior. V0 found

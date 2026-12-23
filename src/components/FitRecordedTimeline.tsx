@@ -11,8 +11,10 @@ import {
 } from "recharts";
 import {
   compactFitElapsed,
+  paceAverageWindowSeconds,
   recordedFitTimeline,
   recordedLapWindow,
+  trailingPaceAverage,
 } from "../domain/fit-recorded-timeline";
 import type { FitSourceActivity } from "../domain/types";
 import { formatDuration } from "../utils/format";
@@ -62,6 +64,7 @@ export function FitRecordedTimeline({
   const [sampleIndex, setSampleIndex] = useState(0);
   const [overlayKey, setOverlayKey] = useState("");
   const [compactPauses, setCompactPauses] = useState(false);
+  const [showPaceAverage, setShowPaceAverage] = useState(false);
   const { points, laps, unplacedSamples } = useMemo(
     () => recordedFitTimeline(recording, distanceUnit),
     [recording, distanceUnit],
@@ -83,6 +86,13 @@ export function FitRecordedTimeline({
       ? { points: visible, offset: first, window }
       : { points, offset: 0 };
   }, [points, selected, zoomOnLap]);
+  const paceAverage = useMemo(
+    () =>
+      showPaceAverage
+        ? trailingPaceAverage(points, recording.pauses)
+        : undefined,
+    [points, recording.pauses, showPaceAverage],
+  );
   const axisTime = useMemo(
     () => (elapsed: number) =>
       compactPauses && recording.pauses
@@ -99,6 +109,7 @@ export function FitRecordedTimeline({
         ...point,
         axisElapsed: axisTime(point.elapsed),
         sampleIndex: chart.offset + index,
+        averagePace: paceAverage?.[chart.offset + index] ?? null,
       };
       if (previous === undefined) return [current];
       while (
@@ -114,6 +125,7 @@ export function FitRecordedTimeline({
         {
           axisElapsed: axisTime(pause.startElapsedSeconds),
           pace: null,
+          averagePace: null,
           heartRate: null,
           altitude: null,
           cadence: null,
@@ -124,12 +136,13 @@ export function FitRecordedTimeline({
         current,
       ];
     });
-  }, [axisTime, chart, recording.pauses]);
+  }, [axisTime, chart, paceAverage, recording.pauses]);
   const visibleSampleIndex = Math.min(
     Math.max(sampleIndex - chart.offset, 0),
     chart.points.length - 1,
   );
   const sample = chart.points[visibleSampleIndex];
+  const averageSample = paceAverage?.[chart.offset + visibleSampleIndex];
   const hasRoute = points.some(({ position }) => position !== undefined);
   const hasPace = points.some(({ pace }) => pace !== null);
   const unit = "min/" + distanceUnit;
@@ -204,6 +217,18 @@ export function FitRecordedTimeline({
               )}
             </div>
           )}
+          {open && hasPace && (
+            <label className="inline-toggle">
+              <input
+                type="checkbox"
+                checked={showPaceAverage}
+                onChange={(event) =>
+                  setShowPaceAverage(event.currentTarget.checked)
+                }
+              />
+              Show {paceAverageWindowSeconds}-second pace average
+            </label>
+          )}
           {open && sample && (
             <div className="fit-sample-inspector">
               <label>
@@ -227,6 +252,15 @@ export function FitRecordedTimeline({
                 {sample.pace === null
                   ? "Not recorded"
                   : timeText(sample.pace) + "/" + distanceUnit}
+                {showPaceAverage && (
+                  <>
+                    {" "}
+                    · {paceAverageWindowSeconds}-second average{" "}
+                    {averageSample == null
+                      ? "Unavailable"
+                      : timeText(averageSample) + "/" + distanceUnit}
+                  </>
+                )}
                 {overlay && (
                   <>
                     {" "}
@@ -390,6 +424,21 @@ export function FitRecordedTimeline({
                         connectNulls={false}
                         isAnimationActive={false}
                       />
+                      {showPaceAverage && (
+                        <Line
+                          className="fit-average-pace"
+                          dataKey="averagePace"
+                          name={
+                            paceAverageWindowSeconds + "-second pace average"
+                          }
+                          stroke="var(--ink)"
+                          strokeDasharray="5 3"
+                          strokeWidth={2}
+                          dot={chart.points.length <= 2}
+                          connectNulls={false}
+                          isAnimationActive={false}
+                        />
+                      )}
                       {overlay && (
                         <Line
                           yAxisId="overlay"
@@ -398,7 +447,7 @@ export function FitRecordedTimeline({
                           stroke={overlay.color}
                           strokeDasharray="5 3"
                           strokeWidth={2}
-                          dot={chart.points.length === 1}
+                          dot={chart.points.length <= 2}
                           connectNulls={false}
                           isAnimationActive={false}
                         />

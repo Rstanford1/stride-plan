@@ -109,3 +109,45 @@ export function compactFitElapsed(
   }
   return elapsed - removed;
 }
+
+export const paceAverageWindowSeconds = 10;
+
+/** Average trailing recorded samples, resetting at each explicit series break. */
+export function trailingPaceAverage(
+  points: readonly { elapsed: number; pace: number | null }[],
+  pauses: readonly FitTimerPause[] = [],
+): (number | null)[] {
+  let first = 0;
+  let sum = 0;
+  let pauseIndex = 0;
+  return points.map(({ elapsed, pace }, index) => {
+    const previous = points[index - 1]?.elapsed;
+    if (previous !== undefined) {
+      while (
+        pauses[pauseIndex] &&
+        pauses[pauseIndex].endElapsedSeconds <= previous
+      ) {
+        pauseIndex += 1;
+      }
+      const pause = pauses[pauseIndex];
+      if (pause && pause.startElapsedSeconds < elapsed) {
+        first = index;
+        sum = 0;
+      }
+    }
+    if (pace === null) {
+      first = index + 1;
+      sum = 0;
+      return null;
+    }
+    while (
+      first < index &&
+      elapsed - points[first].elapsed > paceAverageWindowSeconds
+    ) {
+      sum -= points[first].pace ?? 0;
+      first += 1;
+    }
+    sum += pace;
+    return sum / (index - first + 1);
+  });
+}
