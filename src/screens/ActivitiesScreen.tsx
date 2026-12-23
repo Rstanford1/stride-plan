@@ -14,6 +14,7 @@ import {
   manualRunTypeLabels,
 } from "../domain/run-entry";
 import { FitFeedbackCorrection } from "../components/FitFeedbackCorrection";
+import { FitRecordedTimeline } from "../components/FitRecordedTimeline";
 import { Modal } from "../components/Modal";
 import { RunEntryWorkflow } from "../components/RunEntryWorkflow";
 import { NeedsReviewScreen } from "./NeedsReviewScreen";
@@ -33,11 +34,13 @@ export function ActivitiesScreen({
   onViewChange,
   initialReviewId,
   initialActivityId,
+  initialAnalysisOpen,
 }: {
   view: ActivitiesView;
   onViewChange: (view: ActivitiesView) => void;
   initialReviewId?: string;
   initialActivityId?: string;
+  initialAnalysisOpen?: boolean;
 }) {
   const [selectedId, setSelectedId] = useState(initialActivityId);
   return (
@@ -62,7 +65,11 @@ export function ActivitiesScreen({
         </nav>
       </div>
       {view === "history" ? (
-        <ActivityHistory selectedId={selectedId} select={setSelectedId} />
+        <ActivityHistory
+          selectedId={selectedId}
+          select={setSelectedId}
+          initiallyOpenAnalysis={initialAnalysisOpen}
+        />
       ) : (
         <NeedsReviewScreen initialActivityId={initialReviewId} />
       )}
@@ -73,9 +80,11 @@ export function ActivitiesScreen({
 function ActivityHistory({
   selectedId,
   select,
+  initiallyOpenAnalysis = false,
 }: {
   selectedId?: string;
   select: (id: string) => void;
+  initiallyOpenAnalysis?: boolean;
 }) {
   const { data, correctLogicalActivity } = useAppData();
   const [correction, setCorrection] = useState<{
@@ -84,6 +93,10 @@ function ActivityHistory({
     kind: "fit" | "manual";
   }>();
   const [saving, setSaving] = useState(false);
+  const [analysisOpen, setAnalysisOpen] = useState(initiallyOpenAnalysis);
+  const [analysisRecordingId, setAnalysisRecordingId] = useState<string>();
+  const analysisTrigger = useRef<HTMLButtonElement>(null);
+  const analysisHeading = useRef<HTMLHeadingElement>(null);
   const [notice, setNotice] = useState("");
   const busy = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -158,6 +171,13 @@ function ActivityHistory({
     );
   }
   const { recorded } = selected.version;
+  const recordings = selected.version.sources.flatMap((source) => {
+    if (source.kind !== "fit") return [];
+    const recording = data.fitSourceActivities.find(
+      (item) => item.id === source.activityId,
+    );
+    return recording ? [recording] : [];
+  });
   const manual = recorded.manualEntry;
   const canCorrectFit = selected.version.sources.some(
     ({ kind }) => kind === "fit",
@@ -172,6 +192,69 @@ function ActivityHistory({
     : canCorrectManual
       ? "manual"
       : undefined;
+
+  if (analysisOpen && recordings.length > 0) {
+    const currentRecording =
+      recordings.find(({ id }) => id === analysisRecordingId) ?? recordings[0];
+    const roles = new Map(
+      recorded.fitReview?.recordings.map(({ activityId, role }) => [
+        activityId,
+        role,
+      ]),
+    );
+    return (
+      <section
+        className="screen activity-history"
+        aria-labelledby="activity-analysis-heading"
+      >
+        <button
+          className="button"
+          onClick={() => {
+            setAnalysisOpen(false);
+            requestAnimationFrame(() => analysisTrigger.current?.focus());
+          }}
+        >
+          Back to History
+        </button>
+        <h2 id="activity-analysis-heading" ref={analysisHeading} tabIndex={-1}>
+          Activity Analysis
+        </h2>
+        <p>
+          {selected.title} ·{" "}
+          {formatDate(selected.version.assignedDate, { year: "numeric" })}
+        </p>
+        {recordings.length > 1 && (
+          <label className="header-select">
+            Confirmed recording
+            <select
+              value={currentRecording.id}
+              onChange={(event) =>
+                setAnalysisRecordingId(event.currentTarget.value)
+              }
+            >
+              {recordings.map(({ id }, index) => {
+                const role = roles.get(id);
+                return (
+                  <option key={id} value={id}>
+                    Recording {index + 1}
+                    {role ? " · " + role : ""}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
+        )}
+        <FitRecordedTimeline
+          key={currentRecording.id}
+          recording={currentRecording}
+          distanceUnit={data.settings.distanceUnit}
+          summary="Recorded activity details"
+          initiallyOpen
+          zoomOnLap
+        />
+      </section>
+    );
+  }
 
   function onBusyChange(value: boolean) {
     busy.current = value;
@@ -324,6 +407,35 @@ function ActivityHistory({
                 ? "Correct FIT feedback"
                 : "Correct manual run"}
             </button>
+          )}
+          {recordings.length > 0 && (
+            <button
+              ref={analysisTrigger}
+              className="button"
+              onClick={() => {
+                select(selected.id);
+                setAnalysisOpen(true);
+                requestAnimationFrame(() => analysisHeading.current?.focus());
+              }}
+            >
+              Full Analysis
+            </button>
+          )}
+          {recordings.length > 0 && (
+            <section aria-label="Recorded activity analysis">
+              {recordings.map((recording, index) => (
+                <FitRecordedTimeline
+                  key={recording.id}
+                  recording={recording}
+                  distanceUnit={data.settings.distanceUnit}
+                  summary={
+                    recordings.length === 1
+                      ? "Recorded activity details"
+                      : `Recorded activity details ${index + 1}`
+                  }
+                />
+              ))}
+            </section>
           )}
           {recorded.note && <p className="history-note">{recorded.note}</p>}
           {selected.versions.length > 1 && (

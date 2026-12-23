@@ -37,6 +37,7 @@ export function createFitFixture(input?: {
   durationSeconds?: number;
   elapsedDurationSeconds?: number;
   withPosition?: boolean;
+  pause?: { startElapsedSeconds: number; endElapsedSeconds: number };
   averageHr?: number;
 }): Uint8Array {
   const start = input?.start ?? new Date("2026-11-07T14:56:00.000Z");
@@ -65,6 +66,27 @@ export function createFitFixture(input?: {
     ],
     2,
   );
+  if (input?.pause) {
+    for (const [eventType, elapsed] of [
+      [4, input.pause.startElapsedSeconds],
+      [0, input.pause.endElapsedSeconds],
+    ]) {
+      encoder.writeMessage(
+        21,
+        [
+          u32(
+            253,
+            FitEncoder.toFitTimestamp(
+              new Date(start.getTime() + elapsed * 1000),
+            ),
+          ),
+          enumeration(0, 0),
+          enumeration(1, eventType),
+        ],
+        3,
+      );
+    }
+  }
   encoder.writeMessage(
     20,
     [

@@ -209,6 +209,16 @@ const sourceActivity = z
     durationSeconds: positive.optional(),
     elapsedDurationSeconds: positive.optional(),
     timerDurationSeconds: positive.optional(),
+    pauses: z
+      .array(
+        z
+          .object({
+            startElapsedSeconds: positive,
+            endElapsedSeconds: positive,
+          })
+          .strict(),
+      )
+      .optional(),
     averageHr: hr,
     totalAscentMeters: positive.optional(),
     recordCount: integer,
@@ -248,7 +258,24 @@ const sourceActivity = z
         .strict(),
     ),
   })
-  .strict();
+  .strict()
+  .refine(
+    ({ pauses, elapsedDurationSeconds }) =>
+      !pauses?.length ||
+      (elapsedDurationSeconds !== undefined &&
+        pauses.every(
+          (pause, index) =>
+            pause.endElapsedSeconds > pause.startElapsedSeconds &&
+            pause.endElapsedSeconds <= elapsedDurationSeconds &&
+            (index === 0 ||
+              pause.startElapsedSeconds >= pauses[index - 1].endElapsedSeconds),
+        )),
+    {
+      message:
+        "FIT timer pauses must be ordered and inside the elapsed recording.",
+      path: ["pauses"],
+    },
+  );
 const batch = z
   .object({
     id,

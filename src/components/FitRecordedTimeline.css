@@ -26,3 +26,56 @@
 .fit-lap-table .selected {
   background: var(--wash);
 }
+
+.fit-timeline-visuals:has(.fit-recorded-route) {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-3);
+}
+
+.fit-recorded-route {
+  margin: 0;
+  min-width: 0;
+}
+
+.fit-recorded-route canvas {
+  display: block;
+  width: 100%;
+  height: 220px;
+}
+
+@media (max-width: 850px) {
+  .fit-timeline-visuals:has(.fit-recorded-route) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.fit-sample-inspector label {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.fit-sample-inspector input {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.fit-sample-inspector p {
+  font-variant-numeric: tabular-nums;
+}
+
+.fit-recorded-timeline {
+  --fit-heart-rate: #e64940;
+  --fit-elevation: #159447;
+  --fit-cadence: #d88b16;
+  --fit-power: #8062bd;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .fit-recorded-timeline {
+    --fit-heart-rate: #f76b64;
+    --fit-elevation: #42ca83;
+    --fit-cadence: #ffb74a;
+    --fit-power: #b799ff;
+  }
+}

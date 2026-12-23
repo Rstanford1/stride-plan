@@ -9,30 +9,159 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { recordedFitTimeline } from "../domain/fit-recorded-timeline";
+import {
+  compactFitElapsed,
+  paceAverageWindowSeconds,
+  recordedFitTimeline,
+  recordedLapWindow,
+  trailingPaceAverage,
+} from "../domain/fit-recorded-timeline";
 import type { FitSourceActivity } from "../domain/types";
 import { formatDuration } from "../utils/format";
+import { FitRecordedRoute } from "./FitRecordedRoute";
 import "./FitRecordedTimeline.css";
 
 const timeText = (seconds?: number) =>
   seconds === undefined ? "Not recorded" : formatDuration(Math.round(seconds));
 
+const recordedOverlays = [
+  {
+    key: "heartRate",
+    label: "Heart rate",
+    unit: "bpm",
+    color: "var(--fit-heart-rate)",
+  },
+  {
+    key: "altitude",
+    label: "Elevation",
+    unit: "m",
+    color: "var(--fit-elevation)",
+  },
+  {
+    key: "cadence",
+    label: "Cadence",
+    unit: "rpm",
+    color: "var(--fit-cadence)",
+  },
+  { key: "power", label: "Power", unit: "W", color: "var(--fit-power)" },
+] as const;
+
 export function FitRecordedTimeline({
   recording,
   distanceUnit,
+  summary = "Review activity details",
+  initiallyOpen = false,
+  zoomOnLap = false,
 }: {
   recording: FitSourceActivity;
   distanceUnit: "mi" | "km";
+  summary?: string;
+  initiallyOpen?: boolean;
+  zoomOnLap?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const [selection, setSelection] = useState<string>();
+  const [sampleIndex, setSampleIndex] = useState(0);
+  const [overlayKey, setOverlayKey] = useState("");
+  const [compactPauses, setCompactPauses] = useState(false);
+  const [showPaceAverage, setShowPaceAverage] = useState(false);
   const { points, laps, unplacedSamples } = useMemo(
     () => recordedFitTimeline(recording, distanceUnit),
     [recording, distanceUnit],
   );
   const selected = laps.find(({ id }) => id === selection);
+  const chart = useMemo(() => {
+    if (!zoomOnLap || !selected || !points.length) return { points, offset: 0 };
+    const window = recordedLapWindow(
+      selected,
+      points[0].elapsed,
+      points[points.length - 1].elapsed,
+    );
+    if (!window) return { points, offset: 0 };
+    const first = points.findIndex(({ elapsed }) => elapsed >= window[0]);
+    const end = points.findIndex(({ elapsed }) => elapsed > window[1]);
+    const visible =
+      first < 0 ? [] : points.slice(first, end < 0 ? undefined : end);
+    return visible.length
+      ? { points: visible, offset: first, window }
+      : { points, offset: 0 };
+  }, [points, selected, zoomOnLap]);
+  const paceAverage = useMemo(
+    () =>
+      showPaceAverage
+        ? trailingPaceAverage(points, recording.pauses)
+        : undefined,
+    [points, recording.pauses, showPaceAverage],
+  );
+  const axisTime = useMemo(
+    () => (elapsed: number) =>
+      compactPauses && recording.pauses
+        ? compactFitElapsed(elapsed, recording.pauses)
+        : elapsed,
+    [compactPauses, recording.pauses],
+  );
+  const plot = useMemo(() => {
+    const pauses = recording.pauses ?? [];
+    let pauseIndex = 0;
+    return chart.points.flatMap((point, index) => {
+      const previous = chart.points[index - 1]?.elapsed;
+      const current = {
+        ...point,
+        axisElapsed: axisTime(point.elapsed),
+        sampleIndex: chart.offset + index,
+        averagePace: paceAverage?.[chart.offset + index] ?? null,
+      };
+      if (previous === undefined) return [current];
+      while (
+        pauses[pauseIndex] &&
+        pauses[pauseIndex].endElapsedSeconds <= previous
+      ) {
+        pauseIndex += 1;
+      }
+      const pause = pauses[pauseIndex];
+      if (!pause || pause.startElapsedSeconds >= point.elapsed)
+        return [current];
+      return [
+        {
+          axisElapsed: axisTime(pause.startElapsedSeconds),
+          pace: null,
+          averagePace: null,
+          heartRate: null,
+          altitude: null,
+          cadence: null,
+          power: null,
+          position: undefined,
+          sampleIndex: undefined,
+        },
+        current,
+      ];
+    });
+  }, [axisTime, chart, paceAverage, recording.pauses]);
+  const visibleSampleIndex = Math.min(
+    Math.max(sampleIndex - chart.offset, 0),
+    chart.points.length - 1,
+  );
+  const sample = chart.points[visibleSampleIndex];
+  const averageSample = paceAverage?.[chart.offset + visibleSampleIndex];
+  const hasRoute = points.some(({ position }) => position !== undefined);
   const hasPace = points.some(({ pace }) => pace !== null);
   const unit = "min/" + distanceUnit;
+
+  const availableOverlays = useMemo(
+    () =>
+      recordedOverlays.filter(({ key }) =>
+        points.some((point) => point[key] !== null),
+      ),
+    [points],
+  );
+  const overlay = availableOverlays.find(({ key }) => key === overlayKey);
+  const singleOverlayPoint = useMemo(
+    () =>
+      overlay &&
+      chart.points.filter((point) => point[overlay.key] !== null).length === 1,
+    [chart.points, overlay],
+  );
+  const overlayValue = sample && overlay ? sample[overlay.key] : null;
 
   function selectAt(elapsed: number) {
     const matches = laps.filter(
@@ -48,88 +177,301 @@ export function FitRecordedTimeline({
   return (
     <details
       className="fit-recorded-timeline full"
+      open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary>Review activity details</summary>
-      <h3>Recorded pace</h3>
-      {hasPace ? (
-        <>
-          <p>Elapsed time · Pace ({unit})</p>
-          {open && (
-            <div className="fit-pace-chart" aria-hidden="true">
-              <ResponsiveContainer width="100%" height={220}>
-                <LineChart
-                  data={points}
-                  onClick={({ activeLabel }) => {
-                    if (typeof activeLabel === "number") selectAt(activeLabel);
-                  }}
-                >
-                  <XAxis
-                    dataKey="elapsed"
-                    type="number"
-                    domain={["dataMin", "dataMax"]}
-                    tickFormatter={timeText}
-                  />
-                  <YAxis
-                    width={54}
-                    domain={["auto", "auto"]}
-                    tickFormatter={timeText}
-                  />
-                  <Tooltip
-                    formatter={(value) =>
-                      typeof value === "number"
-                        ? timeText(value) + "/" + distanceUnit
-                        : "Not recorded"
-                    }
-                    labelFormatter={timeText}
-                  />
-                  {laps.map(({ id, start }) =>
-                    start === undefined ? null : (
-                      <ReferenceLine
-                        key={id}
-                        x={start}
-                        stroke="var(--muted)"
-                        strokeDasharray="3 3"
-                      />
-                    ),
-                  )}
-                  {selected?.start !== undefined &&
-                    selected.end !== undefined && (
-                      <ReferenceArea
-                        x1={selected.start}
-                        x2={selected.end}
-                        fill="var(--accent)"
-                        fillOpacity={0.16}
-                      />
-                    )}
-                  {selected?.start !== undefined && (
-                    <ReferenceLine
-                      x={selected.start}
-                      stroke="var(--accent)"
-                      strokeWidth={2}
-                    />
-                  )}
-                  <Line
-                    type="linear"
-                    dataKey="pace"
-                    name="Pace"
-                    stroke="var(--accent)"
-                    strokeWidth={2}
-                    dot={points.length === 1}
-                    connectNulls={false}
-                    isAnimationActive={false}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
+      <summary>{summary}</summary>
+      <div className="fit-timeline-visuals">
+        <div className="fit-timeline-pace">
+          <h3>Recorded pace</h3>
+          {open && availableOverlays.length > 0 && (
+            <label className="header-select">
+              Metric overlay
+              <select
+                value={overlay?.key ?? ""}
+                onChange={(event) => setOverlayKey(event.currentTarget.value)}
+              >
+                <option value="">None</option>
+                {availableOverlays.map(({ key, label, unit }) => (
+                  <option key={key} value={key}>
+                    {label} ({unit})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {open && zoomOnLap && laps.some(({ end }) => end !== undefined) && (
+            <div className="button-row">
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => setSelection(undefined)}
+              >
+                Show full recording
+              </button>
+              {chart.window && (
+                <p>
+                  Zoomed to lap {selected?.number} · {timeText(chart.window[0])}{" "}
+                  to {timeText(chart.window[1])}
+                </p>
+              )}
             </div>
           )}
-          {unplacedSamples > 0 && (
-            <p>Some samples have missing or out-of-order elapsed time.</p>
+          {open && hasPace && (
+            <label className="inline-toggle">
+              <input
+                type="checkbox"
+                checked={showPaceAverage}
+                onChange={(event) =>
+                  setShowPaceAverage(event.currentTarget.checked)
+                }
+              />
+              Show {paceAverageWindowSeconds}-second pace average
+            </label>
           )}
-        </>
-      ) : (
-        <p>No pace samples have a usable elapsed time.</p>
-      )}
+          {open && sample && (
+            <div className="fit-sample-inspector">
+              <label>
+                Recorded sample
+                <input
+                  type="range"
+                  min={0}
+                  max={chart.points.length - 1}
+                  value={visibleSampleIndex}
+                  disabled={chart.points.length === 1}
+                  aria-valuetext={timeText(sample.elapsed)}
+                  onChange={(event) =>
+                    setSampleIndex(
+                      chart.offset + event.currentTarget.valueAsNumber,
+                    )
+                  }
+                />
+              </label>
+              <p>
+                Elapsed {timeText(sample.elapsed)} · Pace{" "}
+                {sample.pace === null
+                  ? "Not recorded"
+                  : timeText(sample.pace) + "/" + distanceUnit}
+                {showPaceAverage && (
+                  <>
+                    {" "}
+                    · {paceAverageWindowSeconds}-second average{" "}
+                    {averageSample == null
+                      ? "Unavailable"
+                      : timeText(averageSample) + "/" + distanceUnit}
+                  </>
+                )}
+                {overlay && (
+                  <>
+                    {" "}
+                    · {overlay.label}{" "}
+                    {overlayValue === null
+                      ? "Not recorded"
+                      : overlayValue + " " + overlay.unit}
+                  </>
+                )}
+              </p>
+            </div>
+          )}
+          {open && !!recording.pauses?.length && (
+            <label className="inline-toggle">
+              <input
+                type="checkbox"
+                checked={compactPauses}
+                onChange={(event) =>
+                  setCompactPauses(event.currentTarget.checked)
+                }
+              />
+              Compact pauses
+            </label>
+          )}
+          {open && !!recording.pauses?.length && (
+            <details>
+              <summary>
+                Recorded timer pauses ({recording.pauses.length})
+              </summary>
+              <ul>
+                {recording.pauses.map(
+                  ({ startElapsedSeconds, endElapsedSeconds }) => (
+                    <li key={startElapsedSeconds}>
+                      Elapsed {timeText(startElapsedSeconds)} to{" "}
+                      {timeText(endElapsedSeconds)}
+                    </li>
+                  ),
+                )}
+              </ul>
+            </details>
+          )}
+          {hasPace || overlay ? (
+            <>
+              <p>
+                {compactPauses
+                  ? "Elapsed time excluding recorded pauses"
+                  : "Elapsed time"}
+                {hasPace && <> · Pace ({unit}, faster = lower)</>}
+                {overlay && (
+                  <>
+                    {" "}
+                    · {overlay.label} ({overlay.unit}, right axis)
+                  </>
+                )}
+              </p>
+              {open && (
+                <div className="fit-pace-chart" aria-hidden="true">
+                  <ResponsiveContainer width="100%" height={220}>
+                    <LineChart
+                      data={plot}
+                      onMouseMove={({ activeTooltipIndex }) => {
+                        if (typeof activeTooltipIndex === "number") {
+                          const index = plot[activeTooltipIndex]?.sampleIndex;
+                          if (index !== undefined) setSampleIndex(index);
+                        }
+                      }}
+                      onClick={({ activeTooltipIndex }) => {
+                        const item =
+                          typeof activeTooltipIndex === "number"
+                            ? plot[activeTooltipIndex]
+                            : undefined;
+                        if (item?.sampleIndex !== undefined)
+                          selectAt(points[item.sampleIndex].elapsed);
+                      }}
+                    >
+                      <XAxis
+                        dataKey="axisElapsed"
+                        type="number"
+                        domain={
+                          chart.window
+                            ? [
+                                axisTime(chart.window[0]),
+                                axisTime(chart.window[1]),
+                              ]
+                            : ["dataMin", "dataMax"]
+                        }
+                        allowDataOverflow
+                        tickFormatter={timeText}
+                      />
+                      <YAxis
+                        hide={!hasPace}
+                        width={54}
+                        domain={["auto", "auto"]}
+                        tickFormatter={timeText}
+                      />
+                      {overlay && (
+                        <YAxis
+                          yAxisId="overlay"
+                          orientation="right"
+                          width={48}
+                          domain={["auto", "auto"]}
+                          unit={" " + overlay.unit}
+                        />
+                      )}
+                      <Tooltip content={() => null} cursor={false} />
+                      {!compactPauses &&
+                        recording.pauses?.map(
+                          ({ startElapsedSeconds, endElapsedSeconds }) => (
+                            <ReferenceArea
+                              key={startElapsedSeconds}
+                              className="fit-timer-pause"
+                              x1={startElapsedSeconds}
+                              x2={endElapsedSeconds}
+                              ifOverflow="hidden"
+                              fill="var(--muted)"
+                              fillOpacity={0.18}
+                              stroke="none"
+                            />
+                          ),
+                        )}
+                      {sample && (
+                        <ReferenceLine
+                          x={axisTime(sample.elapsed)}
+                          stroke="var(--ink)"
+                          strokeDasharray="4 3"
+                        />
+                      )}
+                      {laps.map(({ id, start }) =>
+                        start === undefined ? null : (
+                          <ReferenceLine
+                            key={id}
+                            x={axisTime(start)}
+                            stroke="var(--muted)"
+                            strokeDasharray="3 3"
+                          />
+                        ),
+                      )}
+                      {selected?.start !== undefined &&
+                        selected.end !== undefined && (
+                          <ReferenceArea
+                            x1={axisTime(selected.start)}
+                            x2={axisTime(selected.end)}
+                            fill="var(--accent)"
+                            fillOpacity={0.16}
+                          />
+                        )}
+                      {selected?.start !== undefined && (
+                        <ReferenceLine
+                          x={axisTime(selected.start)}
+                          stroke="var(--accent)"
+                          strokeWidth={2}
+                        />
+                      )}
+                      <Line
+                        type="linear"
+                        dataKey="pace"
+                        name="Pace"
+                        stroke="var(--accent)"
+                        strokeWidth={2}
+                        dot={singleOverlayPoint === true}
+                        connectNulls={false}
+                        isAnimationActive={false}
+                      />
+                      {showPaceAverage && (
+                        <Line
+                          className="fit-average-pace"
+                          dataKey="averagePace"
+                          name={
+                            paceAverageWindowSeconds + "-second pace average"
+                          }
+                          stroke="var(--ink)"
+                          strokeDasharray="5 3"
+                          strokeWidth={2}
+                          dot={chart.points.length <= 2}
+                          connectNulls={false}
+                          isAnimationActive={false}
+                        />
+                      )}
+                      {overlay && (
+                        <Line
+                          yAxisId="overlay"
+                          dataKey={overlay.key}
+                          name={overlay.label}
+                          stroke={overlay.color}
+                          strokeDasharray="5 3"
+                          strokeWidth={2}
+                          dot={chart.points.length <= 2}
+                          connectNulls={false}
+                          isAnimationActive={false}
+                        />
+                      )}
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+              {unplacedSamples > 0 && (
+                <p>Some samples have missing or out-of-order elapsed time.</p>
+              )}
+            </>
+          ) : (
+            <p>No pace samples have a usable elapsed time.</p>
+          )}
+        </div>
+        {open && hasRoute && (
+          <FitRecordedRoute
+            points={points}
+            lap={selected}
+            sampleElapsed={sample?.elapsed}
+          />
+        )}
+      </div>
       {laps.length === 0 ? (
         <p>No laps were recorded in this FIT file.</p>
       ) : (
