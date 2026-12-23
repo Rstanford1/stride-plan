@@ -7,7 +7,6 @@ import {
   Scatter,
   ScatterChart,
   ResponsiveContainer,
-  Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
@@ -91,26 +90,34 @@ export function TrendsScreen() {
           );
           return miles === null ? [] : [miles];
         });
+        const calendar = sourceWeeks.find(({ number }) => number === week);
+        const start =
+          calendar?.startDate ??
+          planSessions
+            .filter((session) => session.week === week)
+            .map((session) => session.scheduledDate)
+            .sort()[0];
         return {
+          future: start > today,
           ...calculateWeeklyMetrics(
             week,
             planSessions,
             data.activities,
             data.journals,
             data.logicalActivities,
-            sourceWeeks.find(({ number }) => number === week),
+            calendar,
           ),
           recordedLongRun: recordedLongRuns.length
             ? Math.max(...recordedLongRuns)
             : null,
         };
       });
-  }, [data, activePlan, planSessions]);
+  }, [data, activePlan, planSessions, today]);
   const chartData = weeklyMetrics.map((metrics) => ({
     week: `W${metrics.week}`,
     planned: metrics.corePlannedMiles,
     plannedRange: metrics.corePlannedRange,
-    actual: metrics.actualMiles,
+    actual: metrics.future && !metrics.actualMiles ? null : metrics.actualMiles,
     recordedLongRun: metrics.recordedLongRun,
     completion:
       metrics.coreCompletionRate === null
@@ -259,13 +266,17 @@ export function TrendsScreen() {
                     </tr>
                   </thead>
                   <tbody>
-                    {weeklyMetrics.map(({ week, runDays, recordedLongRun }) => (
-                      <tr key={week}>
-                        <th scope="row">{week}</th>
-                        <td>{runDays}</td>
-                        <td>{formatRecordedMiles(recordedLongRun)}</td>
-                      </tr>
-                    ))}
+                    {weeklyMetrics.map(
+                      ({ week, runDays, recordedLongRun, future }) => (
+                        <tr key={week}>
+                          <th scope="row">{week}</th>
+                          <td>
+                            {future && !runDays ? "Not yet started" : runDays}
+                          </td>
+                          <td>{formatRecordedMiles(recordedLongRun)}</td>
+                        </tr>
+                      ),
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -359,7 +370,7 @@ export function TrendsScreen() {
                 />
                 <XAxis dataKey="week" />
                 <YAxis />
-                <Tooltip />
+
                 <Legend />
                 <Bar
                   dataKey="planned"
@@ -392,7 +403,11 @@ export function TrendsScreen() {
                   <tr key={row.week}>
                     <td>{row.week}</td>
                     <td>{formatPlannedMiles(row.planned, row.plannedRange)}</td>
-                    <td>{formatMiles(row.actual)}</td>
+                    <td>
+                      {row.actual === null
+                        ? "Not yet started"
+                        : formatMiles(row.actual)}
+                    </td>
                     <td>{row.completion}</td>
                   </tr>
                 ))}

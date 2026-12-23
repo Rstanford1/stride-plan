@@ -185,3 +185,34 @@ test("Workout execution counts due scheduled workouts and keeps missing outcomes
     ).toHaveText(count);
   }
 });
+
+test("future mileage stays missing until the scheduled date", async ({
+  page,
+}) => {
+  const data = createInitialData();
+  const session = data.sessions[0];
+  data.sessions = [
+    {
+      ...session,
+      week: 1,
+      scheduledDate: "2026-11-16",
+      originalDate: "2026-11-16",
+    },
+  ];
+  data.activities = [];
+  data.journals = [];
+  await page.addInitScript(
+    (snapshot) => localStorage.setItem("stride-plan:data:v1", snapshot),
+    JSON.stringify(data),
+  );
+  for (const day of [15, 16]) {
+    await page.clock.setFixedTime(new Date(2026, 10, day, 12));
+    await page.goto("/");
+    await page.getByRole("button", { name: /^Analytics,/ }).click();
+    await page.getByText("View as table").first().click();
+    const row = page.getByRole("row", { name: /^W1/ }).last();
+    await expect(row.getByRole("cell").nth(2)).toHaveText(
+      day === 15 ? "Not yet started" : "0 mi",
+    );
+  }
+});
