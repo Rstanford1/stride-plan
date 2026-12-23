@@ -1,0 +1,26 @@
+.analytics-summary {
+  margin-block: var(--space-3);
+}
+
+.analytics-summary-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-3);
+  margin-block: var(--space-3);
+}
+
+.analytics-summary-metrics dt {
+  color: var(--muted);
+}
+
+.analytics-summary-metrics dd {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.analytics-scroll-table {
+  margin-block: var(--space-3);
+  overflow-x: auto;
+}

@@ -108,6 +108,31 @@ formatters. Existing repository guidance, browser tests, and the isolated
 installed Windows harness cover subsequent development. Evaluate feature-specific
 component and library needs when those features start.
 
+### Analytics Overview
+
+Resume `codex/analytics-overview`, based on `a6810c8`. Plan summary separates
+known recorded mileage from core completion and uses only actual plan weeks.
+Chromium verified a rest-only week without a fabricated completion percentage.
+Local `pnpm verify` passed. Recent Activity uses confirmed journal credits.
+Chromium verified that a corrected run appears once after restart. Recent
+Activity drill-down can reuse the Activity History route after PR #72 is
+integrated. Upcoming Context shows the next scheduled workouts by their current
+local schedule dates. Chromium verified moved, past, and rest-day cases.
+Weekly run details show recorded run days and the longest recorded long run,
+with missing distances left unavailable. Chromium covered both modules.
+RPE reads current confirmed feedback and falls back to unowned legacy journal
+entries. Chromium verified the corrected rating appears once. Overview and Training now have separate keyboard-accessible views. Training
+shows plan-week volume and recorded RPE. Chromium and local verification passed.
+Run-type Mix uses current explicit journal classifications and an unclassified
+row. Chromium verified a corrected run type counts once. Long-run progression plots recorded distances without
+substituting zero for missing distances. Chromium and local verification passed.
+Workout Execution reports the count of workouts scheduled through today and
+keeps absent outcomes separate from skips. Chromium and local verification
+passed. Training Paces shows original active-plan references, effective date,
+supplied ranges, and coach wording. Component verification exercised both
+supplied and missing ranges. Chromium verified the no-plan state. Versioned pace
+profiles and zone distribution remain separate from this read-only view.
+
 Synthetic Chromium previews at
 1366×768 cover the planned Today example and the Training schedule in both
 themes. The planned Today example fits that viewport. Complete the other
@@ -132,3 +157,11 @@ open.
 Keep this entry point on main and update the queue at meaningful coordination
 checkpoints. Keep exact task evidence with its draft or focused repository record.
 [Project Status](PROJECT_STATUS.md) retains the separate acceptance ledger.
+
+## Training view underline pilot
+
+Resume `codex/training-underline`, based on `a6810c8`. The Training view
+underline follows the selected button while the view and current-page state
+change immediately. Chromium verified rapid keyboard switching, focus, resize,
+and reduced motion. The Training browser tests and `pnpm verify` passed.
+Installed Windows DPI and owner visual review remain open.
