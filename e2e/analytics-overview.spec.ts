@@ -191,7 +191,13 @@ test("future mileage stays missing until the scheduled date", async ({
   page,
 }) => {
   const data = createInitialData();
-  const session = data.sessions[0];
+  const session = {
+    ...data.sessions[0],
+    kind: "easy" as const,
+    flexible: false,
+    plannedDistanceMiles: 5,
+    originalDistanceMiles: 5,
+  };
   data.sessions = [
     {
       ...session,
@@ -220,6 +226,12 @@ test("future mileage stays missing until the scheduled date", async ({
     await page.getByText("View as table").first().click();
     const picker = page.getByLabel("Inspect week");
     await expect(picker).toHaveValue("W1");
+    const chart = page.getByRole("group", { name: "Weekly mileage chart" });
+    await expect(chart.locator(".target")).toHaveCount(2);
+    await expect(chart.locator(".actual")).toHaveCount(day === 15 ? 0 : 1);
+    await chart.getByRole("button", { name: /W2 Upcoming/ }).click();
+    await expect(picker).toHaveValue("W2");
+    await picker.press("ArrowUp");
     await picker.press("ArrowDown");
     await expect(picker).toHaveValue("W2");
     await expect(

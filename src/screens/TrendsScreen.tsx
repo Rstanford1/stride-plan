@@ -3,7 +3,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Legend,
   Scatter,
   ScatterChart,
   ResponsiveContainer,
@@ -91,14 +90,13 @@ export function TrendsScreen() {
           return miles === null ? [] : [miles];
         });
         const calendar = sourceWeeks.find(({ number }) => number === week);
-        const start =
-          calendar?.startDate ??
-          planSessions
-            .filter((session) => session.week === week)
-            .map((session) => session.scheduledDate)
-            .sort()[0];
+        const dates = planSessions
+          .filter((session) => session.week === week)
+          .map((session) => session.scheduledDate)
+          .sort();
         return {
-          future: start > today,
+          future: (calendar?.startDate ?? dates[0]) > today,
+          end: calendar?.endDate ?? dates.at(-1),
           ...calculateWeeklyMetrics(
             week,
             planSessions,
@@ -115,6 +113,15 @@ export function TrendsScreen() {
   }, [data, activePlan, planSessions, today]);
   const chartData = weeklyMetrics.map((metrics) => ({
     week: `W${metrics.week}`,
+    state: metrics.future
+      ? "Upcoming"
+      : metrics.end && metrics.end < today
+        ? "Past"
+        : "In progress",
+    flexible: formatPlannedMiles(
+      metrics.flexiblePlannedMiles,
+      metrics.flexiblePlannedRange,
+    ),
     planned: metrics.corePlannedMiles,
     plannedRange: metrics.corePlannedRange,
     actual: metrics.future && !metrics.actualMiles ? null : metrics.actualMiles,
@@ -124,6 +131,11 @@ export function TrendsScreen() {
         ? "Not applicable"
         : `${metrics.coreCompleted} of ${metrics.coreTotal}`,
   }));
+  const peak = chartData.reduce(
+    (max, row) => Math.max(max, row.planned ?? 0, row.actual ?? 0),
+    1,
+  );
+  const height = (miles: number) => String((100 * miles) / peak) + "%";
   const [inspectedWeek, setInspectedWeek] = useState("");
   const defaultWeek =
     chartData.filter((_, index) => !weeklyMetrics[index].future).at(-1) ??
@@ -392,45 +404,93 @@ export function TrendsScreen() {
                 {inspected.actual === null
                   ? "Not yet started"
                   : formatMiles(inspected.actual)}
+                · {inspected.state} · Flexible {inspected.flexible}
+                {inspected.actual !== null &&
+                  inspected.planned !== null &&
+                  inspected.planned > 0 && (
+                    <>
+                      {" "}
+                      ·{" "}
+                      {Math.round((100 * inspected.actual) / inspected.planned)}
+                      % of core ·{" "}
+                      {formatMiles(
+                        Math.abs(inspected.planned - inspected.actual),
+                      )}{" "}
+                      {inspected.actual > inspected.planned
+                        ? "above"
+                        : inspected.state === "Past"
+                          ? "below plan"
+                          : "remaining"}
+                    </>
+                  )}
               </output>
             </div>
           )}
-          <div className="chart" aria-hidden="true">
-            <ResponsiveContainer width="100%" height={280}>
-              <BarChart
-                data={chartData}
-                onClick={({ activeTooltipIndex }) => {
-                  if (activeTooltipIndex != null) {
-                    const row = chartData[Number(activeTooltipIndex)];
-                    if (row) setInspectedWeek(row.week);
-                  }
-                }}
-                margin={{ top: 15, right: 10, left: -10, bottom: 0 }}
+          {chartData.length > 0 && (
+            <>
+              <p className="mileage-key">
+                <strong>Blue · Actual</strong> / Line · Core planned / Gray ·
+                Upcoming plan (mi)
+              </p>
+              <div
+                className="weekly-columns"
+                role="group"
+                aria-label="Weekly mileage chart"
               >
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  vertical={false}
-                  stroke="#dfe2dc"
-                />
-                <XAxis dataKey="week" />
-                <YAxis />
-
-                <Legend />
-                <Bar
-                  dataKey="planned"
-                  name="Core planned"
-                  fill="#c9cfca"
-                  radius={[3, 3, 0, 0]}
-                />
-                <Bar
-                  dataKey="actual"
-                  name="Actual"
-                  fill="#1f5a46"
-                  radius={[3, 3, 0, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+                {chartData.map((row) => {
+                  const label = row.state === "Past" ? row.actual : row.planned;
+                  return (
+                    <button
+                      type="button"
+                      key={row.week}
+                      aria-pressed={row === inspected}
+                      aria-label={
+                        row.week +
+                        " " +
+                        row.state +
+                        ", core planned " +
+                        formatPlannedMiles(row.planned, row.plannedRange) +
+                        ", actual " +
+                        (row.actual === null
+                          ? "unavailable"
+                          : formatMiles(row.actual))
+                      }
+                      onClick={() => setInspectedWeek(row.week)}
+                    >
+                      <span className="weekly-track">
+                        {row.planned !== null && row.state !== "Past" && (
+                          <span
+                            className={
+                              row.state === "Upcoming" ? "upcoming" : "current"
+                            }
+                            style={{ height: height(row.planned) }}
+                          />
+                        )}
+                        {row.actual !== null && (
+                          <span
+                            className="actual"
+                            style={{ height: height(row.actual) }}
+                          />
+                        )}
+                        {row.planned !== null && row.planned > 0 && (
+                          <span
+                            className="target"
+                            style={{ bottom: height(row.planned) }}
+                          />
+                        )}
+                      </span>
+                      {row.week}
+                      <span
+                        className={row.state === "Past" ? "recorded-value" : ""}
+                      >
+                        {label === null ? "—" : formatMiles(label)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
           <details className="table-alternative">
             <summary>View as table</summary>
             <table className="data-table">
