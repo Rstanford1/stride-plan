@@ -124,6 +124,12 @@ export function TrendsScreen() {
         ? "Not applicable"
         : `${metrics.coreCompleted} of ${metrics.coreTotal}`,
   }));
+  const [inspectedWeek, setInspectedWeek] = useState("");
+  const defaultWeek =
+    chartData.filter((_, index) => !weeklyMetrics[index].future).at(-1) ??
+    chartData[0];
+  const inspected =
+    chartData.find((row) => row.week === inspectedWeek) ?? defaultWeek;
   const summary = weeklyMetrics.reduce(
     (total, week) => ({
       miles: total.miles + week.actualMiles,
@@ -357,10 +363,48 @@ export function TrendsScreen() {
               ? "Planned and actual mileage"
               : "Volume over time"}
           </h2>
+          {inspected && (
+            <div className="mileage-inspection">
+              <label>
+                Inspect week{" "}
+                <select
+                  value={inspected.week}
+                  onChange={(event) =>
+                    setInspectedWeek(event.currentTarget.value)
+                  }
+                >
+                  {chartData.map((row) => (
+                    <option key={row.week}>{row.week}</option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => setInspectedWeek("")}
+              >
+                Reset week
+              </button>
+              <output aria-label="Weekly mileage">
+                Core planned{" "}
+                {formatPlannedMiles(inspected.planned, inspected.plannedRange)}{" "}
+                · Actual{" "}
+                {inspected.actual === null
+                  ? "Not yet started"
+                  : formatMiles(inspected.actual)}
+              </output>
+            </div>
+          )}
           <div className="chart" aria-hidden="true">
             <ResponsiveContainer width="100%" height={280}>
               <BarChart
                 data={chartData}
+                onClick={({ activeTooltipIndex }) => {
+                  if (activeTooltipIndex != null) {
+                    const row = chartData[Number(activeTooltipIndex)];
+                    if (row) setInspectedWeek(row.week);
+                  }
+                }}
                 margin={{ top: 15, right: 10, left: -10, bottom: 0 }}
               >
                 <CartesianGrid

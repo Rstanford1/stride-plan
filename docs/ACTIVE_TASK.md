@@ -110,7 +110,7 @@ component and library needs when those features start.
 
 ### Analytics Overview
 
-Visual handoff section 6 requires missing future actuals. On codex/analytics-future, four Chromium tests passed including the date boundary for weekly mileage. Next add fixed keyboard inspection without changing the schedule selection.
+Visual handoff Weekly mileage requires missing future actuals. On codex/analytics-future, four Chromium tests passed including the date boundary for weekly mileage. TypeScript and four Chromium tests passed with fixed inspection, keyboard week selection and reset. Next implement planned crossbars and week states.
 
 Resume `codex/analytics-overview`, based on `a6810c8`. Plan summary separates
 known recorded mileage from core completion and uses only actual plan weeks.

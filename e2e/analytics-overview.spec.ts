@@ -15,6 +15,7 @@ test("Analytics separates known mileage from core completion and omits unschedul
   await page.goto("/");
   await page.getByRole("button", { name: /^Analytics,/ }).click();
 
+  await expect(page.getByLabel("Inspect week")).toHaveValue("W3");
   const summary = page.getByRole("region", { name: "Plan summary" });
   await expect(summary.getByText("Known recorded mileage")).toBeVisible();
   await expect(summary.getByText("Not applicable")).toBeVisible();
@@ -198,6 +199,13 @@ test("future mileage stays missing until the scheduled date", async ({
       scheduledDate: "2026-11-16",
       originalDate: "2026-11-16",
     },
+    {
+      ...session,
+      id: "second-week",
+      week: 2,
+      scheduledDate: "2026-11-23",
+      originalDate: "2026-11-23",
+    },
   ];
   data.activities = [];
   data.journals = [];
@@ -210,6 +218,15 @@ test("future mileage stays missing until the scheduled date", async ({
     await page.goto("/");
     await page.getByRole("button", { name: /^Analytics,/ }).click();
     await page.getByText("View as table").first().click();
+    const picker = page.getByLabel("Inspect week");
+    await expect(picker).toHaveValue("W1");
+    await picker.press("ArrowDown");
+    await expect(picker).toHaveValue("W2");
+    await expect(
+      page.getByLabel("Weekly mileage", { exact: true }),
+    ).toContainText("Actual Not yet started");
+    await page.getByRole("button", { name: "Reset week" }).press("Enter");
+    await expect(picker).toHaveValue("W1");
     const row = page.getByRole("row", { name: /^W1/ }).last();
     await expect(row.getByRole("cell").nth(2)).toHaveText(
       day === 15 ? "Not yet started" : "0 mi",

@@ -24,3 +24,15 @@
   margin-block: var(--space-3);
   overflow-x: auto;
 }
+
+.mileage-inspection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.mileage-inspection output {
+  font-variant-numeric: tabular-nums;
+  min-block-size: 2lh;
+  flex: 1 1 18rem;
+}
