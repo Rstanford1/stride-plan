@@ -121,8 +121,11 @@ New FIT imports retain complete source timer pauses bounded by the recording.
 The timeline shades those intervals and exposes exact elapsed bounds. Synthetic
 FIT import and snapshot recovery preserved the pause. Chromium and repository
 verification passed. Older snapshots without timer evidence remain readable.
-Next add optional compact pauses while retaining source elapsed time in the
-inspector. Installed Windows pause evidence remains open.
+Compact pauses is opt-in and changes only the chart axis. The inspector and
+pause list retain source elapsed time. Unit tests and Chromium verified the
+mapping, unchanged source readout, and reset. Installed Windows pause
+evidence remains open. Next add an optional, explicitly labeled pace smoothing
+overlay that keeps raw pace available and respects gaps.
 
 The [Visual Design Standard](design/visual-handoff/STRIDE_PLAN_VISUAL_SPEC.md)
 governs appearance. [Product design](../DESIGN.md) governs behavior. V0 found

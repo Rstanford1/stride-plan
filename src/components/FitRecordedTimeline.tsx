@@ -10,6 +10,7 @@ import {
   YAxis,
 } from "recharts";
 import {
+  compactFitElapsed,
   recordedFitTimeline,
   recordedLapWindow,
 } from "../domain/fit-recorded-timeline";
@@ -60,6 +61,7 @@ export function FitRecordedTimeline({
   const [selection, setSelection] = useState<string>();
   const [sampleIndex, setSampleIndex] = useState(0);
   const [overlayKey, setOverlayKey] = useState("");
+  const [compactPauses, setCompactPauses] = useState(false);
   const { points, laps, unplacedSamples } = useMemo(
     () => recordedFitTimeline(recording, distanceUnit),
     [recording, distanceUnit],
@@ -81,12 +83,23 @@ export function FitRecordedTimeline({
       ? { points: visible, offset: first, window }
       : { points, offset: 0 };
   }, [points, selected, zoomOnLap]);
+  const axisTime = useMemo(
+    () => (elapsed: number) =>
+      compactPauses && recording.pauses
+        ? compactFitElapsed(elapsed, recording.pauses)
+        : elapsed,
+    [compactPauses, recording.pauses],
+  );
   const plot = useMemo(() => {
     const pauses = recording.pauses ?? [];
     let pauseIndex = 0;
     return chart.points.flatMap((point, index) => {
       const previous = chart.points[index - 1]?.elapsed;
-      const current = { ...point, sampleIndex: chart.offset + index };
+      const current = {
+        ...point,
+        axisElapsed: axisTime(point.elapsed),
+        sampleIndex: chart.offset + index,
+      };
       if (previous === undefined) return [current];
       while (
         pauses[pauseIndex] &&
@@ -99,10 +112,7 @@ export function FitRecordedTimeline({
         return [current];
       return [
         {
-          elapsed:
-            (Math.max(previous, pause.startElapsedSeconds) +
-              Math.min(point.elapsed, pause.endElapsedSeconds)) /
-            2,
+          axisElapsed: axisTime(pause.startElapsedSeconds),
           pace: null,
           heartRate: null,
           altitude: null,
@@ -114,7 +124,7 @@ export function FitRecordedTimeline({
         current,
       ];
     });
-  }, [chart, recording.pauses]);
+  }, [axisTime, chart, recording.pauses]);
   const visibleSampleIndex = Math.min(
     Math.max(sampleIndex - chart.offset, 0),
     chart.points.length - 1,
@@ -230,6 +240,18 @@ export function FitRecordedTimeline({
             </div>
           )}
           {open && !!recording.pauses?.length && (
+            <label className="inline-toggle">
+              <input
+                type="checkbox"
+                checked={compactPauses}
+                onChange={(event) =>
+                  setCompactPauses(event.currentTarget.checked)
+                }
+              />
+              Compact pauses
+            </label>
+          )}
+          {open && !!recording.pauses?.length && (
             <details>
               <summary>
                 Recorded timer pauses ({recording.pauses.length})
@@ -249,7 +271,9 @@ export function FitRecordedTimeline({
           {hasPace || overlay ? (
             <>
               <p>
-                Elapsed time
+                {compactPauses
+                  ? "Elapsed time excluding recorded pauses"
+                  : "Elapsed time"}
                 {hasPace && <> · Pace ({unit}, faster = lower)</>}
                 {overlay && (
                   <>
@@ -269,15 +293,26 @@ export function FitRecordedTimeline({
                           if (index !== undefined) setSampleIndex(index);
                         }
                       }}
-                      onClick={({ activeLabel }) => {
-                        if (typeof activeLabel === "number")
-                          selectAt(activeLabel);
+                      onClick={({ activeTooltipIndex }) => {
+                        const item =
+                          typeof activeTooltipIndex === "number"
+                            ? plot[activeTooltipIndex]
+                            : undefined;
+                        if (item?.sampleIndex !== undefined)
+                          selectAt(points[item.sampleIndex].elapsed);
                       }}
                     >
                       <XAxis
-                        dataKey="elapsed"
+                        dataKey="axisElapsed"
                         type="number"
-                        domain={chart.window ?? ["dataMin", "dataMax"]}
+                        domain={
+                          chart.window
+                            ? [
+                                axisTime(chart.window[0]),
+                                axisTime(chart.window[1]),
+                              ]
+                            : ["dataMin", "dataMax"]
+                        }
                         allowDataOverflow
                         tickFormatter={timeText}
                       />
@@ -297,23 +332,24 @@ export function FitRecordedTimeline({
                         />
                       )}
                       <Tooltip content={() => null} cursor={false} />
-                      {recording.pauses?.map(
-                        ({ startElapsedSeconds, endElapsedSeconds }) => (
-                          <ReferenceArea
-                            key={startElapsedSeconds}
-                            className="fit-timer-pause"
-                            x1={startElapsedSeconds}
-                            x2={endElapsedSeconds}
-                            ifOverflow="hidden"
-                            fill="var(--muted)"
-                            fillOpacity={0.18}
-                            stroke="none"
-                          />
-                        ),
-                      )}
+                      {!compactPauses &&
+                        recording.pauses?.map(
+                          ({ startElapsedSeconds, endElapsedSeconds }) => (
+                            <ReferenceArea
+                              key={startElapsedSeconds}
+                              className="fit-timer-pause"
+                              x1={startElapsedSeconds}
+                              x2={endElapsedSeconds}
+                              ifOverflow="hidden"
+                              fill="var(--muted)"
+                              fillOpacity={0.18}
+                              stroke="none"
+                            />
+                          ),
+                        )}
                       {sample && (
                         <ReferenceLine
-                          x={sample.elapsed}
+                          x={axisTime(sample.elapsed)}
                           stroke="var(--ink)"
                           strokeDasharray="4 3"
                         />
@@ -322,7 +358,7 @@ export function FitRecordedTimeline({
                         start === undefined ? null : (
                           <ReferenceLine
                             key={id}
-                            x={start}
+                            x={axisTime(start)}
                             stroke="var(--muted)"
                             strokeDasharray="3 3"
                           />
@@ -331,15 +367,15 @@ export function FitRecordedTimeline({
                       {selected?.start !== undefined &&
                         selected.end !== undefined && (
                           <ReferenceArea
-                            x1={selected.start}
-                            x2={selected.end}
+                            x1={axisTime(selected.start)}
+                            x2={axisTime(selected.end)}
                             fill="var(--accent)"
                             fillOpacity={0.16}
                           />
                         )}
                       {selected?.start !== undefined && (
                         <ReferenceLine
-                          x={selected.start}
+                          x={axisTime(selected.start)}
                           stroke="var(--accent)"
                           strokeWidth={2}
                         />

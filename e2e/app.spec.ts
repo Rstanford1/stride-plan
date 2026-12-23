@@ -1180,6 +1180,19 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   await analysis.getByText("Recorded timer pauses (1)").press("Enter");
   await expect(analysis.getByText("Elapsed 10:00 to 12:00")).toBeVisible();
   await expect(analysis.locator(".fit-timer-pause")).toBeVisible();
+  const compact = analysis.getByRole("checkbox", { name: "Compact pauses" });
+  await expect(compact).not.toBeChecked();
+  await compact.check();
+  await expect(
+    analysis.getByText(/^Elapsed time excluding recorded pauses/),
+  ).toBeVisible();
+  await expect(analysis.locator(".fit-timer-pause")).toHaveCount(0);
+  await expect(
+    analysis.getByText("Elapsed 30:00 · Pace 8:23/mi"),
+  ).toBeVisible();
+  await expect(analysis.getByText("Elapsed 10:00 to 12:00")).toBeVisible();
+  await compact.uncheck();
+  await expect(analysis.locator(".fit-timer-pause")).toBeVisible();
   const openAnalysis = page.getByRole("button", { name: "Full Analysis" });
   await openAnalysis.press("Enter");
   const workspace = page.getByRole("region", {

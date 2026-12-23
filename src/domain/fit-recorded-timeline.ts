@@ -1,4 +1,4 @@
-import type { FitSourceActivity } from "./types";
+import type { FitSourceActivity, FitTimerPause } from "./types";
 
 function recordedMetric(value: number | undefined) {
   return value !== undefined && Number.isFinite(value) ? value : null;
@@ -95,4 +95,17 @@ export function recordedLapWindow(
   const lower = Math.max(elapsedStart, start - context);
   const upper = Math.min(elapsedEnd, end + context);
   return lower < upper ? [lower, upper] : undefined;
+}
+
+/** Compress only verified timer pauses; the input remains source elapsed time. */
+export function compactFitElapsed(
+  elapsed: number,
+  pauses: readonly FitTimerPause[],
+): number {
+  let removed = 0;
+  for (const { startElapsedSeconds, endElapsedSeconds } of pauses) {
+    if (elapsed <= startElapsedSeconds) break;
+    removed += Math.min(elapsed, endElapsedSeconds) - startElapsedSeconds;
+  }
+  return elapsed - removed;
 }

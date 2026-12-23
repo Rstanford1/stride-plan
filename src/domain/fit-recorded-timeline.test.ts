@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+  compactFitElapsed,
   recordedFitTimeline,
   recordedLapWindow,
 } from "./fit-recorded-timeline";
@@ -102,4 +103,17 @@ it("keeps nearby elapsed context and clips the lap window to the source", () => 
   expect(recordedLapWindow({ start: 0, end: 100 }, 0, 105)).toEqual([0, 105]);
   expect(recordedLapWindow({ start: 100 }, 0, 250)).toBeUndefined();
   expect(recordedLapWindow({ start: 300, end: 400 }, 0, 250)).toBeUndefined();
+});
+
+it("compresses only recorded pause time, including positions inside a pause", () => {
+  const pauses = [
+    { startElapsedSeconds: 60, endElapsedSeconds: 90 },
+    { startElapsedSeconds: 150, endElapsedSeconds: 180 },
+  ];
+  expect(
+    [0, 60, 75, 90, 120, 150, 165, 180, 220].map((time) =>
+      compactFitElapsed(time, pauses),
+    ),
+  ).toEqual([0, 60, 60, 60, 90, 120, 120, 120, 160]);
+  expect(compactFitElapsed(220, [])).toBe(220);
 });
