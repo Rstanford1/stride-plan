@@ -109,6 +109,18 @@ it("acknowledges, retries and corrects a manual run through real SQLite storage"
     updatedAt: "2026-11-17T12:01:00Z",
   };
   await save(corrected);
+  const details = {
+    name: "Tempo",
+    brand: "Example",
+    model: "Fast",
+    category: "Workout Shoe",
+    goalMiles: 300,
+    retired: true,
+  };
+  act(() => app.updateShoe(workout.id, details));
+  await waitFor(() =>
+    expect(JSON.parse(f.stored()).shoes[1]).toMatchObject(details),
+  );
   mounted.unmount();
 
   const reopened = new DatabaseSync(f.path, { readOnly: true });
@@ -117,6 +129,7 @@ it("acknowledges, retries and corrects a manual run through real SQLite storage"
       reopened.prepare("SELECT payload FROM app_state WHERE id=1").get()
         .payload,
     );
+    expect(persisted.shoes[1]).toMatchObject({ ...details, id: workout.id });
     expect(persisted.journals).toEqual([corrected]);
     expect(miles(persisted)).toEqual([0, 4.5]);
     expect(persisted.sessions[0]).toMatchObject({

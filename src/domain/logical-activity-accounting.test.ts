@@ -149,6 +149,8 @@ it("adds new shoe credits once and refuses to guess historic attribution", () =>
   const projected = projectShoeMileage(data);
   expect(projected.totals.get("shoe")).toBe(100);
   expect(projected.unresolved).toEqual(["run-one"]);
+  expect(projected.remainingBaseline.get("shoe")).toBe(100);
+  expect(projected.contributions).toEqual([]);
 });
 it("applies explicit historical shoe attribution and later corrections as a single credit", () => {
   const data = createInitialData();
@@ -206,7 +208,18 @@ it("applies explicit historical shoe attribution and later corrections as a sing
     "2026-11-25T12:00:00Z",
   );
   data.logicalActivities = corrected.state;
-  expect(projectShoeMileage(data).totals.get("shoe")).toBe(102);
+  const ledger = projectShoeMileage(data);
+  expect(ledger.totals.get("shoe")).toBe(102);
+  expect(ledger.remainingBaseline.get("shoe")).toBe(96);
+  expect(ledger.contributions).toEqual([
+    {
+      activityId: "run-one",
+      assignedDate: input.assignedDate,
+      plannedSessionId: input.plannedSessionId,
+      shoeId: "shoe",
+      distanceMiles: 6,
+    },
+  ]);
   expect(data.journals[0]).toEqual(old);
 });
 it("credits a confirmed manual source once even when its legacy journal remains present", () => {

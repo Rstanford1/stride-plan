@@ -192,7 +192,20 @@ export type TimeEntryMode = "duration" | "pace";
 export type PaceUnit = "min-mi" | "min-km";
 export type SleepEntryMode = "subjective" | "garmin";
 
+export const shoeCategories = [
+  "Daily Trainer",
+  "Workout Shoe",
+  "Racing Shoe",
+  "Track Spikes",
+  "XC Spikes",
+  "Trail Shoe",
+  "Other",
+] as const;
 export interface Shoe {
+  brand?: string;
+  model?: string;
+  category?: (typeof shoeCategories)[number];
+  goalMiles?: number;
   id: string;
   name: string;
   mileageMiles: number;

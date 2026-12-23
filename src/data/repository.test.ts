@@ -19,9 +19,21 @@ describe("browser persistence", () => {
     };
     const first = new BrowserRepository(storage);
     const data = await first.load();
+    data.shoes.push({
+      id: "extra",
+      name: "Mud",
+      brand: "Example",
+      model: "Hill",
+      category: "Trail Shoe",
+      goalMiles: 400,
+      retired: true,
+      isDefault: false,
+      mileageMiles: 15,
+    });
     data.settings.easyHrHigh = 160;
     await first.save(data);
     const second = new BrowserRepository(storage);
+    expect((await second.load()).shoes).toEqual(data.shoes);
     expect((await second.load()).settings.easyHrHigh).toBe(160);
   });
 
