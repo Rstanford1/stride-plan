@@ -553,6 +553,15 @@ test("logs an unplanned run on a Rest day without changing the plan", async ({
   await expect(
     page.getByRole("button", { name: /Workout shoe/ }),
   ).toContainText("3.8 mi");
+  await expect(
+    page.getByText("No confirmed activity allocations for this shoe."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Workout shoe/ }).press("Enter");
+  const ledger = page.getByRole("region", {
+    name: "Confirmed mileage allocations",
+  });
+  await expect(ledger.getByRole("row")).toHaveCount(2);
+  await expect(ledger.getByRole("cell", { name: "3.75 mi" })).toBeVisible();
 });
 
 test("confirms, retries and corrects one manual run without double-crediting shoes", async ({

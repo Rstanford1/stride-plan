@@ -1,8 +1,9 @@
 import { Footprints } from "lucide-react";
 import { useState } from "react";
 import { useAppData } from "../data/app-context";
-import { formatMiles } from "../utils/format";
+import { formatDate, formatMiles, formatRecordedMiles } from "../utils/format";
 import { projectShoeMileage } from "../domain/logical-activity-accounting";
+import "./ShoesScreen.css";
 
 export function ShoesScreen() {
   const { data } = useAppData();
@@ -16,6 +17,11 @@ export function ShoesScreen() {
     .sort((a, b) => Number(!!a.retired) - Number(!!b.retired));
   const selected = shoes.find((shoe) => shoe.id === selectedId) ?? shoes[0];
   const activeCount = shoes.filter((shoe) => !shoe.retired).length;
+
+  const titles = new Map(data.sessions.map(({ id, title }) => [id, title]));
+  const contributions = projected.contributions
+    .filter(({ shoeId }) => shoeId === selected?.id)
+    .sort((left, right) => right.assignedDate.localeCompare(left.assignedDate));
 
   return (
     <div className="screen shoes-screen">
@@ -84,6 +90,56 @@ export function ShoesScreen() {
               <span>Total recorded mileage</span>
               <strong>{formatMiles(selected.mileageMiles)}</strong>
             </div>
+            <h3>Mileage ledger</h3>
+            <p>
+              Historical balance ·{" "}
+              {formatRecordedMiles(
+                projected.remainingBaseline.get(selected.id),
+              )}
+            </p>
+            {contributions.length === 0 ? (
+              <p>No confirmed activity allocations for this shoe.</p>
+            ) : (
+              <div
+                className="shoe-ledger-table"
+                role="region"
+                aria-label="Confirmed mileage allocations"
+                tabIndex={0}
+              >
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Training date</th>
+                      <th scope="col">Activity</th>
+                      <th scope="col">Credited distance</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {contributions.map(
+                      ({
+                        activityId,
+                        assignedDate,
+                        plannedSessionId,
+                        distanceMiles,
+                      }) => (
+                        <tr key={activityId}>
+                          <td>
+                            <time dateTime={assignedDate}>
+                              {formatDate(assignedDate, { year: "numeric" })}
+                            </time>
+                          </td>
+                          <th scope="row">
+                            {titles.get(plannedSessionId ?? "") ??
+                              "Recorded run"}
+                          </th>
+                          <td>{formatRecordedMiles(distanceMiles)}</td>
+                        </tr>
+                      ),
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
         </div>
       )}

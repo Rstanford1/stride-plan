@@ -1,0 +1,4 @@
+.shoe-ledger-table {
+  overflow-x: auto;
+  margin-block: var(--space-3);
+}

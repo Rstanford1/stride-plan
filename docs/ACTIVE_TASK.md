@@ -114,6 +114,15 @@ themes. The planned Today example fits that viewport. Complete the other
 Today fixtures, owner review, and installed Windows theme and scaling checks
 with the corresponding feature milestones.
 
+### Shoe mileage history
+
+Resume `codex/shoe-history`. The selected shoe shows its remaining historical
+balance and current confirmed allocations from the same projection as its
+total. Tests covered legacy deductions and unresolved attribution. Chromium
+verified that correcting a run moves its single allocation to the selected
+shoe. Local `pnpm verify` passed all 496 tests and the production build.
+Next add approved shoe metadata and lifecycle controls.
+
 Use the [installed Windows procedure](D3_I09_PACKAGED_ACCEPTANCE.md) for critical
 native workflows where build and browser checks cannot establish the result.
 The isolated instrumented package verified confirmation, correction, restart
