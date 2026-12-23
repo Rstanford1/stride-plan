@@ -117,9 +117,12 @@ directly when a linked recording is available. Chromium passed the Today entry
 point, and unit tests covered presence and absence of linked FIT evidence.
 Full Analysis zooms to timestamped laps with adjacent elapsed context and offers
 a full-recording reset. The elapsed calculation and Chromium interaction passed.
-Next verify missing samples and recorded pause boundaries before adding pause
-presentation. Continue independent Analytics where the approved data is ready.
-Logical repetition editing remains a later slice.
+New FIT imports retain complete source timer pauses bounded by the recording.
+The timeline shades those intervals and exposes exact elapsed bounds. Synthetic
+FIT import and snapshot recovery preserved the pause. Chromium and repository
+verification passed. Older snapshots without timer evidence remain readable.
+Next add optional compact pauses while retaining source elapsed time in the
+inspector. Installed Windows pause evidence remains open.
 
 The [Visual Design Standard](design/visual-handoff/STRIDE_PLAN_VISUAL_SPEC.md)
 governs appearance. [Product design](../DESIGN.md) governs behavior. V0 found

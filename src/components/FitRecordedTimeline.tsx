@@ -81,6 +81,40 @@ export function FitRecordedTimeline({
       ? { points: visible, offset: first, window }
       : { points, offset: 0 };
   }, [points, selected, zoomOnLap]);
+  const plot = useMemo(() => {
+    const pauses = recording.pauses ?? [];
+    let pauseIndex = 0;
+    return chart.points.flatMap((point, index) => {
+      const previous = chart.points[index - 1]?.elapsed;
+      const current = { ...point, sampleIndex: chart.offset + index };
+      if (previous === undefined) return [current];
+      while (
+        pauses[pauseIndex] &&
+        pauses[pauseIndex].endElapsedSeconds <= previous
+      ) {
+        pauseIndex += 1;
+      }
+      const pause = pauses[pauseIndex];
+      if (!pause || pause.startElapsedSeconds >= point.elapsed)
+        return [current];
+      return [
+        {
+          elapsed:
+            (Math.max(previous, pause.startElapsedSeconds) +
+              Math.min(point.elapsed, pause.endElapsedSeconds)) /
+            2,
+          pace: null,
+          heartRate: null,
+          altitude: null,
+          cadence: null,
+          power: null,
+          position: undefined,
+          sampleIndex: undefined,
+        },
+        current,
+      ];
+    });
+  }, [chart, recording.pauses]);
   const visibleSampleIndex = Math.min(
     Math.max(sampleIndex - chart.offset, 0),
     chart.points.length - 1,
@@ -195,6 +229,23 @@ export function FitRecordedTimeline({
               </p>
             </div>
           )}
+          {open && !!recording.pauses?.length && (
+            <details>
+              <summary>
+                Recorded timer pauses ({recording.pauses.length})
+              </summary>
+              <ul>
+                {recording.pauses.map(
+                  ({ startElapsedSeconds, endElapsedSeconds }) => (
+                    <li key={startElapsedSeconds}>
+                      Elapsed {timeText(startElapsedSeconds)} to{" "}
+                      {timeText(endElapsedSeconds)}
+                    </li>
+                  ),
+                )}
+              </ul>
+            </details>
+          )}
           {hasPace || overlay ? (
             <>
               <p>
@@ -211,10 +262,11 @@ export function FitRecordedTimeline({
                 <div className="fit-pace-chart" aria-hidden="true">
                   <ResponsiveContainer width="100%" height={220}>
                     <LineChart
-                      data={chart.points}
+                      data={plot}
                       onMouseMove={({ activeTooltipIndex }) => {
                         if (typeof activeTooltipIndex === "number") {
-                          setSampleIndex(chart.offset + activeTooltipIndex);
+                          const index = plot[activeTooltipIndex]?.sampleIndex;
+                          if (index !== undefined) setSampleIndex(index);
                         }
                       }}
                       onClick={({ activeLabel }) => {
@@ -245,6 +297,20 @@ export function FitRecordedTimeline({
                         />
                       )}
                       <Tooltip content={() => null} cursor={false} />
+                      {recording.pauses?.map(
+                        ({ startElapsedSeconds, endElapsedSeconds }) => (
+                          <ReferenceArea
+                            key={startElapsedSeconds}
+                            className="fit-timer-pause"
+                            x1={startElapsedSeconds}
+                            x2={endElapsedSeconds}
+                            ifOverflow="hidden"
+                            fill="var(--muted)"
+                            fillOpacity={0.18}
+                            stroke="none"
+                          />
+                        ),
+                      )}
                       {sample && (
                         <ReferenceLine
                           x={sample.elapsed}

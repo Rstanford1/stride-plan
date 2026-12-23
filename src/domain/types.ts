@@ -144,6 +144,11 @@ export interface FitSourceSample {
   powerWatts?: number;
 }
 
+export interface FitTimerPause {
+  startElapsedSeconds: number;
+  endElapsedSeconds: number;
+}
+
 export interface FitSourceActivity {
   id: string;
   sourceId: string;
@@ -156,6 +161,7 @@ export interface FitSourceActivity {
   durationSeconds?: number;
   elapsedDurationSeconds?: number;
   timerDurationSeconds?: number;
+  pauses?: FitTimerPause[];
   averageHr?: number;
   totalAscentMeters?: number;
   recordCount: number;

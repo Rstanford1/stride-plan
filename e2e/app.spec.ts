@@ -1008,14 +1008,15 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
       distanceMeters: 8046.72,
       durationSeconds: 2400,
       elapsedDurationSeconds: 2400,
+      pauses: [{ startElapsedSeconds: 600, endElapsedSeconds: 720 }],
       recordCount: 2,
       laps: [
         {
           id: "synthetic-lap",
           sourceIndex: 0,
           startTime: time,
-          distanceMeters: 8046.72,
-          durationSeconds: 3000,
+          distanceMeters: 4000,
+          durationSeconds: 1080,
         },
         {
           id: "synthetic-lap-2",
@@ -1059,6 +1060,7 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
     distanceMeters: 1609.344,
     durationSeconds: 600,
     elapsedDurationSeconds: 600,
+    pauses: undefined,
     recordCount: 0,
     laps: [],
     samples: [],
@@ -1175,6 +1177,9 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
       route.evaluate((element) => (element as HTMLCanvasElement).toDataURL()),
     )
     .not.toBe(firstSampleRoute);
+  await analysis.getByText("Recorded timer pauses (1)").press("Enter");
+  await expect(analysis.getByText("Elapsed 10:00 to 12:00")).toBeVisible();
+  await expect(analysis.locator(".fit-timer-pause")).toBeVisible();
   const openAnalysis = page.getByRole("button", { name: "Full Analysis" });
   await openAnalysis.press("Enter");
   const workspace = page.getByRole("region", {

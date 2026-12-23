@@ -1,5 +1,5 @@
 import FitParser, { type ParsedFit } from "fit-file-parser";
-import type { FitSourceSample } from "./types";
+import type { FitSourceSample, FitTimerPause } from "./types";
 
 type ParsedLap = NonNullable<ParsedFit["laps"]>[number];
 type ParsedSession = NonNullable<ParsedFit["sessions"]>[number];
@@ -39,7 +39,7 @@ export interface DecodedFitActivity {
   durationSeconds?: number;
   elapsedDurationSeconds?: number;
   timerDurationSeconds?: number;
-  pauses?: { startElapsedSeconds: number; endElapsedSeconds: number }[];
+  pauses?: FitTimerPause[];
   averageHr?: number;
   totalAscentMeters?: number;
   recordCount: number;
