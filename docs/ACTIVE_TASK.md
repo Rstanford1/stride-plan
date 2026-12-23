@@ -126,8 +126,10 @@ pause list retain source elapsed time. Unit tests and Chromium verified the
 mapping, unchanged source readout, and reset. Installed Windows pause
 evidence remains open. The optional ten-second sample-average overlay is off by default and preserves
 raw pace. Tests covered gap and timer-pause resets, and Chromium verified the
-raw and averaged readouts. Next verify a dense recording during keyboard and
-pointer inspection before broadening analysis editing.
+raw and averaged readouts. Chromium exercised keyboard and pointer sample inspection with a synthetic
+three-hour recording containing 10,801 samples. Source-phase and repetition
+editing still need approved edit and recovery semantics. Continue independent
+shoe history work while those decisions and installed review remain open.
 
 The [Visual Design Standard](design/visual-handoff/STRIDE_PLAN_VISUAL_SPEC.md)
 governs appearance. [Product design](../DESIGN.md) governs behavior. V0 found

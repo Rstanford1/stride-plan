@@ -1330,4 +1330,48 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   );
   expect(reopened.fitSourceActivities).toEqual(data.fitSourceActivities);
   expect(reopened.fitSources).toEqual(data.fitSources);
+
+  const dense = reopened.fitSourceActivities[0];
+  dense.elapsedDurationSeconds = 10_800;
+  dense.recordCount = 10_801;
+  dense.samples = Array.from(
+    { length: dense.recordCount },
+    (_, elapsedSeconds) => ({
+      id: "synthetic-dense-" + elapsedSeconds,
+      sourceIndex: elapsedSeconds,
+      elapsedSeconds,
+      speedMetersPerSecond: 3 + (elapsedSeconds % 60) / 150,
+      position: {
+        latitudeDegrees: 35 + elapsedSeconds / 1_000_000,
+        longitudeDegrees: -120 - elapsedSeconds / 1_000_000,
+      },
+    }),
+  );
+  await page.evaluate(
+    (snapshot) => localStorage.setItem("stride-plan:data:v1", snapshot),
+    JSON.stringify(reopened),
+  );
+  await page.reload();
+  await page.getByRole("button", { name: /^Activities,/ }).click();
+  await page
+    .getByRole("button", { name: "Full Analysis", exact: true })
+    .press("Enter");
+  const denseSample = workspace.getByRole("slider", {
+    name: "Recorded sample",
+  });
+  await denseSample.press("End");
+  await expect(denseSample).toHaveValue("10800");
+  await expect(workspace.getByText(/^Elapsed 3:00:00 · Pace/)).toBeVisible();
+  await denseSample.press("Home");
+  await expect(denseSample).toHaveValue("0");
+  const xAxis = workspace.locator(
+    ".recharts-xAxis .recharts-cartesian-axis-line",
+  );
+  await xAxis.scrollIntoViewIfNeeded();
+  const axis = await xAxis.boundingBox();
+  if (!axis) throw new Error("Expected a visible elapsed chart axis");
+  await page.mouse.move(axis.x + axis.width * 0.75, axis.y - 45);
+  await expect
+    .poll(async () => Number(await denseSample.inputValue()))
+    .toBeGreaterThan(5400);
 });
