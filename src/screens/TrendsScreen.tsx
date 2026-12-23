@@ -1,75 +1,351 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   Bar,
   BarChart,
   CartesianGrid,
   Legend,
-  Line,
-  LineChart,
+  Scatter,
+  ScatterChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import { useAppData } from "../data/app-context";
-import { calculateWeeklyMetrics } from "../domain/metrics";
-import { formatMiles, formatPlannedMiles } from "../utils/format";
+import {
+  calculateWeeklyMetrics,
+  recordedMilesForSession,
+} from "../domain/metrics";
+import {
+  formatDate,
+  formatDuration,
+  formatMiles,
+  formatPlannedMiles,
+  formatRecordedMiles,
+} from "../utils/format";
+import { logicalActivityCredits } from "../domain/logical-activity-accounting";
+import { manualRunTypeLabels } from "../domain/run-entry";
 import { currentPlanSessions } from "../domain/active-plan";
+import { useLocalDate } from "../utils/use-local-date";
+import { isoDate } from "./TodayDashboard";
+import "./TrendsScreen.css";
 
 export function TrendsScreen() {
   const { data, activePlan } = useAppData();
-  const planSessions = currentPlanSessions(
-    data,
-    activePlan?.activationId ?? null,
-    activePlan?.effectiveDate ?? null,
-  );
-  const maxWeek = Math.max(1, ...planSessions.map((session) => session.week));
-  const chartData = useMemo(
+  const [view, setView] = useState<"overview" | "training">("overview");
+  const today = isoDate(useLocalDate());
+  const planSessions = useMemo(
     () =>
-      Array.from({ length: maxWeek }, (_, index) => {
-        const metrics = calculateWeeklyMetrics(
-          index + 1,
-          planSessions,
-          data.activities,
-          data.journals,
-          data.logicalActivities,
-          activePlan?.source.weeks.find((item) => item.number === index + 1),
-        );
-        return {
-          week: `W${index + 1}`,
-          planned: metrics.corePlannedMiles,
-          plannedRange: metrics.corePlannedRange,
-          actual: Number(metrics.actualMiles.toFixed(1)),
-          completion:
-            metrics.coreCompletionRate === null
-              ? 0
-              : Math.round(metrics.coreCompletionRate * 100),
-        };
-      }),
-    [data, maxWeek, planSessions, activePlan],
+      currentPlanSessions(
+        data,
+        activePlan?.activationId ?? null,
+        activePlan?.effectiveDate ?? null,
+      ),
+    [data, activePlan],
   );
-  const rpeData = data.journals
-    .filter((entry) => entry.rpe)
-    .map((entry) => ({
-      date: entry.date.slice(5),
-      rpe: entry.rpe,
-      hr: entry.averageHr,
-    }));
+  const upcomingSessions = planSessions
+    .filter(
+      ({ kind, scheduledDate, retiredAt }) =>
+        kind !== "rest" && !retiredAt && scheduledDate > today,
+    )
+    .sort((left, right) =>
+      left.scheduledDate.localeCompare(right.scheduledDate),
+    )
+    .slice(0, 3);
+  const workoutExecution = planSessions
+    .filter(
+      ({ kind, scheduledDate }) => kind === "workout" && scheduledDate <= today,
+    )
+    .reduce(
+      (counts, { status }) => {
+        counts.scheduled += 1;
+        if (
+          status === "completed" ||
+          status === "modified" ||
+          status === "skipped"
+        ) {
+          counts[status] += 1;
+        }
+        return counts;
+      },
+      { scheduled: 0, completed: 0, modified: 0, skipped: 0 },
+    );
+  const weeklyMetrics = useMemo(() => {
+    const sourceWeeks = activePlan?.source.weeks ?? [];
+    const weeks = new Set([
+      ...sourceWeeks.map(({ number }) => number),
+      ...planSessions
+        .filter(({ retiredAt }) => !retiredAt)
+        .map(({ week }) => week),
+    ]);
+    return [...weeks]
+      .sort((left, right) => left - right)
+      .map((week) => {
+        const recordedLongRuns = planSessions.flatMap((session) => {
+          if (session.week !== week || session.kind !== "long") return [];
+          const miles = recordedMilesForSession(
+            session.id,
+            data.activities,
+            data.journals,
+            data.logicalActivities,
+          );
+          return miles === null ? [] : [miles];
+        });
+        return {
+          ...calculateWeeklyMetrics(
+            week,
+            planSessions,
+            data.activities,
+            data.journals,
+            data.logicalActivities,
+            sourceWeeks.find(({ number }) => number === week),
+          ),
+          recordedLongRun: recordedLongRuns.length
+            ? Math.max(...recordedLongRuns)
+            : null,
+        };
+      });
+  }, [data, activePlan, planSessions]);
+  const chartData = weeklyMetrics.map((metrics) => ({
+    week: `W${metrics.week}`,
+    planned: metrics.corePlannedMiles,
+    plannedRange: metrics.corePlannedRange,
+    actual: metrics.actualMiles,
+    recordedLongRun: metrics.recordedLongRun,
+    completion:
+      metrics.coreCompletionRate === null
+        ? "Not applicable"
+        : `${metrics.coreCompleted} of ${metrics.coreTotal}`,
+  }));
+  const summary = weeklyMetrics.reduce(
+    (total, week) => ({
+      miles: total.miles + week.actualMiles,
+      coreCompleted: total.coreCompleted + week.coreCompleted,
+      coreTotal: total.coreTotal + week.coreTotal,
+    }),
+    { miles: 0, coreCompleted: 0, coreTotal: 0 },
+  );
+  const confirmed = useMemo(
+    () => logicalActivityCredits(data.logicalActivities),
+    [data.logicalActivities],
+  );
+  const runTypeMix = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const { recorded } of confirmed) {
+      const type = recorded.manualEntry?.runType;
+      const label = type ? manualRunTypeLabels[type] : "Unclassified";
+      counts.set(label, (counts.get(label) ?? 0) + 1);
+    }
+    return [...counts].sort(([left], [right]) => left.localeCompare(right));
+  }, [confirmed]);
+  const recentActivities = useMemo(() => {
+    const titles = new Map(data.sessions.map(({ id, title }) => [id, title]));
+    return confirmed
+      .slice()
+      .sort((left, right) =>
+        right.assignedDate.localeCompare(left.assignedDate),
+      )
+      .slice(0, 5)
+      .map((activity) => ({
+        ...activity,
+        title: titles.get(activity.plannedSessionId ?? "") ?? "Recorded run",
+      }));
+  }, [confirmed, data.sessions]);
+  const rpeData = useMemo(() => {
+    const ownedJournalIds = new Set(
+      confirmed.flatMap(({ manualSourceIds }) => manualSourceIds),
+    );
+    return [
+      ...confirmed.flatMap(({ logicalActivityId, assignedDate, recorded }) => {
+        const rpe = recorded.fitReview?.rpe ?? recorded.manualEntry?.rpe;
+        return rpe == null
+          ? []
+          : [
+              {
+                id: logicalActivityId,
+                date: assignedDate,
+                rpe,
+                hr: recorded.averageHr,
+              },
+            ];
+      }),
+      ...data.journals.flatMap((entry) =>
+        entry.rpe == null || ownedJournalIds.has(entry.id)
+          ? []
+          : [
+              {
+                id: entry.id,
+                date: entry.date,
+                rpe: entry.rpe,
+                hr: entry.averageHr,
+              },
+            ],
+      ),
+    ]
+      .sort((left, right) => left.date.localeCompare(right.date))
+      .map((point) => ({ ...point, day: Date.parse(point.date) }));
+  }, [confirmed, data.journals]);
   return (
     <div className="screen">
-      <header className="page-header">
+      <header className="training-nav page-header">
         <div>
           <p className="eyebrow">Only useful signals</p>
           <h1>Analytics</h1>
-          <p>
-            Weekly mileage and recorded effort, with matching tables for
-            accessibility.
-          </p>
         </div>
+        <nav aria-label="Analytics views">
+          <button
+            className={view === "overview" ? "active" : ""}
+            aria-current={view === "overview" ? "page" : undefined}
+            onClick={() => setView("overview")}
+          >
+            Overview
+          </button>
+          <button
+            className={view === "training" ? "active" : ""}
+            aria-current={view === "training" ? "page" : undefined}
+            onClick={() => setView("training")}
+          >
+            Training
+          </button>
+        </nav>
       </header>
-      <div className="trend-grid">
+      {view === "overview" && (
+        <>
+          <section
+            className="analytics-summary"
+            aria-labelledby="analytics-summary-title"
+          >
+            <h2 id="analytics-summary-title">Plan summary</h2>
+            {weeklyMetrics.length === 0 ? (
+              <p>No plan weeks are available.</p>
+            ) : (
+              <dl className="analytics-summary-metrics">
+                <div>
+                  <dt>Known recorded mileage</dt>
+                  <dd>{formatMiles(summary.miles)}</dd>
+                </div>
+                <div>
+                  <dt>Core sessions completed</dt>
+                  <dd>
+                    {summary.coreTotal
+                      ? `${summary.coreCompleted} of ${summary.coreTotal}`
+                      : "Not applicable"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Plan weeks</dt>
+                  <dd>{weeklyMetrics.length}</dd>
+                </div>
+              </dl>
+            )}
+          </section>
+          <section aria-labelledby="analytics-run-days-title">
+            <h2 id="analytics-run-days-title">Run days and long runs</h2>
+            {weeklyMetrics.length === 0 ? (
+              <p>No plan weeks are available.</p>
+            ) : (
+              <div
+                className="analytics-scroll-table"
+                role="region"
+                aria-label="Weekly run details"
+                tabIndex={0}
+              >
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Week</th>
+                      <th scope="col">Recorded run days</th>
+                      <th scope="col">Longest recorded long run</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {weeklyMetrics.map(({ week, runDays, recordedLongRun }) => (
+                      <tr key={week}>
+                        <th scope="row">{week}</th>
+                        <td>{runDays}</td>
+                        <td>{formatRecordedMiles(recordedLongRun)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+          <section aria-labelledby="analytics-recent-title">
+            <h2 id="analytics-recent-title">Recent activity</h2>
+            {recentActivities.length === 0 ? (
+              <p>No confirmed activities yet.</p>
+            ) : (
+              <div
+                className="analytics-scroll-table"
+                role="region"
+                aria-label="Recent activity results"
+                tabIndex={0}
+              >
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Activity</th>
+                      <th scope="col">Training date</th>
+                      <th scope="col">Distance</th>
+                      <th scope="col">Duration</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {recentActivities.map(
+                      ({
+                        logicalActivityId,
+                        title,
+                        assignedDate,
+                        recorded,
+                      }) => (
+                        <tr key={logicalActivityId}>
+                          <th scope="row">{title}</th>
+                          <td>
+                            <time dateTime={assignedDate}>
+                              {formatDate(assignedDate, { year: "numeric" })}
+                            </time>
+                          </td>
+                          <td>{formatRecordedMiles(recorded.distanceMiles)}</td>
+                          <td>
+                            {recorded.durationSeconds == null
+                              ? "Not recorded"
+                              : formatDuration(recorded.durationSeconds)}
+                          </td>
+                        </tr>
+                      ),
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+          <section aria-labelledby="analytics-upcoming-title">
+            <h2 id="analytics-upcoming-title">Upcoming context</h2>
+            {upcomingSessions.length === 0 ? (
+              <p>No future workouts are scheduled.</p>
+            ) : (
+              <ul>
+                {upcomingSessions.map((session) => (
+                  <li key={session.id}>
+                    <time dateTime={session.scheduledDate}>
+                      {formatDate(session.scheduledDate, { year: "numeric" })}
+                    </time>{" "}
+                    · {session.title}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
+      )}
+      <div className={view === "training" ? "trend-grid" : undefined}>
         <section className="panel chart-panel">
-          <h2>Planned and actual mileage</h2>
+          <h2>
+            {view === "overview"
+              ? "Planned and actual mileage"
+              : "Volume over time"}
+          </h2>
           <div className="chart" aria-hidden="true">
             <ResponsiveContainer width="100%" height={280}>
               <BarChart
@@ -117,62 +393,238 @@ export function TrendsScreen() {
                     <td>{row.week}</td>
                     <td>{formatPlannedMiles(row.planned, row.plannedRange)}</td>
                     <td>{formatMiles(row.actual)}</td>
-                    <td>{row.completion}%</td>
+                    <td>{row.completion}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </details>
         </section>
-        <section className="panel chart-panel">
-          <h2>Recorded RPE</h2>
-          <div className="chart" aria-hidden="true">
-            <ResponsiveContainer width="100%" height={280}>
-              <LineChart
-                data={rpeData}
-                margin={{ top: 15, right: 10, left: -20, bottom: 0 }}
-              >
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  vertical={false}
-                  stroke="#dfe2dc"
-                />
-                <XAxis dataKey="date" />
-                <YAxis domain={[1, 10]} />
-                <Tooltip />
-                <Line
-                  type="monotone"
-                  dataKey="rpe"
-                  name="RPE"
-                  stroke="#b75d35"
-                  strokeWidth={3}
-                  dot={{ r: 4 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-          <details className="table-alternative">
-            <summary>View as table</summary>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>RPE</th>
-                  <th>Average HR</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rpeData.map((row) => (
-                  <tr key={row.date}>
-                    <td>{row.date}</td>
-                    <td>{row.rpe}/10</td>
-                    <td>{row.hr ?? "Missing"}</td>
+        {view === "training" && (
+          <section className="panel chart-panel">
+            <h2>Recorded RPE</h2>
+            {rpeData.length === 0 ? (
+              <p>No effort ratings recorded.</p>
+            ) : (
+              <>
+                <div className="chart" aria-hidden="true">
+                  <ResponsiveContainer width="100%" height={280}>
+                    <ScatterChart
+                      margin={{ top: 15, right: 10, left: -20, bottom: 0 }}
+                    >
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        vertical={false}
+                        stroke="#dfe2dc"
+                      />
+                      <XAxis
+                        type="number"
+                        dataKey="day"
+                        domain={["dataMin - 86400000", "dataMax + 86400000"]}
+                        tickFormatter={(day: number) =>
+                          formatDate(new Date(day).toISOString().slice(0, 10))
+                        }
+                      />
+                      <YAxis
+                        type="number"
+                        dataKey="rpe"
+                        domain={[1, 10]}
+                        allowDecimals={false}
+                      />
+                      <Scatter
+                        name="RPE"
+                        data={rpeData}
+                        fill="var(--accent)"
+                        isAnimationActive={false}
+                      />
+                    </ScatterChart>
+                  </ResponsiveContainer>
+                </div>
+                <details className="table-alternative">
+                  <summary>View as table</summary>
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>RPE</th>
+                        <th>Average HR</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rpeData.map((row) => (
+                        <tr key={row.id}>
+                          <td>{formatDate(row.date, { year: "numeric" })}</td>
+                          <td>{row.rpe}/10</td>
+                          <td>{row.hr ?? "Missing"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </details>
+              </>
+            )}
+          </section>
+        )}
+        {view === "training" && (
+          <section
+            className="panel chart-panel"
+            aria-labelledby="analytics-run-mix"
+          >
+            <h2 id="analytics-run-mix">Run-type mix</h2>
+            {runTypeMix.length === 0 ? (
+              <p>No confirmed activities yet.</p>
+            ) : (
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Recorded run type</th>
+                    <th scope="col">Confirmed activities</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </details>
-        </section>
+                </thead>
+                <tbody>
+                  {runTypeMix.map(([label, count]) => (
+                    <tr key={label}>
+                      <th scope="row">{label}</th>
+                      <td>{count}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+        )}
+        {view === "training" && (
+          <section
+            className="panel chart-panel"
+            aria-labelledby="analytics-long-run"
+          >
+            <h2 id="analytics-long-run">Long-run progression</h2>
+            {chartData.some(
+              ({ recordedLongRun }) => recordedLongRun !== null,
+            ) ? (
+              <>
+                <div className="chart" aria-hidden="true">
+                  <ResponsiveContainer width="100%" height={280}>
+                    <BarChart data={chartData}>
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        vertical={false}
+                        stroke="var(--line)"
+                      />
+                      <XAxis dataKey="week" />
+                      <YAxis unit=" mi" />
+                      <Bar
+                        dataKey="recordedLongRun"
+                        name="Longest recorded long run"
+                        fill="var(--accent)"
+                        isAnimationActive={false}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                <details className="table-alternative">
+                  <summary>View as table</summary>
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Week</th>
+                        <th scope="col">Longest recorded long run</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {chartData.map(({ week, recordedLongRun }) => (
+                        <tr key={week}>
+                          <th scope="row">{week}</th>
+                          <td>{formatRecordedMiles(recordedLongRun)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </details>
+              </>
+            ) : (
+              <p>No long-run distances recorded in this plan.</p>
+            )}
+          </section>
+        )}
+        {view === "training" && (
+          <section
+            className="panel chart-panel"
+            aria-labelledby="analytics-workout-execution"
+          >
+            <h2 id="analytics-workout-execution">Workout execution</h2>
+            {workoutExecution.scheduled === 0 ? (
+              <p>No workouts scheduled through today.</p>
+            ) : (
+              <dl className="analytics-summary-metrics">
+                <div>
+                  <dt>Workouts scheduled through today</dt>
+                  <dd>{workoutExecution.scheduled}</dd>
+                </div>
+                <div>
+                  <dt>Completed</dt>
+                  <dd>{workoutExecution.completed}</dd>
+                </div>
+                <div>
+                  <dt>Modified</dt>
+                  <dd>{workoutExecution.modified}</dd>
+                </div>
+                <div>
+                  <dt>Skipped</dt>
+                  <dd>{workoutExecution.skipped}</dd>
+                </div>
+                <div>
+                  <dt>No recorded outcome</dt>
+                  <dd>
+                    {workoutExecution.scheduled -
+                      workoutExecution.completed -
+                      workoutExecution.modified -
+                      workoutExecution.skipped}
+                  </dd>
+                </div>
+              </dl>
+            )}
+          </section>
+        )}
+        {view === "training" && (
+          <section
+            className="panel chart-panel"
+            aria-labelledby="analytics-training-paces"
+          >
+            <h2 id="analytics-training-paces">Training paces</h2>
+            {activePlan && activePlan.source.paceReferences.length > 0 ? (
+              <>
+                <p>
+                  Active plan references · Effective{" "}
+                  {formatDate(activePlan.effectiveDate, { year: "numeric" })}
+                </p>
+                <dl>
+                  {activePlan.source.paceReferences.map(
+                    ({ id, label, pace, coachText }) => (
+                      <div key={id}>
+                        <dt>{label}</dt>
+                        <dd>
+                          {pace
+                            ? (pace.min === pace.max
+                                ? pace.min
+                                : pace.min + "–" + pace.max) +
+                              " " +
+                              pace.unit
+                            : "No pace range supplied"}
+                          {coachText.map((text, index) => (
+                            <p key={index}>{text}</p>
+                          ))}
+                        </dd>
+                      </div>
+                    ),
+                  )}
+                </dl>
+              </>
+            ) : (
+              <p>No pace references supplied by the active plan.</p>
+            )}
+          </section>
+        )}
       </div>
     </div>
   );

@@ -105,16 +105,27 @@ export function journalForSession(
   return data.journals.find((entry) => entry.sessionId === sessionId);
 }
 
+export interface ShoeMileageContribution {
+  activityId: string;
+  assignedDate: string;
+  plannedSessionId: string | null;
+  shoeId: string;
+  distanceMiles: number;
+}
+
 /** Keep historic shoe totals untouched when their prior attribution is unknown. */
 export function projectShoeMileage(data: AppData): {
   totals: Map<string, number>;
   unresolved: string[];
+  remainingBaseline: Map<string, number>;
+  contributions: ShoeMileageContribution[];
 } {
   const totals = new Map(
     data.shoes.map((shoe) => [shoe.id, shoe.mileageMiles]),
   );
   const unresolved: string[] = [];
   const remainingBaseline = new Map(totals);
+  const contributions: ShoeMileageContribution[] = [];
   for (const credit of logicalActivityCredits(data.logicalActivities)) {
     const activity = data.logicalActivities?.activities.find(
       (item) => item.id === credit.logicalActivityId,
@@ -160,11 +171,18 @@ export function projectShoeMileage(data: AppData): {
       totals.set(id, totals.get(id)! - miles);
       remainingBaseline.set(id, remainingBaseline.get(id)! - miles);
     }
-    for (const allocation of credit.recorded.shoeAllocations)
+    for (const allocation of credit.recorded.shoeAllocations) {
+      contributions.push({
+        activityId: credit.logicalActivityId,
+        assignedDate: credit.assignedDate,
+        plannedSessionId: credit.plannedSessionId,
+        ...allocation,
+      });
       totals.set(
         allocation.shoeId,
         (totals.get(allocation.shoeId) ?? 0) + allocation.distanceMiles,
       );
+    }
   }
-  return { totals, unresolved };
+  return { totals, unresolved, remainingBaseline, contributions };
 }

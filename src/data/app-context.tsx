@@ -87,6 +87,15 @@ interface AppContextValue {
   addShoe: (shoe: Shoe) => void;
   updateActivity: (activityId: string, update: Partial<Activity>) => void;
   updateLapRole: (activityId: string, lapId: string, role: LapRole) => void;
+  updateShoe: (
+    id: string,
+    changes: Partial<
+      Pick<
+        AppData["shoes"][number],
+        "retired" | "name" | "brand" | "model" | "category" | "goalMiles"
+      >
+    >,
+  ) => void;
   updateSettings: (update: Partial<AppSettings>) => void;
   replaceData: (data: AppData) => void;
   beginFitImportBatch: () => {
@@ -631,6 +640,26 @@ export function AppProvider({
     [],
   );
 
+  const updateShoe = useCallback(
+    (
+      id: string,
+      changes: Partial<
+        Pick<
+          AppData["shoes"][number],
+          "retired" | "name" | "brand" | "model" | "category" | "goalMiles"
+        >
+      >,
+    ) => {
+      setData((current) => ({
+        ...current,
+        shoes: current.shoes.map((shoe) =>
+          shoe.id === id ? { ...shoe, ...changes } : shoe,
+        ),
+      }));
+    },
+    [setData],
+  );
+
   const updateSettings = useCallback((update: Partial<AppSettings>) => {
     setData((current) => ({
       ...current,
@@ -667,6 +696,7 @@ export function AppProvider({
       addShoe,
       updateActivity,
       updateLapRole,
+      updateShoe,
       updateSettings,
       replaceData,
       beginFitImportBatch,
@@ -695,6 +725,7 @@ export function AppProvider({
       addShoe,
       updateActivity,
       updateLapRole,
+      updateShoe,
       updateSettings,
       replaceData,
       beginFitImportBatch,
