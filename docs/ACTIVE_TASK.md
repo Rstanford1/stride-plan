@@ -30,8 +30,9 @@ Save/Open, preview cancellation, clean-profile restore, and restart.
   local temporary directory. `run.log` contains `D3_VM_SMOKE_OK` and
   `D3_COMMAND_OK`.
 
-Next checkpoint: independent data-integrity and recovery audit, owner visual
-review, and explicit merge authorization. Trial authorization remains separate.
+Next checkpoint: independent data-integrity and recovery audit and owner visual
+review. Routine merges within approved scope use the standing authorization
+and checks in [AGENTS.md](../AGENTS.md). Trial authorization remains separate.
 
 Portable ZIP export [#54](https://github.com/Rstanford1/stride-plan/pull/54)
 merged as `4caeb0f`. The restore PR tracks exact-revision Windows evidence and
