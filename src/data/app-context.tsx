@@ -89,7 +89,12 @@ interface AppContextValue {
   updateLapRole: (activityId: string, lapId: string, role: LapRole) => void;
   updateShoe: (
     id: string,
-    changes: Partial<Pick<AppData["shoes"][number], "retired">>,
+    changes: Partial<
+      Pick<
+        AppData["shoes"][number],
+        "retired" | "name" | "brand" | "model" | "category" | "goalMiles"
+      >
+    >,
   ) => void;
   updateSettings: (update: Partial<AppSettings>) => void;
   replaceData: (data: AppData) => void;
@@ -638,7 +643,12 @@ export function AppProvider({
   const updateShoe = useCallback(
     (
       id: string,
-      changes: Partial<Pick<AppData["shoes"][number], "retired">>,
+      changes: Partial<
+        Pick<
+          AppData["shoes"][number],
+          "retired" | "name" | "brand" | "model" | "category" | "goalMiles"
+        >
+      >,
     ) => {
       setData((current) => ({
         ...current,

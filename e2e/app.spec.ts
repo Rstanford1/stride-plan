@@ -562,6 +562,26 @@ test("logs an unplanned run on a Rest day without changing the plan", async ({
   });
   await expect(ledger.getByRole("row")).toHaveCount(2);
   await expect(ledger.getByRole("cell", { name: "3.75 mi" })).toBeVisible();
+  await page.getByRole("button", { name: "Edit shoe" }).click();
+  await page.getByLabel("Nickname").fill("Blue pair");
+  await page.getByLabel("Category").selectOption("Trail Shoe");
+  await page.getByLabel("Mileage goal").fill("400");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.getByRole("button", { name: "Retire shoe" }).click();
+  await expect(
+    page.getByRole("button", { name: "Reactivate shoe" }),
+  ).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: /^Shoes,/ }).click();
+  await page.getByRole("button", { name: /Blue pair.*Retired/ }).click();
+  await expect(page.getByText("Trail Shoe", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Mileage goal.*400/)).toBeVisible();
+  await page.getByRole("button", { name: "Reactivate shoe" }).click();
+  await expect(
+    page.getByRole("button", { name: /Blue pair.*Active/ }),
+  ).toBeVisible();
+  await expect(ledger.getByRole("row")).toHaveCount(2);
+  await expect(ledger.getByRole("cell", { name: "3.75 mi" })).toBeVisible();
 });
 
 test("confirms, retries and corrects one manual run without double-crediting shoes", async ({

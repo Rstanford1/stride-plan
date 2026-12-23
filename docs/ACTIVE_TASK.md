@@ -121,7 +121,7 @@ balance and current confirmed allocations from the same projection as its
 total. Tests covered legacy deductions and unresolved attribution. Chromium
 verified that correcting a run moves its single allocation to the selected
 shoe. Local `pnpm verify` passed all 496 tests and the production build.
-Next add approved shoe metadata and lifecycle controls.
+PR #74 follows the visual handoff Shoes section. Lifecycle controls (638f027) passed five App tests and TypeScript. Metadata uses the existing name as nickname. Local verify passed again. Chromium verified nickname, category, goal and retirement across reload, then reactivation with one unchanged 3.75 mi allocation. Next review CI and native persistence.
 
 Use the [installed Windows procedure](D3_I09_PACKAGED_ACCEPTANCE.md) for critical
 native workflows where build and browser checks cannot establish the result.
@@ -132,4 +132,3 @@ open.
 Keep this entry point on main and update the queue at meaningful coordination
 checkpoints. Keep exact task evidence with its draft or focused repository record.
 [Project Status](PROJECT_STATUS.md) retains the separate acceptance ledger.
-PR #74 lifecycle controls follow visual handoff Shoes. App tests (5) and TypeScript passed. Next implement metadata and test persistence.

@@ -180,6 +180,15 @@ describe("F1 shell", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: /Shoes, Alt/ }));
     expect(screen.getAllByText("123.4 mi")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Edit shoe" }));
+    fireEvent.change(screen.getByLabelText("Brand"), {
+      target: { value: " Example " },
+    });
+    fireEvent.click(screen.getByText("Save changes"));
+    expect(appState.updateShoe).toHaveBeenCalledWith(
+      "a",
+      expect.objectContaining({ brand: "Example", name: "Daily trainer" }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Retire shoe" }));
     expect(appState.updateShoe).toHaveBeenCalledWith("a", { retired: true });
     fireEvent.click(screen.getByRole("button", { name: /Old pair/ }));

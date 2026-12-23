@@ -1,3 +1,4 @@
+import { shoeCategories, type Shoe } from "../domain/types";
 import { Footprints } from "lucide-react";
 import { useState } from "react";
 import { useAppData } from "../data/app-context";
@@ -66,6 +67,7 @@ export function ShoesScreen() {
                   <Footprints size={19} aria-hidden="true" />
                   <span>
                     <strong>{shoe.name}</strong>
+                    {shoe.model && <small>{shoe.model}</small>}
                     <small>
                       {shoe.retired ? "Retired" : "Active"}
                       {shoe.isDefault && " · Default shoe"}
@@ -95,6 +97,7 @@ export function ShoesScreen() {
             >
               {selected.retired ? "Reactivate shoe" : "Retire shoe"}
             </button>
+            <ShoeDetails key={selected.id} shoe={selected} />
             <div className="shoe-mileage">
               <span>Total recorded mileage</span>
               <strong>{formatMiles(selected.mileageMiles)}</strong>
@@ -153,5 +156,80 @@ export function ShoesScreen() {
         </div>
       )}
     </div>
+  );
+}
+
+function ShoeDetails({ shoe }: { shoe: Shoe }) {
+  const { updateShoe } = useAppData();
+  const [editing, setEditing] = useState(false);
+  if (!editing)
+    return (
+      <>
+        {(shoe.brand || shoe.model) && (
+          <p>{[shoe.brand, shoe.model].filter(Boolean).join(" ")}</p>
+        )}
+        {shoe.category && <p>{shoe.category}</p>}
+        {shoe.goalMiles !== undefined && (
+          <p>Mileage goal · {formatRecordedMiles(shoe.goalMiles)}</p>
+        )}
+        <button type="button" onClick={() => setEditing(true)}>
+          Edit shoe
+        </button>
+      </>
+    );
+  return (
+    <form
+      className="shoe-editor"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const fields = new FormData(event.currentTarget);
+        const read = (key: string) => String(fields.get(key) ?? "").trim();
+        if (!read("name")) return;
+        updateShoe(shoe.id, {
+          name: read("name"),
+          brand: read("brand") || undefined,
+          model: read("model") || undefined,
+          category: shoeCategories.find((c) => c === read("category")),
+          goalMiles: read("goal") ? Number(read("goal")) : undefined,
+        });
+        setEditing(false);
+      }}
+    >
+      <label>
+        Nickname
+        <input name="name" required pattern=".*\S.*" defaultValue={shoe.name} />
+      </label>
+      <label>
+        Brand
+        <input name="brand" defaultValue={shoe.brand} />
+      </label>
+      <label>
+        Model
+        <input name="model" defaultValue={shoe.model} />
+      </label>
+      <label>
+        Category
+        <select name="category" defaultValue={shoe.category ?? ""}>
+          <option value="">Unspecified</option>
+          {shoeCategories.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Mileage goal (mi)
+        <input
+          type="number"
+          name="goal"
+          min="0.01"
+          step="any"
+          defaultValue={shoe.goalMiles}
+        />
+      </label>
+      <button type="submit">Save changes</button>
+      <button type="button" onClick={() => setEditing(false)}>
+        Cancel
+      </button>
+    </form>
   );
 }
