@@ -36,6 +36,9 @@ test("Analytics separates known mileage from core completion and omits unschedul
     page.getByRole("heading", { name: "Volume over time" }),
   ).toBeVisible();
   await expect(page.getByText("No effort ratings recorded.")).toBeVisible();
+  await expect(
+    page.getByText("No long-run distances recorded in this plan."),
+  ).toBeVisible();
   await expect(summary).toHaveCount(0);
 
   const overview = views.getByRole("button", { name: "Overview", exact: true });
@@ -58,6 +61,7 @@ test("Upcoming context uses scheduled dates and excludes past sessions and rest 
     {
       ...run,
       id: "later",
+      week: 2,
       title: "Later run",
       originalDate: "2026-11-07",
       scheduledDate: "2026-11-07",
@@ -120,4 +124,18 @@ test("Upcoming context uses scheduled dates and excludes past sessions and rest 
   await expect(
     runs.getByRole("cell", { name: "1", exact: true }),
   ).toBeVisible();
+  const training = page
+    .getByRole("navigation", { name: "Analytics views" })
+    .getByRole("button", { name: "Training", exact: true });
+  await training.press("Enter");
+  const progression = page.getByRole("region", {
+    name: "Long-run progression",
+  });
+  await progression.getByText("View as table").press("Enter");
+  await expect(progression.getByRole("row", { name: /^W1/ })).toContainText(
+    "7.25 mi",
+  );
+  await expect(progression.getByRole("row", { name: /^W2/ })).toContainText(
+    "No distance recorded",
+  );
 });

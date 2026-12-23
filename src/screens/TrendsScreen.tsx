@@ -93,6 +93,7 @@ export function TrendsScreen() {
     planned: metrics.corePlannedMiles,
     plannedRange: metrics.corePlannedRange,
     actual: metrics.actualMiles,
+    recordedLongRun: metrics.recordedLongRun,
     completion:
       metrics.coreCompletionRate === null
         ? "Not applicable"
@@ -471,6 +472,60 @@ export function TrendsScreen() {
                   ))}
                 </tbody>
               </table>
+            )}
+          </section>
+        )}
+        {view === "training" && (
+          <section
+            className="panel chart-panel"
+            aria-labelledby="analytics-long-run"
+          >
+            <h2 id="analytics-long-run">Long-run progression</h2>
+            {chartData.some(
+              ({ recordedLongRun }) => recordedLongRun !== null,
+            ) ? (
+              <>
+                <div className="chart" aria-hidden="true">
+                  <ResponsiveContainer width="100%" height={280}>
+                    <BarChart data={chartData}>
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        vertical={false}
+                        stroke="var(--line)"
+                      />
+                      <XAxis dataKey="week" />
+                      <YAxis unit=" mi" />
+                      <Bar
+                        dataKey="recordedLongRun"
+                        name="Longest recorded long run"
+                        fill="var(--accent)"
+                        isAnimationActive={false}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                <details className="table-alternative">
+                  <summary>View as table</summary>
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Week</th>
+                        <th scope="col">Longest recorded long run</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {chartData.map(({ week, recordedLongRun }) => (
+                        <tr key={week}>
+                          <th scope="row">{week}</th>
+                          <td>{formatRecordedMiles(recordedLongRun)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </details>
+              </>
+            ) : (
+              <p>No long-run distances recorded in this plan.</p>
             )}
           </section>
         )}
