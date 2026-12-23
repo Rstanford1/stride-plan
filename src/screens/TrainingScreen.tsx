@@ -71,7 +71,7 @@ export function TrainingScreen({
           <p className="eyebrow">Plan and progress</p>
           <h1>Training</h1>
         </div>
-        <nav aria-label="Training views">
+        <nav className="training-view-switcher" aria-label="Training views">
           <button
             className={view === "plan" ? "active" : ""}
             aria-current={view === "plan" ? "page" : undefined}
