@@ -128,6 +128,39 @@ merged at `df6b6e4`, completing the reset foundation. Tauri is retained.
 The [architecture comparison](ACTIVE_EXPERIMENT.md)
 is historical evidence.
 
+### Activity Analysis
+
+Resume `codex/activity-analysis`. Confirmed FIT activities in History expose
+the existing recorded pace and source lap controls for each linked recording.
+Chromium verified keyboard access from confirmed History alongside correction
+and reopen. Local `pnpm verify` passed 496 tests and the production build.
+The recorded GPS route now follows the same elapsed lap selection as pace.
+The chart takes the full width when usable GPS is absent. Chromium verified the
+rendered route, keyboard lap selection, fixed sample readout, and a synchronized
+route marker. Full Analysis opens the dedicated view and returns focus to the
+selected History record. Grouped activities can switch among confirmed source
+recordings without conflating their elapsed timelines. Chromium covered keyboard
+switching and the no-GPS recording. The pace chart can show one optional
+recorded metric on a labeled secondary scale. Chromium verified a heart-rate
+sample and its missing-data state. Confirmed Today results can open Full Analysis
+directly when a linked recording is available. Chromium passed the Today entry
+point, and unit tests covered presence and absence of linked FIT evidence.
+Full Analysis zooms to timestamped laps with adjacent elapsed context and offers
+a full-recording reset. The elapsed calculation and Chromium interaction passed.
+New FIT imports retain complete source timer pauses bounded by the recording.
+The timeline shades those intervals and exposes exact elapsed bounds. Synthetic
+FIT import and snapshot recovery preserved the pause. Chromium and repository
+verification passed. Older snapshots without timer evidence remain readable.
+Compact pauses is opt-in and changes only the chart axis. The inspector and
+pause list retain source elapsed time. Unit tests and Chromium verified the
+mapping, unchanged source readout, and reset. Installed Windows pause
+evidence remains open. The optional ten-second sample-average overlay is off by default and preserves
+raw pace. Tests covered gap and timer-pause resets, and Chromium verified the
+raw and averaged readouts. Chromium exercised keyboard and pointer sample inspection with a synthetic
+three-hour recording containing 10,801 samples. Source-phase and repetition
+editing still need approved edit and recovery semantics. Continue independent
+shoe history work while those decisions and installed review remain open.
+
 The [Visual Design Standard](design/visual-handoff/STRIDE_PLAN_VISUAL_SPEC.md)
 governs appearance. [Product design](../DESIGN.md) governs behavior. V0 found
 shared theme tokens, native dialogs and form controls, semantic status, and
@@ -139,6 +172,8 @@ installed Windows harness cover subsequent development. Evaluate feature-specifi
 component and library needs when those features start.
 
 ### Analytics Overview
+
+Visual handoff Weekly mileage requires missing future actuals. On codex/analytics-future, four Chromium tests passed including the date boundary for weekly mileage. TypeScript and four Chromium tests passed with fixed inspection, keyboard week selection and reset. Weekly mileage uses a shared zero-based scale and planned crossbars. Local verify passed 502 tests and build before the final date lookup cleanup. Four Chromium tests passed again with marker, pointer and keyboard assertions. Next check final CI and connect Recent Activity to History. Owner visual review remains open.
 
 Resume `codex/analytics-overview`, based on `a6810c8`. Plan summary separates
 known recorded mileage from core completion and uses only actual plan weeks.

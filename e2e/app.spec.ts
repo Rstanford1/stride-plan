@@ -1063,11 +1063,64 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
       sport: "running",
       distanceMeters: 8046.72,
       durationSeconds: 2400,
-      recordCount: 0,
-      laps: [],
-      samples: [],
+      elapsedDurationSeconds: 2400,
+      pauses: [{ startElapsedSeconds: 600, endElapsedSeconds: 720 }],
+      recordCount: 2,
+      laps: [
+        {
+          id: "synthetic-lap",
+          sourceIndex: 0,
+          startTime: time,
+          distanceMeters: 4000,
+          durationSeconds: 1080,
+        },
+        {
+          id: "synthetic-lap-2",
+          sourceIndex: 1,
+          startTime: new Date(Date.parse(time) + 1_200_000).toISOString(),
+          distanceMeters: 4046.72,
+          durationSeconds: 1200,
+        },
+      ],
+      samples: [
+        {
+          heartRate: 145,
+          id: "synthetic-point-1",
+          sourceIndex: 0,
+          elapsedSeconds: 0,
+          speedMetersPerSecond: 3,
+          position: { latitudeDegrees: 35, longitudeDegrees: -120 },
+        },
+        {
+          id: "synthetic-point-2",
+          sourceIndex: 1,
+          elapsedSeconds: 1800,
+          speedMetersPerSecond: 3.2,
+          position: { latitudeDegrees: 35.01, longitudeDegrees: -120.01 },
+        },
+      ],
     },
   ];
+  const warmupHash = "b".repeat(64);
+  data.fitSources.push({
+    ...data.fitSources[0],
+    id: "synthetic-warmup-source",
+    sourceHash: warmupHash,
+    originalFileName: "synthetic-warmup.fit",
+    storedRelativePath: `fit-sources/bb/${warmupHash}.fit`,
+  });
+  data.fitSourceActivities.push({
+    ...data.fitSourceActivities[0],
+    id: "synthetic-warmup-fit",
+    sourceId: "synthetic-warmup-source",
+    distanceMeters: 1609.344,
+    durationSeconds: 600,
+    elapsedDurationSeconds: 600,
+    pauses: undefined,
+    recordCount: 0,
+    laps: [],
+    samples: [],
+  });
   const confirmed = applyConfirmation(
     { activities: [], commands: [] },
     {
@@ -1088,10 +1141,19 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
           localDate: date,
           timezone: null,
         },
+        {
+          kind: "fit",
+          activityId: "synthetic-warmup-fit",
+          sourceId: "synthetic-warmup-source",
+          sourceHash: warmupHash,
+          occurredAt: time,
+          localDate: date,
+          timezone: null,
+        },
       ],
       recorded: {
-        distanceMiles: 5,
-        durationSeconds: 2400,
+        distanceMiles: 6,
+        durationSeconds: 3000,
         averageHr: null,
         outcome: "unplanned",
         note: "Original evidence note",
@@ -1103,6 +1165,10 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
               activityId: "synthetic-correction-fit",
               role: "work",
               shoeId: "shoe-daily-trainer",
+            },
+            {
+              activityId: "synthetic-warmup-fit",
+              role: "warm-up",
             },
           ],
         },
@@ -1123,6 +1189,135 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   const activity = page.getByRole("button", { name: /^Activities,/ });
   await activity.click();
   await page.getByRole("button", { name: "History", exact: true }).click();
+  const analysis = page.getByRole("region", {
+    name: "Recorded activity analysis",
+  });
+  await analysis
+    .getByText("Recorded activity details 1", { exact: true })
+    .press("Enter");
+  await expect(
+    analysis.getByRole("heading", { name: "Recorded pace" }),
+  ).toBeVisible();
+  await expect(
+    analysis.getByRole("img", { name: "Recorded route" }),
+  ).toBeVisible();
+  await analysis
+    .getByRole("button", { name: "Lap 1", exact: true })
+    .press("Enter");
+  const route = analysis.getByRole("img", {
+    name: "Recorded route with lap 1 selected",
+  });
+  await expect(route).toBeVisible();
+  await expect
+    .poll(() =>
+      route.evaluate((element) => {
+        const canvas = element as HTMLCanvasElement;
+        const pixels = canvas
+          .getContext("2d")!
+          .getImageData(0, 0, canvas.width, canvas.height).data;
+        return pixels.some((value, index) => index % 4 === 3 && value > 0);
+      }),
+    )
+    .toBe(true);
+  const inspector = analysis.getByRole("slider", { name: "Recorded sample" });
+  const firstSampleRoute = await route.evaluate((element) =>
+    (element as HTMLCanvasElement).toDataURL(),
+  );
+  await inspector.press("End");
+  await expect(inspector).toHaveValue("1");
+  await expect(
+    analysis.getByText("Elapsed 30:00 · Pace 8:23/mi"),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      route.evaluate((element) => (element as HTMLCanvasElement).toDataURL()),
+    )
+    .not.toBe(firstSampleRoute);
+  await analysis.getByText("Recorded timer pauses (1)").press("Enter");
+  await expect(analysis.getByText("Elapsed 10:00 to 12:00")).toBeVisible();
+  await expect(analysis.locator(".fit-timer-pause")).toBeVisible();
+  const compact = analysis.getByRole("checkbox", { name: "Compact pauses" });
+  await expect(compact).not.toBeChecked();
+  await compact.check();
+  await expect(
+    analysis.getByText(/^Elapsed time excluding recorded pauses/),
+  ).toBeVisible();
+  await expect(analysis.locator(".fit-timer-pause")).toHaveCount(0);
+  await expect(
+    analysis.getByText("Elapsed 30:00 · Pace 8:23/mi"),
+  ).toBeVisible();
+  await expect(analysis.getByText("Elapsed 10:00 to 12:00")).toBeVisible();
+  await compact.uncheck();
+  const average = analysis.getByRole("checkbox", {
+    name: "Show 10-second pace average",
+  });
+  await expect(average).not.toBeChecked();
+  await average.check();
+  await expect(
+    analysis.getByText(
+      "Elapsed 30:00 · Pace 8:23/mi · 10-second average 8:23/mi",
+    ),
+  ).toBeVisible();
+  await average.uncheck();
+  await expect(
+    analysis.getByText("Elapsed 30:00 · Pace 8:23/mi", { exact: true }),
+  ).toBeVisible();
+  await expect(analysis.locator(".fit-timer-pause")).toBeVisible();
+  const openAnalysis = page.getByRole("button", { name: "Full Analysis" });
+  await openAnalysis.press("Enter");
+  const workspace = page.getByRole("region", {
+    name: "Activity Analysis",
+    exact: true,
+  });
+  await expect(
+    workspace.getByRole("heading", { name: "Activity Analysis" }),
+  ).toBeFocused();
+  await expect(
+    workspace.getByRole("img", { name: "Recorded route" }),
+  ).toBeVisible();
+  const overlay = workspace.getByRole("combobox", { name: "Metric overlay" });
+  await expect(overlay).toHaveValue("");
+  await overlay.selectOption("heartRate");
+  await expect(
+    workspace.getByText(/Heart rate \(bpm, right axis\)/),
+  ).toBeVisible();
+  await expect(workspace.getByText(/Heart rate 145 bpm/)).toBeVisible();
+  await workspace.getByRole("slider", { name: "Recorded sample" }).press("End");
+  await expect(workspace.getByText(/Heart rate Not recorded/)).toBeVisible();
+  const zoomSample = workspace.getByRole("slider", { name: "Recorded sample" });
+  await workspace
+    .getByRole("button", { name: "Lap 1", exact: true })
+    .press("Enter");
+  await expect(
+    workspace.getByText("Zoomed to lap 1 · 0:00 to 22:00"),
+  ).toBeVisible();
+  await expect(zoomSample).toBeDisabled();
+  await workspace
+    .getByRole("button", { name: "Show full recording" })
+    .press("Enter");
+  await expect(workspace.getByText(/Zoomed to lap/)).toHaveCount(0);
+  await expect(zoomSample).toBeEnabled();
+  const recordingSelect = workspace.getByRole("combobox", {
+    name: "Confirmed recording",
+  });
+  await expect(recordingSelect).toHaveValue("synthetic-correction-fit");
+  await recordingSelect.press("End");
+  await expect(recordingSelect).toHaveValue("synthetic-warmup-fit");
+  await expect(
+    workspace.getByText("No laps were recorded in this FIT file."),
+  ).toBeVisible();
+  await expect(
+    workspace.getByRole("img", { name: "Recorded route" }),
+  ).toHaveCount(0);
+  await recordingSelect.press("Home");
+  await expect(
+    workspace.getByRole("img", { name: "Recorded route" }),
+  ).toBeVisible();
+  await workspace
+    .getByRole("button", { name: "Back to History" })
+    .press("Enter");
+  await expect(openAnalysis).toBeFocused();
+  await expect(workspace).toHaveCount(0);
   const trigger = page.getByRole("button", { name: "Correct FIT feedback" });
   await page.setViewportSize({ width: 680, height: 768 });
   await trigger.press("Enter");
@@ -1154,7 +1349,17 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
 
   await page.reload();
   const other = page.getByRole("region", { name: "Other activities" });
-  await expect(other.getByText("Recorded: 5.00 mi · 40:00")).toBeVisible();
+  await expect(other.getByText("Recorded: 6.00 mi · 50:00")).toBeVisible();
+  await other
+    .getByRole("button", { name: "Full Analysis for other activity" })
+    .press("Enter");
+  await expect(
+    workspace.getByRole("img", { name: "Recorded route" }),
+  ).toBeVisible();
+  await expect(
+    workspace.getByRole("combobox", { name: "Confirmed recording" }),
+  ).toHaveValue("synthetic-correction-fit");
+  await page.getByRole("button", { name: /^Today,/ }).click();
   const openOther = other.getByRole("button", { name: "View other activity" });
   await openOther.press("Tab");
   await page.keyboard.press("Shift+Tab");
@@ -1181,4 +1386,48 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   );
   expect(reopened.fitSourceActivities).toEqual(data.fitSourceActivities);
   expect(reopened.fitSources).toEqual(data.fitSources);
+
+  const dense = reopened.fitSourceActivities[0];
+  dense.elapsedDurationSeconds = 10_800;
+  dense.recordCount = 10_801;
+  dense.samples = Array.from(
+    { length: dense.recordCount },
+    (_, elapsedSeconds) => ({
+      id: "synthetic-dense-" + elapsedSeconds,
+      sourceIndex: elapsedSeconds,
+      elapsedSeconds,
+      speedMetersPerSecond: 3 + (elapsedSeconds % 60) / 150,
+      position: {
+        latitudeDegrees: 35 + elapsedSeconds / 1_000_000,
+        longitudeDegrees: -120 - elapsedSeconds / 1_000_000,
+      },
+    }),
+  );
+  await page.evaluate(
+    (snapshot) => localStorage.setItem("stride-plan:data:v1", snapshot),
+    JSON.stringify(reopened),
+  );
+  await page.reload();
+  await page.getByRole("button", { name: /^Activities,/ }).click();
+  await page
+    .getByRole("button", { name: "Full Analysis", exact: true })
+    .press("Enter");
+  const denseSample = workspace.getByRole("slider", {
+    name: "Recorded sample",
+  });
+  await denseSample.press("End");
+  await expect(denseSample).toHaveValue("10800");
+  await expect(workspace.getByText(/^Elapsed 3:00:00 · Pace/)).toBeVisible();
+  await denseSample.press("Home");
+  await expect(denseSample).toHaveValue("0");
+  const xAxis = workspace.locator(
+    ".recharts-xAxis .recharts-cartesian-axis-line",
+  );
+  await xAxis.scrollIntoViewIfNeeded();
+  const axis = await xAxis.boundingBox();
+  if (!axis) throw new Error("Expected a visible elapsed chart axis");
+  await page.mouse.move(axis.x + axis.width * 0.75, axis.y - 45);
+  await expect
+    .poll(async () => Number(await denseSample.inputValue()))
+    .toBeGreaterThan(5400);
 });

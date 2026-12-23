@@ -19,6 +19,9 @@ const state = vi.hoisted(() => ({
     sessions: [] as unknown[],
     journals: [],
     activities: [],
+    fitSourceActivities: [] as ReturnType<
+      typeof createInitialData
+    >["fitSourceActivities"],
     shoes: [] as ReturnType<typeof createInitialData>["shoes"],
     logicalActivities: undefined as LogicalActivityState | undefined,
     settings: {},
@@ -34,6 +37,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 10, 4, 12));
   state.data.logicalActivities = undefined;
   state.data.shoes = createInitialData().shoes;
+  state.data.fitSourceActivities = [];
   state.data.sessions = createSeedSessions().filter(
     (s) => s.scheduledDate === "2026-11-04",
   );
@@ -316,6 +320,31 @@ describe("Today states", () => {
     expect(link).toHaveFocus();
     fireEvent.click(link);
     expect(openConfirmedActivity).toHaveBeenCalledWith("confirmed-fit");
+    expect(
+      within(card).queryByRole("button", {
+        name: "Full Analysis for FIT workout",
+      }),
+    ).not.toBeInTheDocument();
+    state.data.fitSourceActivities = [
+      {
+        id: "synthetic-recording",
+        sourceId: "fit-source:synthetic",
+        sourceIndex: 0,
+        occurredAt: time,
+        sport: "running",
+        distanceMeters: 6839.712,
+        recordCount: 0,
+        laps: [],
+        samples: [],
+      },
+    ];
+    rerender(dashboard());
+    fireEvent.click(
+      within(card).getByRole("button", {
+        name: "Full Analysis for FIT workout",
+      }),
+    );
+    expect(openConfirmedActivity).toHaveBeenCalledWith("confirmed-fit", true);
     expect(within(card).getByText("6/10")).toBeVisible();
     expect(
       within(card).getByText("Average heart rate").nextElementSibling,

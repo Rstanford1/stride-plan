@@ -70,6 +70,7 @@ export class FitImportService {
         durationSeconds: activity.durationSeconds,
         elapsedDurationSeconds: activity.elapsedDurationSeconds,
         timerDurationSeconds: activity.timerDurationSeconds,
+        ...(activity.pauses?.length ? { pauses: activity.pauses } : {}),
         averageHr: activity.averageHr,
         totalAscentMeters: activity.totalAscentMeters,
         recordCount: activity.recordCount,

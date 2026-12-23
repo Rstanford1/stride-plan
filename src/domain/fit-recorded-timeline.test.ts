@@ -1,5 +1,10 @@
 import { expect, it } from "vitest";
-import { recordedFitTimeline } from "./fit-recorded-timeline";
+import {
+  compactFitElapsed,
+  recordedFitTimeline,
+  recordedLapWindow,
+  trailingPaceAverage,
+} from "./fit-recorded-timeline";
 import type { FitSourceActivity } from "./types";
 
 const recording: FitSourceActivity = {
@@ -15,7 +20,12 @@ const recording: FitSourceActivity = {
   samples: [
     { id: "unknown-start", sourceIndex: 0, speedMetersPerSecond: 2 },
     { id: "start", sourceIndex: 1, elapsedSeconds: 0, speedMetersPerSecond: 2 },
-    { id: "missing-speed", sourceIndex: 2, elapsedSeconds: 200 },
+    {
+      id: "missing-speed",
+      sourceIndex: 2,
+      elapsedSeconds: 200,
+      position: { latitudeDegrees: 35, longitudeDegrees: -120 },
+    },
     {
       id: "out-of-order",
       sourceIndex: 3,
@@ -27,6 +37,7 @@ const recording: FitSourceActivity = {
       sourceIndex: 4,
       elapsedSeconds: 400,
       speedMetersPerSecond: 0,
+      position: { latitudeDegrees: 95, longitudeDegrees: -120 },
     },
   ],
   laps: [
@@ -57,9 +68,13 @@ it("plots recorded speed at usable elapsed timestamps and preserves gaps", () =>
     ],
     unplacedSamples: 2,
   });
-  expect(recordedFitTimeline(recording, "mi").points[0].pace).toBeCloseTo(
-    804.672,
-  );
+  const timeline = recordedFitTimeline(recording, "mi");
+  expect(timeline.points[1].position).toEqual({
+    latitudeDegrees: 35,
+    longitudeDegrees: -120,
+  });
+  expect(timeline.points[2].position).toBeUndefined();
+  expect(timeline.points[0].pace).toBeCloseTo(804.672);
 });
 
 it("uses elapsed lap anchors and never substitutes timer duration for the end", () => {
@@ -80,4 +95,52 @@ it("uses elapsed lap anchors and never substitutes timer duration for the end", 
       "km",
     ).laps[1].end,
   ).toBeUndefined();
+});
+
+it("keeps nearby elapsed context and clips the lap window to the source", () => {
+  expect(recordedLapWindow({ start: 100, end: 200 }, 0, 250)).toEqual([
+    90, 210,
+  ]);
+  expect(recordedLapWindow({ start: 0, end: 100 }, 0, 105)).toEqual([0, 105]);
+  expect(recordedLapWindow({ start: 100 }, 0, 250)).toBeUndefined();
+  expect(recordedLapWindow({ start: 300, end: 400 }, 0, 250)).toBeUndefined();
+});
+
+it("compresses only recorded pause time, including positions inside a pause", () => {
+  const pauses = [
+    { startElapsedSeconds: 60, endElapsedSeconds: 90 },
+    { startElapsedSeconds: 150, endElapsedSeconds: 180 },
+  ];
+  expect(
+    [0, 60, 75, 90, 120, 150, 165, 180, 220].map((time) =>
+      compactFitElapsed(time, pauses),
+    ),
+  ).toEqual([0, 60, 60, 60, 90, 120, 120, 120, 160]);
+  expect(compactFitElapsed(220, [])).toBe(220);
+});
+
+it("averages trailing recorded pace within ten seconds and resets at gaps", () => {
+  expect(
+    trailingPaceAverage([
+      { elapsed: 0, pace: 300 },
+      { elapsed: 4, pace: 400 },
+      { elapsed: 11, pace: 500 },
+      { elapsed: 12, pace: null },
+      { elapsed: 13, pace: 350 },
+      { elapsed: 25, pace: 600 },
+    ]),
+  ).toEqual([300, 350, 450, null, 350, 600]);
+});
+
+it("does not average pace across a source timer pause", () => {
+  expect(
+    trailingPaceAverage(
+      [
+        { elapsed: 1, pace: 300 },
+        { elapsed: 6, pace: 400 },
+        { elapsed: 8, pace: 500 },
+      ],
+      [{ startElapsedSeconds: 2, endElapsedSeconds: 5 }],
+    ),
+  ).toEqual([300, 400, 450]);
 });
