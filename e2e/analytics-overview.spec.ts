@@ -139,3 +139,46 @@ test("Upcoming context uses scheduled dates and excludes past sessions and rest 
     "No distance recorded",
   );
 });
+
+test("Workout execution counts due scheduled workouts and keeps missing outcomes separate", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(2026, 10, 4, 12));
+  const data = createInitialData();
+  const workout = data.sessions.find(({ kind }) => kind === "workout")!;
+  const records = [
+    ["completed", "2026-11-02"],
+    ["skipped", "2026-11-03"],
+    ["planned", "2026-11-04"],
+    ["planned", "2026-11-05"],
+  ] as const;
+  data.sessions = records.map(([status, scheduledDate], index) => ({
+    ...workout,
+    id: "synthetic-workout-" + index,
+    originalDate: scheduledDate,
+    scheduledDate,
+    status,
+  }));
+  await page.addInitScript((snapshot) => {
+    localStorage.setItem("stride-plan:data:v1", snapshot);
+  }, JSON.stringify(data));
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+  await page
+    .getByRole("navigation", { name: "Analytics views" })
+    .getByRole("button", { name: "Training", exact: true })
+    .press("Enter");
+
+  const execution = page.getByRole("region", { name: "Workout execution" });
+  for (const [label, count] of [
+    ["Workouts scheduled through today", "3"],
+    ["Completed", "1"],
+    ["Modified", "0"],
+    ["Skipped", "1"],
+    ["No recorded outcome", "1"],
+  ]) {
+    await expect(
+      execution.getByText(label, { exact: true }).locator("+ dd"),
+    ).toHaveText(count);
+  }
+});

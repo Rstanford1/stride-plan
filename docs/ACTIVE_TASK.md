@@ -126,7 +126,10 @@ shows plan-week volume and recorded RPE. Chromium and local verification passed.
 Run-type Mix uses current explicit journal classifications and an unclassified
 row. Chromium verified a corrected run type counts once. Long-run progression plots recorded distances without
 substituting zero for missing distances. Chromium and local verification passed.
-Next show Workout Execution with an explicit scheduled-through-today denominator.
+Workout Execution reports the count of workouts scheduled through today and
+keeps absent outcomes separate from skips. Chromium and local verification
+passed. Next expose original coach pace references from the active plan before
+adding any versioned pace profiles or distribution rules.
 
 Synthetic Chromium previews at
 1366×768 cover the planned Today example and the Training schedule in both

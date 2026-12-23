@@ -52,6 +52,24 @@ export function TrendsScreen() {
       left.scheduledDate.localeCompare(right.scheduledDate),
     )
     .slice(0, 3);
+  const workoutExecution = planSessions
+    .filter(
+      ({ kind, scheduledDate }) => kind === "workout" && scheduledDate <= today,
+    )
+    .reduce(
+      (counts, { status }) => {
+        counts.scheduled += 1;
+        if (
+          status === "completed" ||
+          status === "modified" ||
+          status === "skipped"
+        ) {
+          counts[status] += 1;
+        }
+        return counts;
+      },
+      { scheduled: 0, completed: 0, modified: 0, skipped: 0 },
+    );
   const weeklyMetrics = useMemo(() => {
     const sourceWeeks = activePlan?.source.weeks ?? [];
     const weeks = new Set([
@@ -526,6 +544,45 @@ export function TrendsScreen() {
               </>
             ) : (
               <p>No long-run distances recorded in this plan.</p>
+            )}
+          </section>
+        )}
+        {view === "training" && (
+          <section
+            className="panel chart-panel"
+            aria-labelledby="analytics-workout-execution"
+          >
+            <h2 id="analytics-workout-execution">Workout execution</h2>
+            {workoutExecution.scheduled === 0 ? (
+              <p>No workouts scheduled through today.</p>
+            ) : (
+              <dl className="analytics-summary-metrics">
+                <div>
+                  <dt>Workouts scheduled through today</dt>
+                  <dd>{workoutExecution.scheduled}</dd>
+                </div>
+                <div>
+                  <dt>Completed</dt>
+                  <dd>{workoutExecution.completed}</dd>
+                </div>
+                <div>
+                  <dt>Modified</dt>
+                  <dd>{workoutExecution.modified}</dd>
+                </div>
+                <div>
+                  <dt>Skipped</dt>
+                  <dd>{workoutExecution.skipped}</dd>
+                </div>
+                <div>
+                  <dt>No recorded outcome</dt>
+                  <dd>
+                    {workoutExecution.scheduled -
+                      workoutExecution.completed -
+                      workoutExecution.modified -
+                      workoutExecution.skipped}
+                  </dd>
+                </div>
+              </dl>
             )}
           </section>
         )}
