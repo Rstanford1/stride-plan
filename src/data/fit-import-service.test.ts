@@ -42,6 +42,7 @@ describe("FIT import service", () => {
       bytes: createFitFixture({
         withPosition: true,
         elapsedDurationSeconds: 1_920,
+        pause: { startElapsedSeconds: 600, endElapsedSeconds: 720 },
       }),
       importedAt: "2026-11-14T17:00:00.000Z",
       existingSources: [],
@@ -66,6 +67,7 @@ describe("FIT import service", () => {
       durationSeconds: 1_800,
       elapsedDurationSeconds: 1_920,
       timerDurationSeconds: 1_800,
+      pauses: [{ startElapsedSeconds: 600, endElapsedSeconds: 720 }],
     });
     expect(activity.samples[0]).toMatchObject({
       elapsedSeconds: 0,

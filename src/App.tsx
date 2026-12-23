@@ -39,12 +39,15 @@ export default function App() {
   const [activitiesView, setActivitiesView] =
     useState<ActivitiesView>("history");
   const [reviewActivityId, setReviewActivityId] = useState<string>();
-  const [requestedActivityId, setRequestedActivityId] = useState<string>();
+  const [requestedActivity, setRequestedActivity] = useState<{
+    id: string;
+    openAnalysis: boolean;
+  }>();
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
       if (event.altKey && /^[1-6]$/.test(event.key)) {
-        setRequestedActivityId(undefined);
+        setRequestedActivity(undefined);
         setReviewActivityId(undefined);
         setScreen(nav[Number(event.key) - 1].id);
         document.getElementById("main-content")?.focus();
@@ -92,7 +95,7 @@ export default function App() {
       </div>
     );
   function openActivityReview(activityId?: string) {
-    setRequestedActivityId(undefined);
+    setRequestedActivity(undefined);
     setReviewActivityId(activityId);
     setActivitiesView("review");
     setScreen("activities");
@@ -121,7 +124,7 @@ export default function App() {
                 key={item.id}
                 className={screen === item.id ? "nav-item active" : "nav-item"}
                 onClick={() => {
-                  setRequestedActivityId(undefined);
+                  setRequestedActivity(undefined);
                   setReviewActivityId(undefined);
                   setScreen(item.id);
                 }}
@@ -160,9 +163,9 @@ export default function App() {
         {screen === "today" && (
           <TodayDashboard
             openActivityReview={openActivityReview}
-            openConfirmedActivity={(activityId) => {
+            openConfirmedActivity={(activityId, openAnalysis = false) => {
               setReviewActivityId(undefined);
-              setRequestedActivityId(activityId);
+              setRequestedActivity({ id: activityId, openAnalysis });
               setActivitiesView("history");
               setScreen("activities");
               document.getElementById("main-content")?.focus();
@@ -185,7 +188,8 @@ export default function App() {
             view={activitiesView}
             onViewChange={setActivitiesView}
             initialReviewId={reviewActivityId}
-            initialActivityId={requestedActivityId}
+            initialActivityId={requestedActivity?.id}
+            initialAnalysisOpen={requestedActivity?.openAnalysis}
           />
         )}
         {screen === "analytics" && <TrendsScreen />}

@@ -165,6 +165,7 @@ function WorkoutCard({
   past,
   onLog,
   onOpenActivity,
+  analysisRecordingIds,
   projected,
   historical = false,
   moveSession,
@@ -178,7 +179,8 @@ function WorkoutCard({
   shoeNames: ReadonlyMap<string, string>;
   past: boolean;
   onLog: () => void;
-  onOpenActivity?: (id: string) => void;
+  onOpenActivity?: (id: string, openAnalysis?: boolean) => void;
+  analysisRecordingIds: ReadonlySet<string>;
   projected?: ProjectedSession;
   historical?: boolean;
   sourcePlan?: TrainingPlan | null;
@@ -198,14 +200,26 @@ function WorkoutCard({
     const label =
       index === undefined ? "View activity" : `View activity ${index + 1}`;
     return (
-      <button
-        type="button"
-        className="button secondary"
-        aria-label={`${label} for ${session.title}`}
-        onClick={() => onOpenActivity(activity.logicalActivityId)}
-      >
-        {label}
-      </button>
+      <>
+        <button
+          type="button"
+          className="button secondary"
+          aria-label={`${label} for ${session.title}`}
+          onClick={() => onOpenActivity(activity.logicalActivityId)}
+        >
+          {label}
+        </button>
+        {activity.fitActivityIds.some((id) => analysisRecordingIds.has(id)) && (
+          <button
+            type="button"
+            className="button secondary"
+            aria-label={`Full Analysis for ${session.title}${index === undefined ? "" : " activity " + (index + 1)}`}
+            onClick={() => onOpenActivity(activity.logicalActivityId, true)}
+          >
+            Full Analysis
+          </button>
+        )}
+      </>
     );
   }
 
@@ -494,10 +508,13 @@ export function TodayDashboard({
 }: {
   openActivityReview: (activityId: string) => void;
   openPlan: () => void;
-  openConfirmedActivity?: (id: string) => void;
+  openConfirmedActivity?: (id: string, openAnalysis?: boolean) => void;
 }) {
   const { data, activePlan, activeProjection, moveSession } = useAppData();
   const confirmed = logicalActivityCredits(data.logicalActivities);
+  const analysisRecordingIds = new Set(
+    data.fitSourceActivities.map(({ id }) => id),
+  );
   const shoeNames = new Map(data.shoes.map((shoe) => [shoe.id, shoe.name]));
   const confirmedBySession = new Map<string, LogicalActivityCredit[]>();
   for (const credit of confirmed) {
@@ -812,6 +829,7 @@ export function TodayDashboard({
                   : undefined
               }
               onOpenActivity={openConfirmedActivity}
+              analysisRecordingIds={analysisRecordingIds}
               past={selectedDate < today}
               onLog={() => setEditing({ session })}
               projected={projectedById.get(session.id)}
@@ -869,6 +887,7 @@ export function TodayDashboard({
               confirmedActivities={confirmedBySession.get(session.id)}
               shoeNames={shoeNames}
               onOpenActivity={openConfirmedActivity}
+              analysisRecordingIds={analysisRecordingIds}
               onLog={() => {}}
             />
           ))}
@@ -906,6 +925,28 @@ export function TodayDashboard({
                       View activity
                     </button>
                   )}
+                  {openConfirmedActivity &&
+                    activity.fitActivityIds.some((id) =>
+                      analysisRecordingIds.has(id),
+                    ) && (
+                      <button
+                        type="button"
+                        className="button secondary"
+                        aria-label={
+                          otherActivities.length === 1
+                            ? "Full Analysis for other activity"
+                            : `Full Analysis for other activity ${index + 1}`
+                        }
+                        onClick={() =>
+                          openConfirmedActivity(
+                            activity.logicalActivityId,
+                            true,
+                          )
+                        }
+                      >
+                        Full Analysis
+                      </button>
+                    )}
                 </div>
               </li>
             ))}

@@ -1,5 +1,5 @@
 import FitParser, { type ParsedFit } from "fit-file-parser";
-import type { FitSourceSample } from "./types";
+import type { FitSourceSample, FitTimerPause } from "./types";
 
 type ParsedLap = NonNullable<ParsedFit["laps"]>[number];
 type ParsedSession = NonNullable<ParsedFit["sessions"]>[number];
@@ -39,6 +39,7 @@ export interface DecodedFitActivity {
   durationSeconds?: number;
   elapsedDurationSeconds?: number;
   timerDurationSeconds?: number;
+  pauses?: FitTimerPause[];
   averageHr?: number;
   totalAscentMeters?: number;
   recordCount: number;
@@ -126,6 +127,47 @@ function sessionLaps(
   });
 }
 
+/** Only complete timer stop/resume pairs inside the source session define pauses. */
+export function recordedTimerPauses(
+  events: ParsedFit["events"],
+  sessionStart: number,
+  elapsedDuration?: number,
+): NonNullable<DecodedFitActivity["pauses"]> {
+  if (
+    !Number.isFinite(sessionStart) ||
+    !elapsedDuration ||
+    !Number.isFinite(elapsedDuration)
+  )
+    return [];
+  const pauses: NonNullable<DecodedFitActivity["pauses"]> = [];
+  let lastElapsed = -1;
+  let stoppedAt: number | undefined;
+  for (const event of events ?? []) {
+    if (
+      event.event !== "timer" ||
+      (event.event_type !== "start" && event.event_type !== "stop_all")
+    )
+      continue;
+    const elapsed = ((event.timestamp?.getTime() ?? NaN) - sessionStart) / 1000;
+    if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed > elapsedDuration)
+      continue;
+    if (elapsed < lastElapsed) return [];
+    lastElapsed = elapsed;
+    if (event.event_type === "stop_all") {
+      stoppedAt ??= elapsed;
+    } else {
+      if (stoppedAt !== undefined && elapsed > stoppedAt) {
+        pauses.push({
+          startElapsedSeconds: stoppedAt,
+          endElapsedSeconds: elapsed,
+        });
+      }
+      stoppedAt = undefined;
+    }
+  }
+  return pauses;
+}
+
 function normalizeDocument(
   document: ParsedFit,
   documentIndex: number,
@@ -139,6 +181,11 @@ function normalizeDocument(
         "A FIT session is missing a usable start time.",
       );
     }
+    const pauses = recordedTimerPauses(
+      document.events,
+      session.start_time?.getTime() ?? NaN,
+      session.total_elapsed_time,
+    );
     const laps = sessionLaps(document, session, sessions.length);
     const records =
       session.laps?.flatMap((lap) => lap.records ?? []) ??
@@ -153,6 +200,7 @@ function normalizeDocument(
       durationSeconds: session.total_timer_time ?? session.total_elapsed_time,
       elapsedDurationSeconds: session.total_elapsed_time,
       timerDurationSeconds: session.total_timer_time,
+      ...(pauses.length > 0 ? { pauses } : {}),
       averageHr: session.avg_heart_rate,
       totalAscentMeters: session.total_ascent,
       recordCount: records.length,
