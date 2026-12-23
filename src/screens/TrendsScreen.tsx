@@ -30,7 +30,11 @@ import { useLocalDate } from "../utils/use-local-date";
 import { isoDate } from "./TodayDashboard";
 import "./TrendsScreen.css";
 
-export function TrendsScreen() {
+export function TrendsScreen({
+  openConfirmedActivity,
+}: {
+  openConfirmedActivity?: (id: string) => void;
+}) {
   const { data, activePlan } = useAppData();
   const [view, setView] = useState<"overview" | "training">("overview");
   const today = isoDate(useLocalDate());
@@ -300,7 +304,27 @@ export function TrendsScreen() {
                         recorded,
                       }) => (
                         <tr key={logicalActivityId}>
-                          <th scope="row">{title}</th>
+                          <th scope="row">
+                            {openConfirmedActivity ? (
+                              <button
+                                type="button"
+                                className="button secondary"
+                                aria-label={
+                                  title +
+                                  " · " +
+                                  assignedDate +
+                                  " · View in History"
+                                }
+                                onClick={() =>
+                                  openConfirmedActivity(logicalActivityId)
+                                }
+                              >
+                                {title}
+                              </button>
+                            ) : (
+                              title
+                            )}
+                          </th>
                           <td>
                             <time dateTime={assignedDate}>
                               {formatDate(assignedDate, { year: "numeric" })}

@@ -94,6 +94,13 @@ export default function App() {
         <span>Opening your plan…</span>
       </div>
     );
+  function openConfirmedActivity(activityId: string, openAnalysis = false) {
+    setReviewActivityId(undefined);
+    setRequestedActivity({ id: activityId, openAnalysis });
+    setActivitiesView("history");
+    setScreen("activities");
+    document.getElementById("main-content")?.focus();
+  }
   function openActivityReview(activityId?: string) {
     setRequestedActivity(undefined);
     setReviewActivityId(activityId);
@@ -163,13 +170,7 @@ export default function App() {
         {screen === "today" && (
           <TodayDashboard
             openActivityReview={openActivityReview}
-            openConfirmedActivity={(activityId, openAnalysis = false) => {
-              setReviewActivityId(undefined);
-              setRequestedActivity({ id: activityId, openAnalysis });
-              setActivitiesView("history");
-              setScreen("activities");
-              document.getElementById("main-content")?.focus();
-            }}
+            openConfirmedActivity={openConfirmedActivity}
             openPlan={() => {
               setTrainingView("plan");
               setScreen("training");
@@ -192,7 +193,9 @@ export default function App() {
             initialAnalysisOpen={requestedActivity?.openAnalysis}
           />
         )}
-        {screen === "analytics" && <TrendsScreen />}
+        {screen === "analytics" && (
+          <TrendsScreen openConfirmedActivity={openConfirmedActivity} />
+        )}
         {screen === "shoes" && <ShoesScreen />}
         {screen === "settings" && <DataScreen />}
       </main>
