@@ -24,3 +24,79 @@
   margin-block: var(--space-3);
   overflow-x: auto;
 }
+
+.mileage-inspection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.mileage-inspection output {
+  font-variant-numeric: tabular-nums;
+  min-block-size: 2lh;
+  flex: 1 1 18rem;
+}
+
+.weekly-columns,
+.mileage-key {
+  --recorded: #006bc7;
+  --mark: #484848;
+  --future: #e5e5e5;
+  --track: #eaf3fc;
+}
+@media (prefers-color-scheme: dark) {
+  .weekly-columns,
+  .mileage-key {
+    --recorded: #74b8ff;
+    --mark: #d1d1d1;
+    --future: #373737;
+    --track: #29394b;
+  }
+}
+.weekly-columns {
+  display: flex;
+  overflow-x: auto;
+  padding: 5px;
+  gap: 4px;
+}
+.weekly-columns button {
+  flex: 1 0 6rem;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 6px;
+}
+.weekly-columns button[aria-pressed="true"] {
+  border-color: var(--recorded);
+}
+.weekly-track {
+  position: relative;
+  width: 2rem;
+  height: 10rem;
+  border-bottom: 1px solid var(--mark);
+}
+.weekly-track span {
+  position: absolute;
+  inset: auto 0 0;
+}
+.weekly-track .current {
+  background: var(--track);
+}
+.weekly-track .upcoming {
+  background: var(--future);
+}
+.weekly-track .actual {
+  background: var(--recorded);
+}
+.weekly-track .target {
+  inset-inline: -5px;
+  border-top: 3px solid var(--mark);
+}
+.recorded-value,
+.mileage-key strong {
+  color: var(--recorded);
+}
