@@ -6,7 +6,7 @@ import { projectShoeMileage } from "../domain/logical-activity-accounting";
 import "./ShoesScreen.css";
 
 export function ShoesScreen() {
-  const { data } = useAppData();
+  const { data, updateShoe } = useAppData();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const projected = projectShoeMileage(data);
   const shoes = data.shoes
@@ -86,6 +86,15 @@ export function ShoesScreen() {
               {selected.retired ? "Retired" : "Active"}
               {selected.isDefault && " · Default shoe"}
             </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedId(selected.id);
+                updateShoe(selected.id, { retired: !selected.retired });
+              }}
+            >
+              {selected.retired ? "Reactivate shoe" : "Retire shoe"}
+            </button>
             <div className="shoe-mileage">
               <span>Total recorded mileage</span>
               <strong>{formatMiles(selected.mileageMiles)}</strong>

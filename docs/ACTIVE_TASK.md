@@ -132,3 +132,4 @@ open.
 Keep this entry point on main and update the queue at meaningful coordination
 checkpoints. Keep exact task evidence with its draft or focused repository record.
 [Project Status](PROJECT_STATUS.md) retains the separate acceptance ledger.
+PR #74 lifecycle controls follow visual handoff Shoes. App tests (5) and TypeScript passed. Next implement metadata and test persistence.
