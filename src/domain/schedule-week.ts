@@ -39,6 +39,23 @@ export function scheduleWeekCalendar(
 
 export type ScheduleWeekSummary = ReturnType<typeof summarizeScheduleWeek>;
 
+export function dueCoreProgress(sessions: PlannedSession[], today: string) {
+  const due = sessions.filter(
+    (session) =>
+      !session.retiredAt &&
+      session.kind !== "rest" &&
+      !session.flexible &&
+      session.scheduledDate <= today,
+  );
+  return {
+    coreThroughToday: due,
+    coreTotal: due.length,
+    coreCompleted: due.filter((session) =>
+      countsAsFullyCompleted(session.status),
+    ).length,
+  };
+}
+
 export function summarizeScheduleWeek(
   { start, end }: { start: string; end: string },
   sessions: PlannedSession[],
@@ -58,8 +75,9 @@ export function summarizeScheduleWeek(
   };
   if (state === "upcoming") return { state, planned };
 
-  const coreThroughToday = core.filter(
-    (session) => session.scheduledDate <= today,
+  const { coreThroughToday, coreTotal, coreCompleted } = dueCoreProgress(
+    sessions,
+    today,
   );
   const flexibleThroughToday = flexible.filter(
     (session) => session.scheduledDate <= today,
@@ -71,10 +89,8 @@ export function summarizeScheduleWeek(
       sessions: [...coreThroughToday, ...flexibleThroughToday],
       core: plannedMileageRange(coreThroughToday),
       flexible: plannedMileageRange(flexibleThroughToday),
-      coreCompleted: coreThroughToday.filter((session) =>
-        countsAsFullyCompleted(session.status),
-      ).length,
-      coreTotal: coreThroughToday.length,
+      coreTotal,
+      coreCompleted,
     },
     remaining:
       training.length - coreThroughToday.length - flexibleThroughToday.length,

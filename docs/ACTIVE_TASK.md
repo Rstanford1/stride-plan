@@ -143,6 +143,8 @@ component and library needs when those features start.
 
 ### Analytics Overview
 
+Core completion on codex/core-due follows the weekly mileage handoff. Shared schedule logic separates core due through today from full-plan counts. Four Chromium tests passed including 1 of 3 due versus 1 of 4 scheduled with a completed flexible run. Local verify passed 502 tests and production build. Hold merges until #69 merges. Then recheck #76 and integrate current main before reviewing final CI.
+
 Visual handoff Weekly mileage requires missing future actuals. On codex/analytics-future, four Chromium tests passed including the date boundary for weekly mileage. TypeScript and four Chromium tests passed with fixed inspection, keyboard week selection and reset. Weekly mileage uses a shared zero-based scale and planned crossbars. Local verify passed 502 tests and build before the final date lookup cleanup. Four Chromium tests passed again with marker, pointer and keyboard assertions. Next check final CI and connect Recent Activity to History. Owner visual review remains open.
 
 Resume `codex/analytics-overview`, based on `a6810c8`. Plan summary separates
