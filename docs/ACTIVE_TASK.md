@@ -123,3 +123,11 @@ open.
 Keep this entry point on main and update the queue at meaningful coordination
 checkpoints. Keep exact task evidence with its draft or focused repository record.
 [Project Status](PROJECT_STATUS.md) retains the separate acceptance ledger.
+
+## Training view underline pilot
+
+Resume `codex/training-underline`, based on `a6810c8`. The Training view
+underline follows the selected button while the view and current-page state
+change immediately. Chromium verified rapid keyboard switching, focus, resize,
+and reduced motion. The Training browser tests and `pnpm verify` passed.
+Installed Windows DPI and owner visual review remain open.
