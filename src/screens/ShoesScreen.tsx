@@ -89,6 +89,7 @@ export function ShoesScreen() {
               {selected.isDefault && " · Default shoe"}
             </p>
             <button
+              className="button secondary"
               type="button"
               onClick={() => {
                 setSelectedId(selected.id);
@@ -172,7 +173,11 @@ function ShoeDetails({ shoe }: { shoe: Shoe }) {
         {shoe.goalMiles !== undefined && (
           <p>Mileage goal · {formatRecordedMiles(shoe.goalMiles)}</p>
         )}
-        <button type="button" onClick={() => setEditing(true)}>
+        <button
+          className="button secondary"
+          type="button"
+          onClick={() => setEditing(true)}
+        >
           Edit shoe
         </button>
       </>
@@ -226,8 +231,14 @@ function ShoeDetails({ shoe }: { shoe: Shoe }) {
           defaultValue={shoe.goalMiles}
         />
       </label>
-      <button type="submit">Save changes</button>
-      <button type="button" onClick={() => setEditing(false)}>
+      <button className="button primary" type="submit">
+        Save changes
+      </button>
+      <button
+        className="button secondary"
+        type="button"
+        onClick={() => setEditing(false)}
+      >
         Cancel
       </button>
     </form>
