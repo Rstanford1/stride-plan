@@ -30,8 +30,14 @@ Save/Open, preview cancellation, clean-profile restore, and restart.
   local temporary directory. `run.log` contains `D3_VM_SMOKE_OK` and
   `D3_COMMAND_OK`.
 
-Next checkpoint: independent data-integrity and recovery audit and owner visual
-review. Routine merges within approved scope use the standing authorization
+The owner accepted PR #69's functionality after manual review of the isolated
+Windows candidate. The current appearance is not approved as the final design.
+The approved visual standard remains in force. Defer nonblocking improvements
+to visual polish, smoothness, and overall refinement to the visual refinement
+phase.
+
+Next checkpoint: independent data-integrity and recovery audit.
+Routine merges within approved scope use the standing authorization
 and checks in [AGENTS.md](../AGENTS.md). Trial authorization remains separate.
 
 Portable ZIP export [#54](https://github.com/Rstanford1/stride-plan/pull/54)
