@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createFitFixture } from "../test/fit-fixture";
-import { FitDecodeError, FitFileParserDecoder } from "./fit-decoder";
+import {
+  FitDecodeError,
+  FitFileParserDecoder,
+  recordedTimerPauses,
+} from "./fit-decoder";
 
 describe("FIT decoder", () => {
   it("decodes a generated running activity without relying on personal data", async () => {
@@ -44,4 +48,26 @@ describe("FIT decoder", () => {
       code: "integrity-failed",
     } satisfies Partial<FitDecodeError>);
   });
+});
+
+it("uses complete source timer pairs within the elapsed session", () => {
+  const start = Date.parse("2026-11-07T12:00:00Z");
+  const timer = (eventType: "start" | "stop_all", seconds: number) => ({
+    event: "timer" as const,
+    event_type: eventType,
+    timestamp: new Date(start + seconds * 1000),
+  });
+  const events = [
+    timer("stop_all", -10),
+    timer("start", 0),
+    timer("stop_all", 60),
+    timer("start", 90),
+    timer("stop_all", 300),
+    timer("start", 340),
+  ];
+  expect(recordedTimerPauses(events, start, 300)).toEqual([
+    { startElapsedSeconds: 60, endElapsedSeconds: 90 },
+  ]);
+  expect(recordedTimerPauses(events, start, undefined)).toEqual([]);
+  expect(recordedTimerPauses([events[3], events[2]], start, 300)).toEqual([]);
 });
