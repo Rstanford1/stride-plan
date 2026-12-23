@@ -128,8 +128,10 @@ row. Chromium verified a corrected run type counts once. Long-run progression pl
 substituting zero for missing distances. Chromium and local verification passed.
 Workout Execution reports the count of workouts scheduled through today and
 keeps absent outcomes separate from skips. Chromium and local verification
-passed. Next expose original coach pace references from the active plan before
-adding any versioned pace profiles or distribution rules.
+passed. Training Paces shows original active-plan references, effective date,
+supplied ranges, and coach wording. Component verification exercised both
+supplied and missing ranges. Chromium verified the no-plan state. Versioned pace
+profiles and zone distribution remain separate from this read-only view.
 
 Synthetic Chromium previews at
 1366×768 cover the planned Today example and the Training schedule in both

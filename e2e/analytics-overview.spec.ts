@@ -37,6 +37,9 @@ test("Analytics separates known mileage from core completion and omits unschedul
   ).toBeVisible();
   await expect(page.getByText("No effort ratings recorded.")).toBeVisible();
   await expect(
+    page.getByText("No pace references supplied by the active plan."),
+  ).toBeVisible();
+  await expect(
     page.getByText("No long-run distances recorded in this plan."),
   ).toBeVisible();
   await expect(summary).toHaveCount(0);

@@ -586,6 +586,45 @@ export function TrendsScreen() {
             )}
           </section>
         )}
+        {view === "training" && (
+          <section
+            className="panel chart-panel"
+            aria-labelledby="analytics-training-paces"
+          >
+            <h2 id="analytics-training-paces">Training paces</h2>
+            {activePlan && activePlan.source.paceReferences.length > 0 ? (
+              <>
+                <p>
+                  Active plan references · Effective{" "}
+                  {formatDate(activePlan.effectiveDate, { year: "numeric" })}
+                </p>
+                <dl>
+                  {activePlan.source.paceReferences.map(
+                    ({ id, label, pace, coachText }) => (
+                      <div key={id}>
+                        <dt>{label}</dt>
+                        <dd>
+                          {pace
+                            ? (pace.min === pace.max
+                                ? pace.min
+                                : pace.min + "–" + pace.max) +
+                              " " +
+                              pace.unit
+                            : "No pace range supplied"}
+                          {coachText.map((text, index) => (
+                            <p key={index}>{text}</p>
+                          ))}
+                        </dd>
+                      </div>
+                    ),
+                  )}
+                </dl>
+              </>
+            ) : (
+              <p>No pace references supplied by the active plan.</p>
+            )}
+          </section>
+        )}
       </div>
     </div>
   );
