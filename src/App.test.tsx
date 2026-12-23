@@ -13,6 +13,7 @@ import type {
 } from "./domain/logical-activity";
 
 const appState = vi.hoisted(() => ({
+  updateShoe: vi.fn(),
   ready: true,
   recoveryError: null as null | { kind: string; message: string },
   retryLoading: vi.fn(),
@@ -165,7 +166,7 @@ describe("F1 shell", () => {
     expect(appState.retryLoading).toHaveBeenCalled();
   });
 
-  it("shows existing shoe records without management actions", () => {
+  it("targets lifecycle changes to the selected shoe", () => {
     appState.data.shoes = [
       { id: "a", name: "Daily trainer", mileageMiles: 123.4, isDefault: true },
       {
@@ -179,12 +180,22 @@ describe("F1 shell", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: /Shoes, Alt/ }));
     expect(screen.getAllByText("123.4 mi")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Edit shoe" }));
+    fireEvent.change(screen.getByLabelText("Brand"), {
+      target: { value: " Example " },
+    });
+    fireEvent.click(screen.getByText("Save changes"));
+    expect(appState.updateShoe).toHaveBeenCalledWith(
+      "a",
+      expect.objectContaining({ brand: "Example", name: "Daily trainer" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Retire shoe" }));
+    expect(appState.updateShoe).toHaveBeenCalledWith("a", { retired: true });
     fireEvent.click(screen.getByRole("button", { name: /Old pair/ }));
     expect(
       screen.getByRole("heading", { name: "Old pair" }),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: /Add Shoe|Edit Shoe|Retire Shoe/ }),
-    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reactivate shoe" }));
+    expect(appState.updateShoe).toHaveBeenCalledWith("b", { retired: false });
   });
 });

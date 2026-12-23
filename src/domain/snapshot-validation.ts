@@ -1,3 +1,4 @@
+import { shoeCategories } from "./types";
 import { z } from "zod";
 import type { AppData } from "./types";
 import { journalSchema as journal } from "./journal-schema";
@@ -168,6 +169,10 @@ const shoe = z
     id,
     name: text,
     mileageMiles: positive,
+    brand: text.optional(),
+    model: text.optional(),
+    category: z.enum(shoeCategories).optional(),
+    goalMiles: number.positive().optional(),
     isDefault: z.boolean(),
     retired: z.boolean().optional(),
   })
