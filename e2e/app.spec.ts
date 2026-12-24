@@ -1233,6 +1233,7 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
     )
     .toBe(true);
   const inspector = analysis.getByRole("slider", { name: "Recorded sample" });
+  await expect(analysis.locator(".fit-isolated-pace")).toHaveCount(2);
   const firstSampleRoute = await route.evaluate((element) =>
     (element as HTMLCanvasElement).toDataURL(),
   );
@@ -1264,8 +1265,10 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   const average = analysis.getByRole("checkbox", {
     name: "Show 10-second pace average",
   });
+  await expect(analysis.locator(".fit-isolated-averagePace")).toHaveCount(0);
   await expect(average).not.toBeChecked();
   await average.check();
+  await expect(analysis.locator(".fit-isolated-averagePace")).toHaveCount(2);
   await expect(
     analysis.getByText(
       "Elapsed 30:00 · Pace 8:23/mi · 10-second average 8:23/mi",
@@ -1299,6 +1302,7 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
     workspace.getByText(/Heart rate \(bpm, right axis\)/),
   ).toBeVisible();
   await expect(workspace.getByText(/Heart rate 145 bpm/)).toBeVisible();
+  await expect(workspace.locator(".fit-isolated-heartRate")).toBeVisible();
   const metricSlider = workspace.getByRole("slider", {
     name: "Recorded sample",
   });
@@ -1475,6 +1479,7 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
     name: "Recorded sample",
   });
   await denseSample.press("End");
+  await expect(workspace.locator(".fit-isolated-pace")).toHaveCount(0);
   await expect(denseSample).toHaveValue("10800");
   await expect(workspace.getByText(/^Elapsed 3:00:00 · Pace/)).toBeVisible();
   await denseSample.press("Home");

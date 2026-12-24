@@ -3,6 +3,7 @@ import {
   Line,
   LineChart,
   ReferenceArea,
+  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -156,12 +157,41 @@ export function FitRecordedTimeline({
     [points],
   );
   const overlay = availableOverlays.find(({ key }) => key === overlayKey);
-  const singleOverlayPoint = useMemo(
-    () =>
-      overlay &&
-      chart.points.filter((point) => point[overlay.key] !== null).length === 1,
-    [chart.points, overlay],
-  );
+  const isolatedMarkers = useMemo(() => {
+    function markers(
+      key: "pace" | "averagePace" | (typeof recordedOverlays)[number]["key"],
+      color: string,
+      axis: number | string = 0,
+    ) {
+      return plot.flatMap((point, index) => {
+        const value = point[key];
+        if (
+          value == null ||
+          plot[index - 1]?.[key] != null ||
+          plot[index + 1]?.[key] != null
+        )
+          return [];
+        return [
+          <ReferenceDot
+            key={key + "-" + index}
+            className={"fit-isolated-" + key}
+            x={point.axisElapsed}
+            y={value}
+            yAxisId={axis}
+            r={key === "pace" ? 3 : key === "averagePace" ? 5 : 7}
+            fill={key === "pace" ? color : "none"}
+            stroke={key === "pace" ? "none" : color}
+            strokeWidth={2}
+          />,
+        ];
+      });
+    }
+    return [
+      ...markers("pace", "var(--accent)"),
+      ...(showPaceAverage ? markers("averagePace", "var(--ink)") : []),
+      ...(overlay ? markers(overlay.key, overlay.color, "overlay") : []),
+    ];
+  }, [plot, overlay, showPaceAverage]);
   const overlayValue = sample && overlay ? sample[overlay.key] : null;
 
   const outsideLap =
@@ -444,7 +474,7 @@ export function FitRecordedTimeline({
                         name="Pace"
                         stroke="var(--accent)"
                         strokeWidth={2}
-                        dot={singleOverlayPoint === true}
+                        dot={false}
                         connectNulls={false}
                         isAnimationActive={false}
                       />
@@ -458,7 +488,7 @@ export function FitRecordedTimeline({
                           stroke="var(--ink)"
                           strokeDasharray="5 3"
                           strokeWidth={2}
-                          dot={chart.points.length <= 2}
+                          dot={false}
                           connectNulls={false}
                           isAnimationActive={false}
                         />
@@ -469,13 +499,14 @@ export function FitRecordedTimeline({
                           dataKey={overlay.key}
                           name={overlay.label}
                           stroke={overlay.color}
-                          strokeDasharray="5 3"
+                          strokeDasharray="2 4"
                           strokeWidth={2}
-                          dot={chart.points.length <= 2}
+                          dot={false}
                           connectNulls={false}
                           isAnimationActive={false}
                         />
                       )}
+                      {isolatedMarkers}
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
