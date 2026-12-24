@@ -1325,7 +1325,21 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
     "aria-valuetext",
     /Heart rate 145 bpm/,
   );
-  await metricSlider.press("End");
+  const analysisSize = page.viewportSize()!;
+  for (const width of [410, 430, 450, 470, 490, 510, 530, 870, 910, 950]) {
+    await page.setViewportSize({ width, height: 800 });
+    await metricSlider.press("Home");
+    const readoutHeight = () =>
+      workspace
+        .locator(".fit-sample-inspector")
+        .evaluate((node) => node.getBoundingClientRect().height);
+    const initialReadoutHeight = await readoutHeight();
+    await metricSlider.press("End");
+    expect(await readoutHeight(), "Readout at " + width).toBe(
+      initialReadoutHeight,
+    );
+  }
+  await page.setViewportSize(analysisSize);
   await expect(metricSlider).toHaveAttribute(
     "aria-valuetext",
     /Heart rate Not recorded/,

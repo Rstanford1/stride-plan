@@ -50,6 +50,10 @@
   }
 }
 
+.fit-sample-inspector {
+  container-type: inline-size;
+}
+
 .fit-sample-inspector label {
   display: grid;
   gap: var(--space-1);
@@ -62,6 +66,20 @@
 
 .fit-sample-inspector p {
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* Keep the plot steady when unavailable readings replace shorter numbers. */
+@container (max-width: 42rem) {
+  .fit-sample-inspector p {
+    min-block-size: 2lh;
+  }
+}
+
+@container (max-width: 24rem) {
+  .fit-sample-inspector p {
+    min-block-size: 3lh;
+  }
 }
 
 .fit-recorded-timeline {
