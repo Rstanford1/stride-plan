@@ -9,9 +9,12 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
 ## Independent integrity audit closed
 
-The owner closed the checkpoint on 2026-12-24 UTC. **Stop here until the
-owner authorizes further work.** Keep feature development paused, preserve
-`codex/race-results` at `b5318ee`, and leave personal trial and release on hold.
+The owner closed the checkpoint on 2026-12-24 UTC. After the audit pause
+recorded in the roadmap and project status, the owner explicitly resumed
+approved features in roadmap order. See [Activity Analysis](#activity-analysis).
+Routine pull requests follow the checks in AGENTS.md without separate owner
+approval. Preserve `codex/race-results` at `b5318ee`. Personal trial and release
+remain on hold.
 
 [PR #78](https://github.com/Rstanford1/stride-plan/pull/78) merged without
 conflicts from authorized head `20788966877bc7ebae8358ffd11dbdaf7efd6861`
