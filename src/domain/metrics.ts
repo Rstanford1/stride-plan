@@ -147,10 +147,9 @@ export function calculateWeeklyMetrics(
     0,
   );
   const attachedIds = new Set(weeklySessions.map((session) => session.id));
-  const weekStart = weeklySessions[0]?.scheduledDate;
-  const weekEnd = weeklySessions.at(-1)?.scheduledDate;
-  const logicalStart = weekCalendar?.startDate ?? weekStart;
-  const logicalEnd = weekCalendar?.endDate ?? weekEnd;
+  const dates = weeklySessions.map((session) => session.scheduledDate).sort();
+  const weekStart = weekCalendar?.startDate ?? dates[0];
+  const weekEnd = weekCalendar?.endDate ?? dates.at(-1);
   const unplanned =
     !weekStart || !weekEnd
       ? []
@@ -187,20 +186,20 @@ export function calculateWeeklyMetrics(
     if (
       attachedIds.has(credit.plannedSessionId ?? "") ||
       (!credit.plannedSessionId &&
-        logicalStart &&
-        logicalEnd &&
-        credit.assignedDate >= logicalStart &&
-        credit.assignedDate <= logicalEnd)
+        weekStart &&
+        weekEnd &&
+        credit.assignedDate >= weekStart &&
+        credit.assignedDate <= weekEnd)
     )
       runDates.add(credit.assignedDate);
   const unplannedCredits =
-    !logicalStart || !logicalEnd
+    !weekStart || !weekEnd
       ? []
       : credits.filter(
           (credit) =>
             !credit.plannedSessionId &&
-            credit.assignedDate >= logicalStart &&
-            credit.assignedDate <= logicalEnd,
+            credit.assignedDate >= weekStart &&
+            credit.assignedDate <= weekEnd,
         );
   return {
     week,

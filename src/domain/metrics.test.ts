@@ -112,6 +112,56 @@ describe("weekly metrics", () => {
     expect(metrics.coreCompleted).toBe(0);
   });
 
+  it("keeps unplanned mileage and run days stable when the schedule is reordered", () => {
+    const { sessions } = createInitialData();
+    const extra = {
+      id: "midweek",
+      sourceHash: "synthetic",
+      fileName: "synthetic.fit",
+      occurredAt: "2026-11-05T10:00:00Z",
+      distanceMiles: 3.75,
+      role: "primary-easy" as const,
+      isPrimary: true,
+      importedAt: "2026-11-05T11:00:00Z",
+      laps: [],
+    };
+    for (const order of [sessions, [...sessions].reverse()]) {
+      expect(calculateWeeklyMetrics(1, order, [extra], [])).toMatchObject({
+        actualMiles: 3.75,
+        runDays: 1,
+        coreCompleted: 0,
+      });
+    }
+  });
+
+  it("uses supplied week boundaries for legacy runs even with no sessions", () => {
+    const dates = ["2026-11-01", "2026-11-02", "2026-11-08", "2026-11-09"];
+    const activities = dates.map((date, index) => ({
+      id: date,
+      sourceHash: date,
+      fileName: date + ".fit",
+      occurredAt: date + "T12:00:00Z",
+      distanceMiles: index + 1,
+      role: "primary-easy" as const,
+      isPrimary: true,
+      importedAt: date + "T14:00:00Z",
+      laps: [],
+    }));
+    const metrics = calculateWeeklyMetrics(1, [], activities, [], undefined, {
+      startDate: "2026-11-02",
+      endDate: "2026-11-08",
+    });
+    expect(metrics).toMatchObject({
+      actualMiles: 5,
+      runDays: 2,
+      coreCompleted: 0,
+    });
+    expect(calculateWeeklyMetrics(1, [], activities, [])).toMatchObject({
+      actualMiles: 0,
+      runDays: 0,
+    });
+  });
+
   it("identifies a meaningful planned mileage reduction as a cutback", () => {
     const data = createInitialData();
     expect(
