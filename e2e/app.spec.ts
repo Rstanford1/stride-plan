@@ -1331,6 +1331,18 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   await lapPicker.press("ArrowDown");
   await expect(lapPicker).toBeFocused();
   await expect(lapPicker).toBeInViewport({ ratio: 1 });
+  const narrowSummary = workspace.getByRole("region", {
+    name: "Recording summary",
+  });
+  expect(
+    await narrowSummary.evaluate(
+      (node) => node.scrollWidth <= node.clientWidth,
+    ),
+  ).toBe(true);
+  const averageToggle = workspace.getByRole("checkbox", {
+    name: "Show 10-second pace average",
+  });
+  await expect(averageToggle).toHaveCSS("width", "16px");
   await expect(lapPicker).toHaveValue("synthetic-lap-2");
   await expect(
     workspace.getByRole("button", { name: "Lap 2", exact: true }),
@@ -1363,9 +1375,21 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   const recordingSelect = workspace.getByRole("combobox", {
     name: "Confirmed recording",
   });
+  const summary = workspace.getByRole("region", { name: "Recording summary" });
+  await expect(summary).toContainText("synthetic-correction.fit");
+  await expect(summary.locator("time")).toHaveAttribute("datetime", time);
+  await expect(summary.getByText("5.00 mi")).toBeVisible();
+  await expect(summary.getByText("8:00/mi")).toBeVisible();
+  await expect(summary.getByText("Daily trainer")).toBeVisible();
   await expect(recordingSelect).toHaveValue("synthetic-correction-fit");
   await recordingSelect.press("End");
   await expect(recordingSelect).toHaveValue("synthetic-warmup-fit");
+  await expect(summary).toContainText("synthetic-warmup.fit");
+  await expect(summary.getByText("1.00 mi")).toBeVisible();
+  await expect(summary.getByText("10:00/mi")).toBeVisible();
+  await expect(summary.getByText("warm-up")).toBeVisible();
+  await expect(summary.getByText("Not assigned")).toBeVisible();
+  await expect(summary).not.toContainText("Daily trainer");
   await expect(
     workspace.getByText("No laps were recorded in this FIT file."),
   ).toBeVisible();
@@ -1422,6 +1446,7 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   await expect(
     workspace.getByRole("combobox", { name: "Confirmed recording" }),
   ).toHaveValue("synthetic-correction-fit");
+  await expect(summary.getByText("Workout shoe")).toBeVisible();
   await page.getByRole("button", { name: /^Today,/ }).click();
   const openOther = other.getByRole("button", { name: "View other activity" });
   await openOther.press("Tab");

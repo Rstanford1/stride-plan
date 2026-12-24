@@ -79,3 +79,23 @@
     --fit-power: #b799ff;
   }
 }
+
+.fit-recorded-timeline :is(select, button, input) {
+  scroll-margin-block: 2rem;
+}
+
+.fit-recorded-timeline .inline-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  min-height: 2rem;
+}
+
+.fit-recorded-timeline .inline-toggle input {
+  width: 1rem;
+  height: 1rem;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
