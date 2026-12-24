@@ -1,3 +1,4 @@
+import * as fitController from "./fit-import-controller";
 import { StrictMode } from "react";
 import {
   act,
@@ -434,6 +435,7 @@ describe("FIT context/controller/persistence races (synthetic storage only)", ()
   it("DataScreen reports commit-time duplicates and preserves concurrent settings", async () => {
     const h = await mount(true);
     const first = h.start();
+    const picker = vi.spyOn(fitController, "runFitImportBatch");
     const bytes = deferred<ArrayBuffer>();
     fireEvent.change(screen.getByLabelText(/Choose FIT files/), {
       target: {
@@ -442,9 +444,10 @@ describe("FIT context/controller/persistence races (synthetic storage only)", ()
     });
     act(() => h.app.updateSettings({ easyHrHigh: 181 }));
     await h.finish(first);
-    await act(async () =>
-      bytes.resolve(Uint8Array.from(createFitFixture()).buffer),
-    );
+    await act(async () => {
+      bytes.resolve(Uint8Array.from(createFitFixture()).buffer);
+      await picker.mock.results[0].value;
+    });
     expect(
       await screen.findByText("1 exact duplicate(s) skipped"),
     ).toBeVisible();
@@ -455,6 +458,7 @@ describe("FIT context/controller/persistence races (synthetic storage only)", ()
 
   it("DataScreen reports invalidated imports without claiming success", async () => {
     const h = await mount(true);
+    const picker = vi.spyOn(fitController, "runFitImportBatch");
     const bytes = deferred<ArrayBuffer>();
     fireEvent.change(screen.getByLabelText(/Choose FIT files/), {
       target: {
@@ -462,9 +466,10 @@ describe("FIT context/controller/persistence races (synthetic storage only)", ()
       },
     });
     await act(async () => h.app.resetDemo());
-    await act(async () =>
-      bytes.resolve(Uint8Array.from(createFitFixture()).buffer),
-    );
+    await act(async () => {
+      bytes.resolve(Uint8Array.from(createFitFixture()).buffer);
+      await picker.mock.results[0].value;
+    });
     expect(await screen.findByText(/FIT import was not added/)).toBeVisible();
     expect(screen.queryByText(/ready to review/)).not.toBeInTheDocument();
     assertRelationships(h.app.data, 0, 0);
