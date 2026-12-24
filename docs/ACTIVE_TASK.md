@@ -26,14 +26,48 @@ Keep features paused and leave race results at `b5318ee`. No merge authorized.
   payload. Exit after commit retained the correction across two reopens.
   Integrity checks passed and stale updates affected zero rows. This exercises
   SQL semantics only. Local evidence is in the sibling audit-evidence folder.
-- Windows Application Control 4551 blocked Cargo build scripts for tests and
-  the isolated installer. Obtain a hosted D3 package and Windows Rust results
-  for the exact candidate, then run d3-vm.ps1 -FirstCandidate. Verify native
-  ZIP cancellation, corruption, interrupted source publication, retry,
-  activation records, pauses and shoe credit after installed restart.
-  Investigate a torn profile lock marker before sign-off. A nonempty partial
-  identity appears to prevent both retry and clean initialization.
-  The earlier e751175 pass does not cover this candidate.
+
+### Restore interruption audit
+
+Keep verification local. Source checkpoints are `3b2ccf6` for FIT evidence,
+`331bbee` for native reservation and `1954cce` for startup retry. The old
+in-place lock write could leave a 1–63 byte prefix. All 63 lengths reproduced
+the dead end using synthetic files and the old predicates. A prefix cannot
+prove which archive owns the profile. Preserve it for investigation and use
+a separate clean profile for a verified recovery.
+
+| Interruption boundary                                                                  | Restart and retry behavior to verify                                                                                                         |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| ZIP selection, preview, cancellation or consumed ticket before reservation             | No originals published. Reselect and verify for a fresh ticket.                                                                              |
+| Mutex creation, identity staging, flush or verification before rename                  | Empty mutex and uncommitted temporary files confer no ownership. Retry if the profile is otherwise empty.                                    |
+| Identity rename through final identity verification                                    | A complete manifest hash reserves the profile. Reopen and pin it before publishing sources. Only that archive can resume.                    |
+| FIT or plan staging, rename, verification, then Garmin receipts                        | Retry reuses identical verified objects. A different or damaged final object blocks publication. A temporary file is never a source.         |
+| SQLite staging, flush or verification before rename                                    | Retry from the same archive. The database publishes last. Unexplained sidecars or sources without a reservation block initialization.        |
+| Database rename, final readback, cleanup, lost reply or clean creation with lost reply | An existing database excludes replay. Recheck storage before opening. Never infer verified success from a failed reply.                      |
+| Torn, malformed or competing identities                                                | Block restore and clean initialization. Preserve the files and report ambiguity. An existing full legacy identity still permits exact retry. |
+
+Local `pnpm verify` passed 510 tests and production build. Two component tests
+first reproduced stale first-run controls after failed publication. Added
+coverage for lost creation replies and retry with a fresh ticket. Rust formatting
+passed. Windows filesystem harness `audit-evidence/interruption.py` separately
+exited child processes during partial writes, after sync and after write-through
+rename for marker, FIT and SQLite files. Nine cases preserved exact final bytes,
+one SQLite row and integrity on reopen. Conflicting FIT bytes blocked the database.
+This harness models publication with synthetic ZIPs. It does not execute Tauri
+or simulate power loss.
+
+At `1954cce` Windows Application Control blocked debug build scripts and the
+isolated NSIS build (4551, WebView2). Release tests stopped at E0463 loading
+tauri_macros. Code Integrity events 3033 and 3077 confirmed the DLL block.
+See local logs in `audit-evidence/1954cce`. No installer was produced.
+The package verifier also restricts installer extraction to hosted CI.
+Keep the local-only restriction and Windows security settings intact. Native tests
+for torn reservations, truncated ZIPs, repeated source interruption and receipt
+retry await execution. The dedicated VM was powered off at the expected snapshot.
+Synthetic guest transport passed. Run `d3-vm.ps1 -FirstCandidate` only with
+a verified isolated installer matching the source SHA. Check activation records,
+ZIP cancellation, source bytes, pauses, corrections and shoe credit after
+installed restart. The earlier `e751175` pass does not cover this candidate.
 
 ## First Usable Windows Candidate
 
