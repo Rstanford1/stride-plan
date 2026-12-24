@@ -125,7 +125,7 @@ export function FitRecordedTimeline({
         return [current];
       return [
         {
-          axisElapsed: axisTime(pause.startElapsedSeconds),
+          axisElapsed: axisTime(Math.max(previous, pause.startElapsedSeconds)),
           pace: null,
           averagePace: null,
           heartRate: null,

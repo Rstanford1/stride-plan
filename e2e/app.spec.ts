@@ -1466,15 +1466,23 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
       },
     }),
   );
-  await page.evaluate(
-    (snapshot) => localStorage.setItem("stride-plan:data:v1", snapshot),
-    JSON.stringify(reopened),
-  );
-  await page.reload();
-  await page.getByRole("button", { name: /^Activities,/ }).click();
-  await page
-    .getByRole("button", { name: "Full Analysis", exact: true })
-    .press("Enter");
+  async function openDenseRecording() {
+    await page.evaluate(
+      (snapshot) => localStorage.setItem("stride-plan:data:v1", snapshot),
+      JSON.stringify(reopened),
+    );
+    await page.reload();
+    await page.getByRole("button", { name: /^Activities,/ }).click();
+    await page
+      .getByRole("button", { name: "Full Analysis", exact: true })
+      .press("Enter");
+  }
+  await openDenseRecording();
+  // The source pause spans 600–720 seconds. Only its interior samples
+  // lack a connected neighbor on either side.
+  await expect(workspace.locator(".fit-isolated-pace")).toHaveCount(119);
+  dense.pauses = [];
+  await openDenseRecording();
   const denseSample = workspace.getByRole("slider", {
     name: "Recorded sample",
   });
