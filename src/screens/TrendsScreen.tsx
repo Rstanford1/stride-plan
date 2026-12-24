@@ -4,8 +4,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Scatter,
-  ScatterChart,
   ResponsiveContainer,
   XAxis,
   YAxis,
@@ -27,6 +25,7 @@ import { manualRunTypeLabels } from "../domain/run-entry";
 import { currentPlanSessions } from "../domain/active-plan";
 import { useLocalDate } from "../utils/use-local-date";
 import { isoDate } from "./TodayDashboard";
+import { RecordedEffort } from "../components/RecordedEffort";
 import "./TrendsScreen.css";
 
 export function TrendsScreen({
@@ -189,40 +188,6 @@ export function TrendsScreen({
         title: titles.get(activity.plannedSessionId ?? "") ?? "Recorded run",
       }));
   }, [confirmed, data.sessions]);
-  const rpeData = useMemo(() => {
-    const ownedJournalIds = new Set(
-      confirmed.flatMap(({ manualSourceIds }) => manualSourceIds),
-    );
-    return [
-      ...confirmed.flatMap(({ logicalActivityId, assignedDate, recorded }) => {
-        const rpe = recorded.fitReview?.rpe ?? recorded.manualEntry?.rpe;
-        return rpe == null
-          ? []
-          : [
-              {
-                id: logicalActivityId,
-                date: assignedDate,
-                rpe,
-                hr: recorded.averageHr,
-              },
-            ];
-      }),
-      ...data.journals.flatMap((entry) =>
-        entry.rpe == null || ownedJournalIds.has(entry.id)
-          ? []
-          : [
-              {
-                id: entry.id,
-                date: entry.date,
-                rpe: entry.rpe,
-                hr: entry.averageHr,
-              },
-            ],
-      ),
-    ]
-      .sort((left, right) => left.date.localeCompare(right.date))
-      .map((point) => ({ ...point, day: Date.parse(point.date) }));
-  }, [confirmed, data.journals]);
   return (
     <div className="screen">
       <header className="training-nav page-header">
@@ -563,69 +528,11 @@ export function TrendsScreen({
           </details>
         </section>
         {view === "training" && (
-          <section className="panel chart-panel">
-            <h2>Recorded RPE</h2>
-            {rpeData.length === 0 ? (
-              <p>No effort ratings recorded.</p>
-            ) : (
-              <>
-                <div className="chart" aria-hidden="true">
-                  <ResponsiveContainer width="100%" height={280}>
-                    <ScatterChart
-                      margin={{ top: 15, right: 10, left: -20, bottom: 0 }}
-                    >
-                      <CartesianGrid
-                        strokeDasharray="3 3"
-                        vertical={false}
-                        stroke="#dfe2dc"
-                      />
-                      <XAxis
-                        type="number"
-                        dataKey="day"
-                        domain={["dataMin - 86400000", "dataMax + 86400000"]}
-                        tickFormatter={(day: number) =>
-                          formatDate(new Date(day).toISOString().slice(0, 10))
-                        }
-                      />
-                      <YAxis
-                        type="number"
-                        dataKey="rpe"
-                        domain={[1, 10]}
-                        allowDecimals={false}
-                      />
-                      <Scatter
-                        name="RPE"
-                        data={rpeData}
-                        fill="var(--accent)"
-                        isAnimationActive={false}
-                      />
-                    </ScatterChart>
-                  </ResponsiveContainer>
-                </div>
-                <details className="table-alternative">
-                  <summary>View as table</summary>
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Date</th>
-                        <th>RPE</th>
-                        <th>Average HR</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rpeData.map((row) => (
-                        <tr key={row.id}>
-                          <td>{formatDate(row.date, { year: "numeric" })}</td>
-                          <td>{row.rpe}/10</td>
-                          <td>{row.hr ?? "Missing"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </details>
-              </>
-            )}
-          </section>
+          <RecordedEffort
+            confirmed={confirmed}
+            journals={data.journals}
+            openConfirmedActivity={openConfirmedActivity}
+          />
         )}
         {view === "training" && (
           <section

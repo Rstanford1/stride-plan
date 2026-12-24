@@ -258,3 +258,60 @@ test("future mileage stays missing until the scheduled date", async ({
     );
   }
 });
+
+test("inspects journal effort by pointer and keyboard without inventing History links", async ({
+  page,
+}) => {
+  const data = createInitialData();
+  data.journals = [
+    {
+      id: "rating-old",
+      date: "2026-11-16",
+      rpe: 3,
+      actualDistanceMiles: 4.25,
+      averageHr: 127,
+      updatedAt: "2026-11-16T10:00:00Z",
+    },
+    {
+      id: "rating-new",
+      date: "2026-11-20",
+      rpe: 8,
+      updatedAt: "2026-11-20T10:00:00Z",
+    },
+  ];
+  await page.addInitScript((snapshot) => {
+    localStorage.setItem("stride-plan:data:v1", snapshot);
+  }, JSON.stringify(data));
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+  await page
+    .getByRole("navigation", { name: "Analytics views" })
+    .getByRole("button", { name: "Training" })
+    .press("Enter");
+  const effort = page.getByRole("region", { name: "Recorded RPE" });
+  const readout = effort.getByLabel("Selected effort");
+  const picker = effort.getByRole("combobox", { name: "Inspect effort" });
+  await expect(readout).toContainText(
+    "RPE 8/10 · No distance recorded · Average HR unavailable",
+  );
+  await picker.press("Home");
+  await expect(readout).toContainText(
+    "RPE 3/10 · 4.25 mi · Average HR 127 bpm",
+  );
+  await effort.getByRole("button", { name: "Reset effort" }).press("Enter");
+  await expect(readout).toContainText("RPE 8/10");
+  const points = effort.locator(".recharts-scatter-symbol");
+  await expect(points).toHaveCount(2);
+  await points.first().hover();
+  await expect(readout).toContainText("RPE 3/10");
+  await expect(picker).toHaveValue("journal:rating-old");
+  await points.last().click();
+  await expect(readout).toContainText("RPE 8/10");
+  await effort.getByText("View as table").press("Enter");
+  await expect(effort.getByRole("cell", { name: "Journal only" })).toHaveCount(
+    2,
+  );
+  await expect(
+    effort.getByRole("button", { name: /View in History/ }),
+  ).toHaveCount(0);
+});
