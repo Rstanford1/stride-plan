@@ -1521,6 +1521,29 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   await expect(page.getByText("Workout shoe · 5.00 mi")).toBeVisible();
   await page.getByText("Correction history").click();
   await expect(page.getByText(/Corrected shoe and effort/)).toBeVisible();
+
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+  await page
+    .getByRole("navigation", { name: "Analytics views" })
+    .getByRole("button", { name: "Training", exact: true })
+    .press("Enter");
+  const rating = page.getByRole("region", { name: "Recorded RPE" });
+  await expect(rating.getByRole("option")).toHaveCount(1);
+  await expect(rating.getByLabel("Selected effort")).toContainText(
+    "RPE 5/10 · 6.00 mi",
+  );
+  await rating
+    .getByRole("group", { name: "Effort details" })
+    .getByRole("button", { name: /View in History/ })
+    .press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(page.getByText("Even effort for the full run")).toBeVisible();
+  await openAnalysis.press("Enter");
+  await expect(summary.getByText("5.00 mi")).toBeVisible();
+  await expect(summary.getByText("Workout shoe")).toBeVisible();
+  await recordingSelect.press("End");
+  await expect(summary.getByText("1.00 mi")).toBeVisible();
+  await expect(summary.getByText("Not assigned")).toBeVisible();
   const reopened = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("stride-plan:data:v1")!),
   );
