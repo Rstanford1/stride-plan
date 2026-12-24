@@ -2,22 +2,22 @@ import { expect, test } from "@playwright/test";
 import { applyConfirmation } from "../src/domain/logical-activity";
 import { createInitialData } from "../src/domain/seed";
 
-test("weekly mileage opens each confirmed run and leaves legacy mileage unlinked", async ({
-  page,
-}) => {
+function weeklyFixture(missing?: "all" | "partial") {
   const data = createInitialData();
   data.schemaVersion = 7;
   const runs = data.sessions.filter((s) => s.week === 1 && s.kind !== "rest");
   const date = runs[0].scheduledDate;
-  data.journals = [
-    {
-      id: "legacy",
-      sessionId: runs[1].id,
-      date: runs[1].scheduledDate,
-      actualDistanceMiles: 4.75,
-      updatedAt: runs[1].scheduledDate + "T12:00:00Z",
-    },
-  ];
+  data.journals = missing
+    ? []
+    : [
+        {
+          id: "legacy",
+          sessionId: runs[1].id,
+          date: runs[1].scheduledDate,
+          actualDistanceMiles: 4.75,
+          updatedAt: runs[1].scheduledDate + "T12:00:00Z",
+        },
+      ];
   for (const [index, sessionId] of [runs[0].id, null].entries()) {
     const date = runs[index === 0 ? 0 : runs.length - 1].scheduledDate;
     const time = date + "T12:00:00Z";
@@ -25,7 +25,9 @@ test("weekly mileage opens each confirmed run and leaves legacy mileage unlinked
       id: "entry-" + index,
       date,
       sessionId: sessionId ?? undefined,
-      actualDistanceMiles: index + 2.25,
+      ...(missing === "all" || (missing === "partial" && index === 1)
+        ? { durationSeconds: 1200 }
+        : { actualDistanceMiles: index + 2.25 }),
       updatedAt: time,
     };
     const result = applyConfirmation(
@@ -49,8 +51,8 @@ test("weekly mileage opens each confirmed run and leaves legacy mileage unlinked
           },
         ],
         recorded: {
-          distanceMiles: original.actualDistanceMiles,
-          durationSeconds: null,
+          distanceMiles: original.actualDistanceMiles ?? null,
+          durationSeconds: original.durationSeconds ?? null,
           averageHr: null,
           outcome: sessionId ? "completed" : "unplanned",
           note: null,
@@ -64,6 +66,13 @@ test("weekly mileage opens each confirmed run and leaves legacy mileage unlinked
       throw new Error("Synthetic run confirmation failed: " + result.status);
     data.logicalActivities = result.state;
   }
+  return { data, date };
+}
+
+test("weekly mileage opens each confirmed run and leaves legacy mileage unlinked", async ({
+  page,
+}) => {
+  const { data, date } = weeklyFixture();
   await page.addInitScript(
     (snapshot) => localStorage.setItem("stride-plan:data:v1", snapshot),
     JSON.stringify(data),
@@ -168,3 +177,41 @@ test("weekly targets distinguish exact matches, ranges and missing plans", async
   expect(band!.y).toBeCloseTo(track!.y, 0);
   expect(band!.height / track!.height).toBeCloseTo(0.6, 2);
 });
+
+for (const mode of ["all", "partial"] as const) {
+  test(
+    "weekly mileage labels " +
+      mode +
+      " missing distances without a false shortfall",
+    async ({ page }) => {
+      const { data, date } = weeklyFixture(mode);
+      await page.addInitScript(
+        (snapshot) => localStorage.setItem("stride-plan:data:v1", snapshot),
+        JSON.stringify(data),
+      );
+      await page.clock.setFixedTime(new Date(date + "T12:00:00"));
+      await page.goto("/");
+      await page.getByRole("button", { name: /^Analytics,/ }).click();
+      const label = mode === "all" ? "Distance unknown" : "2.3 mi (partial)";
+      const output = page.getByLabel("Weekly mileage", { exact: true });
+      await expect(output).toContainText(label);
+      await expect(output).not.toContainText("% of core");
+      await expect(
+        page.getByRole("region", { name: "Plan summary" }),
+      ).toContainText(label);
+      const week = page.getByRole("button", { name: /W1 In progress/ });
+      await expect(week).toHaveAccessibleName(
+        new RegExp(mode === "all" ? "Distance unknown" : "partial"),
+      );
+      await expect(week.locator(".actual")).toHaveCount(mode === "all" ? 0 : 1);
+      await page.getByText("View as table").first().click();
+      await expect(
+        page
+          .getByRole("row", { name: /^W1 / })
+          .first()
+          .getByRole("cell")
+          .nth(2),
+      ).toHaveText(label);
+    },
+  );
+}

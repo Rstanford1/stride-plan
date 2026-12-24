@@ -1,12 +1,44 @@
 import { describe, expect, it } from "vitest";
 import {
   calculateWeeklyMetrics,
+  calculateWeeklyReport,
   isCutbackWeek,
   mileageAdherence,
 } from "./metrics";
 import { createInitialData } from "./seed";
 
 describe("weekly metrics", () => {
+  it("distinguishes duration-only journal mileage from a note or a measured zero", () => {
+    const session = createInitialData().sessions.find(
+      (s) => s.kind === "easy",
+    )!;
+    const entry = {
+      id: "legacy",
+      date: session.scheduledDate,
+      sessionId: session.id,
+      updatedAt: session.scheduledDate + "T12:00:00Z",
+      note: "Training note",
+    };
+    const report = (values: {
+      durationSeconds?: number;
+      actualDistanceMiles?: number;
+    }) =>
+      calculateWeeklyReport(
+        session.week,
+        [session],
+        [],
+        [{ ...entry, ...values }],
+      ).contributions[0];
+    expect(report({})).toMatchObject({ incomplete: false, miles: null });
+    expect(report({ durationSeconds: 1500 })).toMatchObject({
+      incomplete: true,
+      miles: null,
+    });
+    expect(
+      report({ durationSeconds: 1500, actualDistanceMiles: 0 }),
+    ).toMatchObject({ incomplete: false, miles: 0 });
+  });
+
   it("keeps flexible mileage out of core planned mileage", () => {
     const data = createInitialData();
     const weekOne = calculateWeeklyMetrics(
