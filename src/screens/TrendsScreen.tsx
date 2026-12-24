@@ -1,13 +1,6 @@
 import { dueCoreProgress } from "../domain/schedule-week";
 import { useMemo, useState } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { LongRunProgression } from "../components/LongRunProgression";
 import { useAppData } from "../data/app-context";
 import {
   calculateWeeklyMetrics,
@@ -83,19 +76,26 @@ export function TrendsScreen({
     return [...weeks]
       .sort((left, right) => left - right)
       .map((week) => {
-        const recordedLongRuns = planSessions.flatMap((session) => {
-          if (session.week !== week || session.kind !== "long") return [];
-          const miles = recordedMilesForSession(
-            session.id,
-            data.activities,
-            data.journals,
-            data.logicalActivities,
-          );
-          return miles === null ? [] : [miles];
-        });
         const calendar = sourceWeeks.find(({ number }) => number === week);
         const weekSessions = planSessions.filter(
           (session) => session.week === week,
+        );
+        const longRuns = weekSessions
+          .filter(({ kind }) => kind === "long")
+          .sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate))
+          .map(({ id, title, scheduledDate }) => ({
+            id,
+            title,
+            scheduledDate,
+            miles: recordedMilesForSession(
+              id,
+              data.activities,
+              data.journals,
+              data.logicalActivities,
+            ),
+          }));
+        const recordedLongRuns = longRuns.flatMap(({ miles }) =>
+          miles === null ? [] : [miles],
         );
         const dates = weekSessions
           .map((session) => session.scheduledDate)
@@ -112,6 +112,7 @@ export function TrendsScreen({
             data.logicalActivities,
             calendar,
           ),
+          longRuns,
           recordedLongRun: recordedLongRuns.length
             ? Math.max(...recordedLongRuns)
             : null,
@@ -133,6 +134,7 @@ export function TrendsScreen({
     plannedRange: metrics.corePlannedRange,
     actual: metrics.future && !metrics.actualMiles ? null : metrics.actualMiles,
     recordedLongRun: metrics.recordedLongRun,
+    longRuns: metrics.longRuns,
     due: metrics.due.coreTotal
       ? metrics.due.coreCompleted + " of " + metrics.due.coreTotal
       : "None due",
@@ -563,58 +565,11 @@ export function TrendsScreen({
           </section>
         )}
         {view === "training" && (
-          <section
-            className="panel chart-panel"
-            aria-labelledby="analytics-long-run"
-          >
-            <h2 id="analytics-long-run">Long-run progression</h2>
-            {chartData.some(
-              ({ recordedLongRun }) => recordedLongRun !== null,
-            ) ? (
-              <>
-                <div className="chart" aria-hidden="true">
-                  <ResponsiveContainer width="100%" height={280}>
-                    <BarChart data={chartData}>
-                      <CartesianGrid
-                        strokeDasharray="3 3"
-                        vertical={false}
-                        stroke="var(--line)"
-                      />
-                      <XAxis dataKey="week" />
-                      <YAxis unit=" mi" />
-                      <Bar
-                        dataKey="recordedLongRun"
-                        name="Longest recorded long run"
-                        fill="var(--accent)"
-                        isAnimationActive={false}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-                <details className="table-alternative">
-                  <summary>View as table</summary>
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Week</th>
-                        <th scope="col">Longest recorded long run</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {chartData.map(({ week, recordedLongRun }) => (
-                        <tr key={week}>
-                          <th scope="row">{week}</th>
-                          <td>{formatRecordedMiles(recordedLongRun)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </details>
-              </>
-            ) : (
-              <p>No long-run distances recorded in this plan.</p>
-            )}
-          </section>
+          <LongRunProgression
+            weeks={chartData}
+            confirmed={confirmed}
+            openConfirmedActivity={openConfirmedActivity}
+          />
         )}
         {view === "training" && (
           <section

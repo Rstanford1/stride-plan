@@ -130,3 +130,16 @@
 .trend-grid .table-alternative {
   overflow-x: auto;
 }
+
+.long-run-sessions {
+  padding-inline-start: 1.2rem;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.long-run-sessions li + li {
+  margin-block-start: var(--space-2);
+}
+.long-run-sessions button {
+  display: block;
+  text-align: start;
+}

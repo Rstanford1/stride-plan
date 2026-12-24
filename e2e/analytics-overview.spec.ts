@@ -135,7 +135,51 @@ test("Upcoming context uses scheduled dates and excludes past sessions and rest 
   const progression = page.getByRole("region", {
     name: "Long-run progression",
   });
+  const selector = progression.getByRole("combobox", {
+    name: "Inspect long-run week",
+  });
+  const readout = progression.getByLabel("Selected long run");
+  const volume = page.getByRole("combobox", {
+    name: "Inspect week",
+    exact: true,
+  });
+  const originalWeek = await volume.inputValue();
+  await expect(selector).toHaveValue("W1");
+  await expect(readout).toHaveText("W1 · Longest recorded long run · 7.25 mi");
+  await selector.press("End");
+  await expect(selector).toBeFocused();
+  await expect(readout).toHaveText(
+    "W2 · Longest recorded long run · No distance recorded",
+  );
+  await expect(volume).toHaveValue(originalWeek);
+  await progression
+    .getByRole("button", { name: "Reset long run" })
+    .press("Enter");
+  await expect(selector).toHaveValue("W1");
+  const axis = progression.locator(
+    ".recharts-xAxis .recharts-cartesian-axis-line",
+  );
+  await axis.scrollIntoViewIfNeeded();
+  const bounds = await axis.boundingBox();
+  if (!bounds) throw new Error("Expected a visible week axis");
+  await page.mouse.move(bounds.x + bounds.width * 0.75, bounds.y - 30);
+  await expect(selector).toHaveValue("W2");
+  await expect(readout).toContainText("No distance recorded");
+  await page.mouse.click(bounds.x + bounds.width * 0.25, bounds.y - 30);
+  await expect(selector).toHaveValue("W1");
   await progression.getByText("View as table").press("Enter");
+  const missingWeek = progression.getByRole("button", {
+    name: "W2",
+    exact: true,
+  });
+  await missingWeek.press("Enter");
+  await expect(missingWeek).toHaveAttribute("aria-pressed", "true");
+  await progression.getByText("Long runs in W2").press("Enter");
+  await expect(
+    progression.getByText("No long runs scheduled this week."),
+  ).toBeVisible();
+  await expect(selector).toHaveValue("W2");
+  await expect(readout).toContainText("No distance recorded");
   await expect(progression.getByRole("row", { name: /^W1/ })).toContainText(
     "7.25 mi",
   );
@@ -314,4 +358,72 @@ test("inspects journal effort by pointer and keyboard without inventing History 
   await expect(
     effort.getByRole("button", { name: /View in History/ }),
   ).toHaveCount(0);
+});
+
+test("long-run inspection separates scheduled sessions and follows only confirmed History links", async ({
+  page,
+}) => {
+  const data = createInitialData();
+  const run = data.sessions.find((session) => session.kind === "long")!;
+  const earlier = data.sessions.find(
+    (session) => session.week === run.week && session.kind === "easy",
+  )!;
+  earlier.kind = "long";
+  earlier.title = "Earlier long run";
+  data.journals.push({
+    id: "legacy-long",
+    date: earlier.scheduledDate,
+    sessionId: earlier.id,
+    actualDistanceMiles: 6.75,
+    updatedAt: earlier.scheduledDate + "T12:00:00Z",
+  });
+  await page.clock.setFixedTime(new Date(run.scheduledDate + "T12:00:00"));
+  await page.setViewportSize({ width: 680, height: 768 });
+  await page.addInitScript((snapshot) => {
+    if (!localStorage.getItem("stride-plan:data:v1"))
+      localStorage.setItem("stride-plan:data:v1", snapshot);
+  }, JSON.stringify(data));
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: /^Expand / })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Log this run" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog
+    .getByRole("spinbutton", { name: /Actual distance/ })
+    .fill("8.25");
+  await dialog.getByRole("textbox", { name: /^Duration/ }).fill("1:12:30");
+  await dialog.getByRole("button", { name: "Review entry" }).click();
+  await dialog.getByRole("button", { name: "Confirm and save" }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+  await page
+    .getByRole("navigation", { name: "Analytics views" })
+    .getByRole("button", { name: "Training" })
+    .press("Enter");
+  const panel = page.getByRole("region", { name: "Long-run progression" });
+  await expect(panel.getByLabel("Selected long run")).toContainText("8.25 mi");
+  await panel
+    .getByText("Long runs in W" + run.week, { exact: true })
+    .press("Enter");
+  const sessions = panel.getByRole("listitem");
+  await expect(sessions).toHaveCount(2);
+  await expect(sessions.first()).toContainText("6.75 mi");
+  await expect(sessions.first().getByRole("button")).toHaveCount(0);
+  await expect(sessions.last().locator("time")).toHaveAttribute(
+    "datetime",
+    run.scheduledDate,
+  );
+  await expect(sessions.last()).toContainText("8.25 mi");
+  expect(
+    await panel.evaluate(
+      (node) => node.getBoundingClientRect().right <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await panel.getByRole("button", { name: /View in History/ }).press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: /8.25 mi/, pressed: true }),
+  ).toBeVisible();
 });
