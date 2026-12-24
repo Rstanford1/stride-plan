@@ -241,7 +241,7 @@ pub(crate) fn start_clean_profile(store: &Store) -> Result<()> {
     if present(&store.database)?
         || has_sidecars(store)?
         || has_legacy_marker(&profile.file)?
-        || present(&config(store)?.join(MARKER))
+        || present(&config(store)?.join(MARKER))?
         || has_sources(store)?
     {
         return Err(error("portable_restore_not_empty"));
