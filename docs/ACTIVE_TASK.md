@@ -7,6 +7,8 @@ If a listed PR has merged or closed, use its record as evidence and move to the
 next open authorized task. If no entry applies, inspect the open drafts and then
 select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
+Current work supersedes the historical hold below. See [Activity Analysis](#activity-analysis).
+
 ## Independent integrity audit awaiting owner review
 
 Resume `codex/integrity-audit` in the audit worktree based on `ae55799`.
@@ -243,6 +245,22 @@ The [architecture comparison](ACTIVE_EXPERIMENT.md)
 is historical evidence.
 
 ### Activity Analysis
+
+After audit closure (#79), the owner resumed approved features in roadmap
+order. Personal trial and release remain on hold. Preserve race results at
+`b5318ee`. Resume in `analysis-resume` on `codex/analysis-resume`.
+Visual handoff sections 6 and 7.4 govern inspection. At `3c3633e`, Full
+Analysis synchronizes keyboard lap navigation with the route and table.
+The slider exposes the visible metrics and missing values. Local `pnpm verify`
+passed 510 tests and the production build. All 31 Chromium tests passed,
+including 640px keyboard navigation. Installed Windows and owner visual
+review remain open. Publication was blocked by automatic approval review.
+At `3f2b929`, neighboring samples are labeled outside the selected lap.
+Isolated raw, average and overlay points remain visible across breaks.
+The paused 10,801-sample fixture preserves 119 interior points as isolated
+markers. The continuous version has none. All 511 tests, production build
+and 31 Chromium tests passed. Next inspect the selected recording summary
+in Full Analysis against DESIGN.md and verify grouped recording changes.
 
 Merged in #72 as 932746e. Confirmed FIT activities in History expose
 the existing recorded pace and source lap controls for each linked recording.
