@@ -972,18 +972,42 @@ mod tests {
                 .await
                 .unwrap();
 
-            let recovered = Store {
+            let mut recovered = Store {
                 database: profile.0.join("recovered-config").join("stride-plan.db"),
                 sources: profile.0.join("recovered-sources"),
                 fault: None,
             };
-            let prepared = crate::portable_backup::restore::prepare_archive(archive_path.clone())
-                .await
-                .unwrap();
+            use crate::portable_backup::restore::prepare_archive;
             use crate::portable_backup::restore::profile::{
-                profile_state, publish_profile, ProfileState,
+                profile_state, publish_profile, start_clean_profile, ProfileState,
             };
             assert_eq!(profile_state(&recovered).unwrap(), ProfileState::Empty);
+            let truncated = profile.0.join("truncated.zip");
+            let archive_bytes = fs::read(&archive_path).unwrap();
+            fs::write(&truncated, &archive_bytes[..archive_bytes.len() / 2]).unwrap();
+            assert!(prepare_archive(truncated.clone()).await.is_err());
+            assert_eq!(profile_state(&recovered).unwrap(), ProfileState::Empty);
+            for fault in [
+                "restore_after_source",
+                "restore_after_source",
+                "restore_after_receipts",
+            ] {
+                recovered.fault = Some(fault);
+                let prepared = prepare_archive(archive_path.clone()).await.unwrap();
+                assert_eq!(
+                    publish_profile(&recovered, prepared).unwrap_err().code,
+                    fault
+                );
+                assert!(!recovered.database.exists());
+                assert_eq!(
+                    profile_state(&recovered).unwrap(),
+                    ProfileState::InterruptedRestore
+                );
+                assert!(start_clean_profile(&recovered).is_err());
+                assert!(prepare_archive(truncated.clone()).await.is_err());
+            }
+            recovered.fault = None;
+            let prepared = prepare_archive(archive_path.clone()).await.unwrap();
             publish_profile(&recovered, prepared).unwrap();
             assert_eq!(profile_state(&recovered).unwrap(), ProfileState::Existing);
             let attempt = crate::portable_backup::restore::prepare_archive(archive_path)
