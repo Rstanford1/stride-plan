@@ -204,6 +204,7 @@ test("Workout execution counts due scheduled workouts and keeps missing outcomes
   data.sessions = records.map(([status, scheduledDate], index) => ({
     ...workout,
     id: "synthetic-workout-" + index,
+    title: "Scheduled workout " + index,
     originalDate: scheduledDate,
     scheduledDate,
     status,
@@ -243,6 +244,27 @@ test("Workout execution counts due scheduled workouts and keeps missing outcomes
       execution.getByText(label, { exact: true }).locator("+ dd"),
     ).toHaveText(count);
   }
+  const countButton = (label: string) =>
+    execution.getByRole("button", { name: new RegExp("^" + label) });
+  await countButton("Workouts scheduled").press("Enter");
+  const rows = execution.getByRole("listitem");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first()).toContainText("Scheduled workout 2");
+  await expect(execution.getByText("Scheduled workout 3")).toHaveCount(0);
+  await countButton("No recorded outcome").press("Enter");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("Scheduled workout 2");
+  await expect(rows).not.toContainText("Skipped");
+  await countButton("Skipped").click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("Scheduled workout 1");
+  await expect(countButton("Modified")).toHaveCount(0);
+  await countButton("Completed").press("Enter");
+  await expect(rows).toContainText("Scheduled workout 0");
+  await expect(rows.getByRole("button")).toHaveCount(0);
+  await countButton("Completed").press("Space");
+  await expect(countButton("Completed")).toBeFocused();
+  await expect(execution.getByRole("list")).toHaveCount(0);
 });
 
 test("future mileage stays missing until the scheduled date", async ({
@@ -515,4 +537,116 @@ test("run-type bar reflects activity counts and keeps missing classifications vi
     .press("Enter");
   await expect(mix.getByRole("listitem")).toContainText("4.00 mi");
   await expect(segments.nth(1)).toHaveAttribute("data-selected", "true");
+});
+
+test("workout details use current dates and the confirmed outcome for a moved session", async ({
+  page,
+}) => {
+  const data = createInitialData();
+  const workout = data.sessions.find(({ kind }) => kind === "workout")!;
+  const date = "2026-11-18";
+  const time = date + "T12:00:00Z";
+  data.sessions = [
+    {
+      ...workout,
+      id: "moved-past",
+      title: "Moved intervals",
+      status: "moved",
+      originalDate: "2026-11-21",
+      scheduledDate: date,
+    },
+    {
+      ...workout,
+      id: "moved-later",
+      title: "Future intervals",
+      status: "moved",
+      originalDate: "2026-11-15",
+      scheduledDate: "2026-11-22",
+    },
+    {
+      ...workout,
+      id: "pending",
+      title: "Pending workout",
+      status: "moved",
+      originalDate: "2026-11-16",
+      scheduledDate: "2026-11-17",
+    },
+  ];
+  const original = {
+    id: "modified-entry",
+    sessionId: "moved-past",
+    date,
+    actualDistanceMiles: 5.75,
+    updatedAt: time,
+  };
+  const result = applyConfirmation(
+    { activities: [], commands: [] },
+    {
+      commandId: "modified-workout",
+      activityId: "workout-run",
+      eventId: "workout-event",
+      expectedRevision: null,
+      assignedDate: date,
+      plannedSessionId: original.sessionId,
+      duplicateDecisions: [],
+      sources: [
+        {
+          kind: "manual",
+          sourceId: original.id,
+          original,
+          occurredAt: time,
+          localDate: date,
+          timezone: null,
+        },
+      ],
+      recorded: {
+        distanceMiles: 5.75,
+        durationSeconds: null,
+        averageHr: null,
+        outcome: "modified",
+        note: "Synthetic workout note",
+        manualEntry: original,
+        shoeAllocations: [],
+      },
+    },
+    time,
+  );
+  if (result.status !== "confirmed")
+    throw new Error("Expected confirmed modified workout");
+  data.logicalActivities = result.state;
+  data.schemaVersion = 7;
+  await page.clock.setFixedTime(new Date(date + "T12:00:00"));
+  await page.setViewportSize({ width: 680, height: 768 });
+  await page.addInitScript(
+    (snapshot) => localStorage.setItem("stride-plan:data:v1", snapshot),
+    JSON.stringify(data),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+  await page
+    .getByRole("navigation", { name: "Analytics views" })
+    .getByRole("button", { name: "Training" })
+    .press("Enter");
+  const panel = page.getByRole("region", { name: "Workout execution" });
+  await panel
+    .getByRole("button", { name: "Workouts scheduled through today · 2" })
+    .press("Enter");
+  await expect(panel.getByRole("listitem")).toHaveCount(2);
+  await expect(panel.getByText("Future intervals")).toHaveCount(0);
+  await panel
+    .getByRole("button", { name: "No recorded outcome · 1" })
+    .press("Enter");
+  await expect(panel.getByRole("listitem")).toContainText("Pending workout");
+  await panel.getByRole("button", { name: "Modified · 1" }).press("Enter");
+  const row = panel.getByRole("listitem");
+  await expect(row).toContainText("Moved intervals");
+  await expect(row.locator("time")).toHaveAttribute("datetime", date);
+  await expect(row).toContainText("originally Nov 21, 2026");
+  await row
+    .getByRole("button", { name: /View in History.*5.75 mi/ })
+    .press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: /5.75 mi/, pressed: true }),
+  ).toBeVisible();
 });

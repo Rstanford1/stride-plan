@@ -131,15 +131,15 @@
   overflow-x: auto;
 }
 
-.long-run-sessions {
+.analytics-sessions {
   padding-inline-start: 1.2rem;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
-.long-run-sessions li + li {
+.analytics-sessions li + li {
   margin-block-start: var(--space-2);
 }
-.long-run-sessions button {
+.analytics-sessions button {
   display: block;
   text-align: start;
 }
@@ -190,4 +190,23 @@
 .mix-activities button {
   text-align: start;
   min-height: var(--control-height);
+}
+
+.execution-counts dd {
+  min-block-size: var(--control-height);
+  display: flex;
+  align-items: center;
+}
+.execution-counts button {
+  font: inherit;
+  min-inline-size: var(--control-height);
+  min-block-size: var(--control-height);
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.execution-counts button[aria-expanded="true"] {
+  background: var(--accent-soft);
+  justify-content: center;
+  border-radius: var(--radius-control);
 }

@@ -1,3 +1,4 @@
+import { SessionHistoryLinks } from "./SessionHistoryLinks";
 import { useState } from "react";
 import {
   Bar,
@@ -106,7 +107,7 @@ export function LongRunProgression({
             {!inspected.longRuns.length ? (
               <p>No long runs scheduled this week.</p>
             ) : (
-              <ul className="long-run-sessions">
+              <ul className="analytics-sessions">
                 {inspected.longRuns.map((run) => (
                   <li key={run.id}>
                     <strong>{run.title}</strong> · Scheduled{" "}
@@ -114,26 +115,11 @@ export function LongRunProgression({
                       {formatDate(run.scheduledDate, { year: "numeric" })}
                     </time>{" "}
                     · {formatRecordedMiles(run.miles)}
-                    {openConfirmedActivity &&
-                      confirmed
-                        .filter((credit) => credit.plannedSessionId === run.id)
-                        .map((credit) => (
-                          <button
-                            key={credit.logicalActivityId}
-                            type="button"
-                            className="text-button"
-                            onClick={() =>
-                              openConfirmedActivity(credit.logicalActivityId)
-                            }
-                          >
-                            View in History ·{" "}
-                            {formatDate(credit.assignedDate, {
-                              year: "numeric",
-                            })}{" "}
-                            ·{" "}
-                            {formatRecordedMiles(credit.recorded.distanceMiles)}
-                          </button>
-                        ))}
+                    <SessionHistoryLinks
+                      sessionId={run.id}
+                      confirmed={confirmed}
+                      openConfirmedActivity={openConfirmedActivity}
+                    />
                   </li>
                 ))}
               </ul>
