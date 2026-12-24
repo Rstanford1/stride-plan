@@ -533,6 +533,12 @@ test("logs an unplanned run on a Rest day without changing the plan", async ({
   await expect(recent.getByRole("row")).toHaveCount(2);
   await expect(recent.getByRole("cell", { name: "3.75 mi" })).toBeVisible();
   await expect(recent.getByRole("cell", { name: "30:10" })).toBeVisible();
+  await recent.getByRole("button", { name: /View in History/ }).press("Enter");
+  await expect(
+    page.getByRole("button", { name: /3.75 mi.*Corrected/, pressed: true }),
+  ).toBeVisible();
+  await expect(page.locator(".activity-detail")).toContainText("06:55");
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
   await page
     .getByRole("navigation", { name: "Analytics views" })
     .getByRole("button", { name: "Training", exact: true })

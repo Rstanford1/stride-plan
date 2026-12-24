@@ -130,7 +130,7 @@ is historical evidence.
 
 ### Activity Analysis
 
-Resume `codex/activity-analysis`. Confirmed FIT activities in History expose
+Merged in #72 as 932746e. Confirmed FIT activities in History expose
 the existing recorded pace and source lap controls for each linked recording.
 Chromium verified keyboard access from confirmed History alongside correction
 and reopen. Local `pnpm verify` passed 496 tests and the production build.
@@ -173,15 +173,13 @@ component and library needs when those features start.
 
 ### Analytics Overview
 
-Visual handoff Weekly mileage requires missing future actuals. On codex/analytics-future, four Chromium tests passed including the date boundary for weekly mileage. TypeScript and four Chromium tests passed with fixed inspection, keyboard week selection and reset. Weekly mileage uses a shared zero-based scale and planned crossbars. Local verify passed 502 tests and build before the final date lookup cleanup. Four Chromium tests passed again with marker, pointer and keyboard assertions. Next check final CI and connect Recent Activity to History. Owner visual review remains open.
+Visual handoff Weekly mileage requires missing future actuals. On codex/analytics-future, four Chromium tests passed including the date boundary for weekly mileage. TypeScript and four Chromium tests passed with fixed inspection, keyboard week selection and reset. Weekly mileage uses a shared zero-based scale and planned crossbars. Local verify passed 502 tests and build before the final date lookup cleanup. Four Chromium tests passed again with marker, pointer and keyboard assertions. Checks passed and #75 merged as c0c6264. Owner visual review remains open.
 
-Resume `codex/analytics-overview`, based on `a6810c8`. Plan summary separates
+Merged in #73 as 7d1c745. Plan summary separates
 known recorded mileage from core completion and uses only actual plan weeks.
 Chromium verified a rest-only week without a fabricated completion percentage.
 Local `pnpm verify` passed. Recent Activity uses confirmed journal credits.
-Chromium verified that a corrected run appears once after restart. Recent
-Activity drill-down can reuse the Activity History route after PR #72 is
-integrated. Upcoming Context shows the next scheduled workouts by their current
+Chromium verified that a corrected run appears once after restart. Recent Activity now shares the History route with Today on codex/activity-links. Chromium opened the corrected 3.75 mi record with Enter and confirmed the 06:55 start. Local verify passed 502 tests and build. After integrating #75, Chromium passed both the weekly date boundary and corrected-run navigation. Next verify final CI and review remaining approved analytics modules. Upcoming Context shows the next scheduled workouts by their current
 local schedule dates. Chromium verified moved, past, and rest-day cases.
 Weekly run details show recorded run days and the longest recorded long run,
 with missing distances left unavailable. Chromium covered both modules.
@@ -206,12 +204,12 @@ with the corresponding feature milestones.
 
 ### Shoe mileage history
 
-Resume `codex/shoe-history`. The selected shoe shows its remaining historical
+Merged in #74. The selected shoe shows its remaining historical
 balance and current confirmed allocations from the same projection as its
 total. Tests covered legacy deductions and unresolved attribution. Chromium
 verified that correcting a run moves its single allocation to the selected
 shoe. Local `pnpm verify` passed all 496 tests and the production build.
-PR #74 follows the visual handoff Shoes section. Lifecycle controls (638f027) passed five App tests and TypeScript. Metadata uses the existing name as nickname. Local verify passed again. Chromium verified nickname, category, goal and retirement across reload, then reactivation with one unchanged 3.75 mi allocation. SQLite reopen preserved the corrected journal, 4.5 mi credit and retired shoe details. All 29 focused App and SQLite tests passed. Next integrate current main and verify CI. Installed Windows acceptance remains open.
+PR #74 follows the visual handoff Shoes section. Lifecycle controls (638f027) passed five App tests and TypeScript. Metadata uses the existing name as nickname. Local verify passed again. Chromium verified nickname, category, goal and retirement across reload, then reactivation with one unchanged 3.75 mi allocation. SQLite reopen preserved the corrected journal, 4.5 mi credit and retired shoe details. All 29 focused App and SQLite tests passed. Checks passed and #74 merged as cd20b30. Installed Windows acceptance remains open.
 
 Use the [installed Windows procedure](D3_I09_PACKAGED_ACCEPTANCE.md) for critical
 native workflows where build and browser checks cannot establish the result.
@@ -225,7 +223,7 @@ checkpoints. Keep exact task evidence with its draft or focused repository recor
 
 ## Training view underline pilot
 
-Resume `codex/training-underline`, based on `a6810c8`. The Training view
+Merged in #71 as 726292e. The Training view
 underline follows the selected button while the view and current-page state
 change immediately. Chromium verified rapid keyboard switching, focus, resize,
 and reduced motion. The Training browser tests and `pnpm verify` passed.
