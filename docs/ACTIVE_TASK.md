@@ -7,6 +7,120 @@ If a listed PR has merged or closed, use its record as evidence and move to the
 next open authorized task. If no entry applies, inspect the open drafts and then
 select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
+## Independent integrity audit awaiting owner review
+
+Resume `codex/integrity-audit` in the audit worktree based on `ae55799`.
+Keep features paused and leave race results at `b5318ee`. No merge authorized.
+
+- Baseline passed 503 tests. A synthetic recording reassigned to another
+  existing file survived snapshot validation despite contradictory confirmed
+  evidence. Reproduced before fixing the shared reopen and ZIP preview
+  validator. Check every revision and pending FIT link against its file,
+  hash, recording and timestamps. No evidence of an actual user-data incident.
+- Local `pnpm verify` passed 506 tests and production build. New cases cover
+  the mismatch, pending hash substitution, pause bounds, correction retry and
+  one corrected allocation after shoe metadata edits and retirement across
+  JSON serialization.
+- Separate Node SQLite processes used repository SQL on synthetic databases
+  in WAL and DELETE modes. Exit before commit allowed retry from the original
+  payload. Exit after commit retained the correction across two reopens.
+  Integrity checks passed and stale updates affected zero rows. This exercises
+  SQL semantics only. Local evidence is in the sibling audit-evidence folder.
+
+### Restore interruption audit
+
+Source checkpoints are `3b2ccf6` for FIT evidence,
+`331bbee` for native reservation and `1954cce` for startup retry. The old
+in-place lock write could leave a 1–63 byte prefix. All 63 lengths reproduced
+the dead end using synthetic files and the old predicates. A prefix cannot
+prove which archive owns the profile. Preserve it for investigation and use
+a separate clean profile for a verified recovery.
+
+| Interruption boundary                                                                  | Restart and retry behavior to verify                                                                                                         |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| ZIP selection, preview, cancellation or consumed ticket before reservation             | No originals published. Reselect and verify for a fresh ticket.                                                                              |
+| Mutex creation, identity staging, flush or verification before rename                  | Empty mutex and uncommitted temporary files confer no ownership. Retry if the profile is otherwise empty.                                    |
+| Identity rename through final identity verification                                    | A complete manifest hash reserves the profile. Reopen and pin it before publishing sources. Only that archive can resume.                    |
+| FIT or plan staging, rename, verification, then Garmin receipts                        | Retry reuses identical verified objects. A different or damaged final object blocks publication. A temporary file is never a source.         |
+| SQLite staging, flush or verification before rename                                    | Retry from the same archive. The database publishes last. Unexplained sidecars or sources without a reservation block initialization.        |
+| Database rename, final readback, cleanup, lost reply or clean creation with lost reply | An existing database excludes replay. Recheck storage before opening. Never infer verified success from a failed reply.                      |
+| Torn, malformed or competing identities                                                | Block restore and clean initialization. Preserve the files and report ambiguity. An existing full legacy identity still permits exact retry. |
+
+Local `pnpm verify` passed 510 tests and production build. Two component tests
+first reproduced stale first-run controls after failed publication. Added
+coverage for lost creation replies and retry with a fresh ticket. Rust formatting
+passed. Windows filesystem harness `audit-evidence/interruption.py` separately
+exited child processes during partial writes, after sync and after write-through
+rename for marker, FIT and SQLite files. Nine cases preserved exact final bytes,
+one SQLite row and integrity on reopen. Conflicting FIT bytes blocked the database.
+This harness models publication with synthetic ZIPs. It does not execute Tauri
+or simulate power loss.
+
+At `1954cce` Windows Application Control blocked debug build scripts and the
+isolated NSIS build (4551, WebView2). Release tests stopped at E0463 loading
+tauri_macros. Code Integrity events 3033 and 3077 confirmed the DLL block.
+See local logs in `audit-evidence/1954cce`. No installer was produced.
+The package verifier also restricts installer extraction to hosted CI.
+Windows protections were unchanged. The owner subsequently requested hosted
+verification and dedicated VM acceptance.
+
+### Verified audit candidate
+
+[Draft PR #78](https://github.com/Rstanford1/stride-plan/pull/78) remains open.
+Tested source and installer revision `e53b40c9894b73b95da0e68b0fa39d6cb0cac474`
+is based on `ae55799`. The earlier gate at `e6fad55` caught E0308 before
+packaging. The correction propagates marker presence errors with `?`.
+The final review includes the VM-only listener timeout from `cbb2685` and
+evidence from `6cbf091`. The temporary audit-only packaging workflow changes
+were removed after acceptance. Both required checks remain in force. Compare
+the final PR head with `e53b40c` before relying on the installer evidence.
+The only Rust change since that installation is additional synthetic data in
+the native archive test. It now checks a timer pause and optional metadata on
+a retired shoe through preview and restored SQLite payload equality. The
+installed fixture tested corrected shoe credit without those optional fields.
+Do not merge, release or resume feature work.
+
+- [Frontend](https://github.com/Rstanford1/stride-plan/actions/runs/51483657549)
+  passed 510 tests and production build.
+  [Chromium](https://github.com/Rstanford1/stride-plan/actions/runs/51483657518)
+  passed 31 tests.
+- [Windows Rust](https://github.com/Rstanford1/stride-plan/actions/runs/51483657555)
+  and the separate [exact-source gate](https://github.com/Rstanford1/stride-plan/actions/runs/51483657462/job/159102103703)
+  each passed 80 tests, zero failures. The ignored restart worker ran through
+  its passing parent. Coverage includes partial marker staging, ambiguous
+  identities, same-archive retries, truncated ZIP rejection, repeated
+  interruption after source and receipt writes, active plan and draft bytes.
+- The gate passed before isolated identity preparation and NSIS packaging.
+  [Artifact 17725839294](https://github.com/Rstanford1/stride-plan/actions/runs/51483657462/artifacts/17725839294)
+  expires 2027-01-07 UTC. Installer SHA-256
+  `50FA9009448AB279EFC7381573B1E2CC850915A012EE1BB717375BD7C875DFA1`.
+  Installed executable SHA-256
+  `796A94B7CA62A7F87CFB9342176A5503ABEB0F163B2F26BCDD1DA18FB372B3C8`.
+- [Hosted installed smoke](https://github.com/Rstanford1/stride-plan/actions/runs/51483657462/job/159107683090)
+  passed. Separate dedicated VirtualBox acceptance passed with the same
+  installer using `d3-vm.ps1 -FirstCandidate` and clean baseline
+  `ded23432-805e-4728-83c4-4d308940e745`. Two earlier VM attempts timed out
+  before launch in Get-NetTCPConnection. Local harness commit `cbb2685`
+  increased only that VM query timeout from 10 to 60 seconds. No installer
+  changes or relaxed assertions.
+- Both installed runs moved the disposable staged SQLite copy after preview
+  twice. Each failed commit left no destination database, a reservation equal
+  to the ZIP manifest digest and byte-identical FIT data. After each restart
+  the journal stayed reserved. The third attempt succeeded. Snapshot equality,
+  SQLite integrity, active plan source and single-credit attribution survived
+  restart. The VM log contains D3_VM_SMOKE_OK and D3_COMMAND_OK.
+- Local evidence is in sibling `audit-evidence`. Hosted logs use run IDs.
+  The full tested SHA directory contains the manifest, installer and three
+  VM evidence folders. Passing folder `StrideD3-14104091-28c5-4f59-9f22-1115f50aaf63`
+  contains `result.json`, `package.log` and `run.log`. The VM manifest digest was
+  `288bf9651d260dc110364ee6919a98f9ec7afa38a901d8f259329462b26d180d`
+  and FIT digest `7f83754042392544944812490ea74e53a4afdc3d34f2e5f38851ac9d3ad7cb05`
+  on both interrupted attempts.
+- Installed fault injection exercises failed publication followed by normal
+  process restart. Torn marker writes were exercised in native tests. Abrupt
+  process exits in the separate filesystem harness do not establish installed
+  power-loss behavior. No production profile or release installer was tested.
+
 ## First Usable Windows Candidate
 
 Merged as fd91ca2 via [PR #69](https://github.com/Rstanford1/stride-plan/pull/69) on
@@ -36,15 +150,9 @@ The approved visual standard remains in force. Defer nonblocking improvements
 to visual polish, smoothness, and overall refinement to the visual refinement
 phase.
 
-Next checkpoint: independent data-integrity and recovery audit. Pause new
-features pending that review. The VirtualBox log markers above were rechecked.
-The installed pass covers e751175, not the later combined main. Include FIT
-timer pause validation and optional shoe metadata in the audit of snapshot
-reopen and portable restore. Check that editing or retiring a shoe preserves
-the corrected allocation and that multiple sources earn one activity credit.
-Race results work is parked locally at b5318ee on codex/race-results.
-Routine merges within approved scope use the standing authorization
-and checks in [AGENTS.md](../AGENTS.md). Trial authorization remains separate.
+The independent audit evidence above supersedes the earlier installed
+checkpoint for recovery review. Owner acceptance and merge authorization
+are pending. Feature development, personal trial and release remain on hold.
 
 Portable ZIP export [#54](https://github.com/Rstanford1/stride-plan/pull/54)
 merged as `4caeb0f`. The restore PR tracks exact-revision Windows evidence and

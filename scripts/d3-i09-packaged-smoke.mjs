@@ -6,6 +6,7 @@ import {
   access,
   copyFile,
   mkdir,
+  readdir,
   readFile,
   realpath,
   rename,
@@ -88,7 +89,10 @@ function windows(command) {
   return execFileSync(
     vm ? "powershell.exe" : "pwsh",
     ["-NoProfile", "-NonInteractive", "-Command", command],
-    { encoding: "utf8", timeout: 10000 },
+    {
+      encoding: "utf8",
+      timeout: vm && command.startsWith("Get-NetTCPConnection") ? 60000 : 10000,
+    },
   ).trim();
 }
 
@@ -113,6 +117,8 @@ const fitPath = join(
 );
 const artifacts = join(process.env.RUNNER_TEMP, "d3-native-synthetic");
 await mkdir(artifacts);
+const previewTemp = join(artifacts, "restore-temp");
+await mkdir(previewTemp);
 let child;
 let stage = "launch";
 
@@ -124,6 +130,7 @@ async function launch(mode = "existing") {
   );
   const { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: ignored, ...env } =
     process.env;
+  if (mode === "restore" && integrated) env.TMP = env.TEMP = previewTemp;
   child = spawn(executable, [], { env, stdio: "ignore", windowsHide: true });
   const started = once(child, "spawn");
   await started;
@@ -575,7 +582,7 @@ try {
     }
   }
   page = await launch("restore");
-  const choose = page.getByRole("button", { name: "Choose portable backup" });
+  let choose = page.getByRole("button", { name: "Choose portable backup" });
   await choose.click();
   await chooseBackup("Open", portableArchive);
   await expect(
@@ -585,6 +592,62 @@ try {
   await page.getByRole("button", { name: "Cancel restore" }).click();
   await expect(choose).toBeVisible();
   await assert.rejects(access(database), { code: "ENOENT" });
+
+  if (integrated) {
+    const marker = join(config, "stride-plan-restore.identity");
+    const expected = windows(
+      "Add-Type -AssemblyName System.IO.Compression.FileSystem; " +
+        "$zip = [IO.Compression.ZipFile]::OpenRead('" +
+        portableArchive.replaceAll("'", "''") +
+        "'); try { (Get-FileHash -Algorithm SHA256 -InputStream ($zip.GetEntry('manifest.json').Open())).Hash } finally { $zip.Dispose() }",
+    ).toLowerCase();
+    assert.match(expected, /^[a-f0-9]{64}$/);
+    await assert.rejects(access(marker), { code: "ENOENT" });
+    for (const attempt of [1, 2]) {
+      stage = "interrupted portable restore " + attempt;
+      await choose.click();
+      await chooseBackup("Open", portableArchive);
+      const commit = page.getByRole("button", {
+        name: "Restore into this profile",
+      });
+      await expect(commit).toBeVisible({ timeout: 15000 });
+      // Lose only the disposable staged SQLite copy after validation.
+      // The installed app must preserve the reservation and originals.
+      const files = (await readdir(previewTemp)).filter((name) =>
+        /^stride-plan-preview-[a-f0-9-]+\.sqlite$/.test(name),
+      );
+      assert.equal(files.length, 1);
+      const staged = join(previewTemp, files[0]);
+      await checkOwnedFile(staged);
+      await rename(staged, staged + ".interrupted");
+      await commit.press("Enter");
+      await expect(page.getByRole("alert")).toBeVisible({ timeout: 15000 });
+      await expect(choose).toBeEnabled();
+      await assert.rejects(access(database), { code: "ENOENT" });
+      await checkOwnedFile(marker);
+      assert.equal(await readFile(marker, "utf8"), expected);
+      await checkOwnedFile(fitPath);
+      assert.deepEqual(await readFile(fitPath), syntheticFit);
+      await closeApp();
+      page = await launch("restore");
+      await expect(
+        page.getByText(/resume the interrupted restore/),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Start a new journal" }),
+      ).toHaveCount(0);
+      choose = page.getByRole("button", { name: "Choose portable backup" });
+      console.log(
+        "Interrupted restore",
+        attempt,
+        "reopened with manifest",
+        expected,
+        "FIT",
+        fitHash,
+      );
+    }
+    stage = "resume interrupted portable restore";
+  }
 
   await choose.click();
   await chooseBackup("Open", portableArchive);

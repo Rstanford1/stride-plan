@@ -598,6 +598,35 @@ export function validateSnapshot(value: unknown): void {
   ) {
     const sources = new Set(data.fitSources.map((x) => x.id));
     const activities = new Map(data.fitSourceActivities.map((x) => [x.id, x]));
+    if (data.schemaVersion === 7) {
+      const files = new Map(data.fitSources.map((x) => [x.id, x]));
+      const history = data.logicalActivities.activities.flatMap(
+        (x) => x.versions,
+      );
+      const pending = (data.logicalActivities.pending ?? []).map(
+        (x) => x.command,
+      );
+      for (const entry of [...history, ...pending]) {
+        for (const evidence of entry.sources) {
+          if (evidence.kind !== "fit") continue;
+          const file = files.get(evidence.sourceId);
+          const recording = activities.get(evidence.activityId);
+          if (
+            !file ||
+            file.sourceHash !== evidence.sourceHash ||
+            !recording ||
+            recording.sourceId !== file.id ||
+            recording.occurredAt !== evidence.occurredAt ||
+            (evidence.localDate !== null &&
+              recording.localDate !== evidence.localDate)
+          )
+            throw new DataIntegrityError(
+              "corrupted",
+              "Missing or mismatched FIT evidence in activity history.",
+            );
+        }
+      }
+    }
     unique(
       data.fitSources.map((x) => x.sourceHash),
       "FIT hash",

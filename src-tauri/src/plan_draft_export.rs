@@ -81,7 +81,7 @@ pub(crate) fn save_portable<T>(
     })
 }
 
-pub(crate) fn publish_new_database(
+pub(crate) fn publish_new_profile_file(
     path: &Path,
     write: impl FnOnce(&mut std::fs::File) -> Result<()>,
     verify: impl Fn(&mut std::fs::File) -> Result<()>,

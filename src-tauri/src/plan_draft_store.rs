@@ -35,6 +35,7 @@ pub fn error(code: &'static str) -> DraftError {
         "portable_restore_profile" => "The recovery profile is unavailable. Close other Stride Plan windows and check local storage before retrying.",
         "portable_restore_not_empty" => "This profile contains saved data or a different interrupted restore. No data was replaced.",
         "portable_restore_selection" => "Choose and verify the portable backup again before restoring.",
+        "portable_restore_ambiguous" => "The interrupted restore has an incomplete or conflicting backup identity. This profile was preserved. Keep it intact and restore the verified backup in a separate clean profile.",
         "backup" => "The pre-migration safety copy could not be verified. Migration stopped.",
         "legacy_blocked" => "Legacy restore and reset are blocked while a native draft exists. Export draft recovery first; this build cannot replace the draft.",
         "export_write" => "Recovery could not be saved and verified. Check folder permissions and free disk space, then retry.",
