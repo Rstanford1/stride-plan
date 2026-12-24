@@ -7,8 +7,6 @@ If a listed PR has merged or closed, use its record as evidence and move to the
 next open authorized task. If no entry applies, inspect the open drafts and then
 select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
-Current work supersedes the historical hold below. See [Activity Analysis](#activity-analysis).
-
 ## Independent integrity audit awaiting owner review
 
 Resume `codex/integrity-audit` in the audit worktree based on `ae55799`.
@@ -246,10 +244,14 @@ is historical evidence.
 
 ### Activity Analysis
 
-After audit closure (#79), the owner resumed approved features in roadmap
-order. Personal trial and release remain on hold. Preserve race results at
-`b5318ee`. Resume in `analysis-resume` on `codex/analysis-resume`.
-Visual handoff sections 6 and 7.4 govern inspection. At `3c3633e`, Full
+The owner authorized roadmap feature work after audit closure (#79).
+Personal trial and release remain on hold. Preserve race results at
+b5318ee. Resume #80 in long-run-inspection on codex/long-run-inspection.
+At 0ec2e1c, 520 tests, the production build and 35 Chromium tests passed.
+GitHub verification, browser smoke and Windows Rust checks passed. Installed
+Windows interaction and owner visual review remain open.
+
+Earlier checkpoints follow. Visual handoff sections 6 and 7.4 govern inspection. At `3c3633e`, Full
 Analysis synchronizes keyboard lap navigation with the route and table.
 The slider exposes the visible metrics and missing values. Local `pnpm verify`
 passed 510 tests and the production build. All 31 Chromium tests passed,
@@ -278,9 +280,8 @@ verified marker restoration, missing GPS, theme changes and resizing. At
 at ten tested widths. At 410px it previously shifted by 19px. Local
 `pnpm verify` passed 514 tests and production build. All 31 Chromium tests
 passed. These counts do not measure native frame rate. Installed Windows,
-owner review and publication remain open. Next inspect the Analytics
-Recorded RPE table for drill-down to confirmed History entries. Keep
-legacy journal-only rows distinct and avoid speculative source links.
+owner review and publication were pending at that checkpoint. PR #80
+includes Recorded RPE navigation and long-run, mix and workout details.
 
 Merged in #72 as 932746e. Confirmed FIT activities in History expose
 the existing recorded pace and source lap controls for each linked recording.
