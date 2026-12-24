@@ -7,12 +7,44 @@ If a listed PR has merged or closed, use its record as evidence and move to the
 next open authorized task. If no entry applies, inspect the open drafts and then
 select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
-## Current queue
+## First Usable Windows Candidate
 
-| Work                  | Where to resume                                             | Next decision or criterion                                                                                         |
-| --------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| I05 portable recovery | [PR #56](https://github.com/Rstanford1/stride-plan/pull/56) | Verify archive selection, preview cancellation, clean-profile restore, and reopen in the isolated Windows package. |
-| Recorded FIT timeline | `codex/recorded-fit-timeline`                               | Verify source-paced chart and keyboard lap selection in the existing FIT Match preview.                            |
+Merged as fd91ca2 via [PR #69](https://github.com/Rstanford1/stride-plan/pull/69) on
+`codex/native-first-activation`. PR #56 and the recorded FIT timeline (#68)
+are merged. Hosted packaged smoke at `56dfa74` passed fresh-profile
+activation, Today, Training, and keyboard rearrangement. It then timed out
+because the fixture stayed in rearrangement mode and could not reach the
+schedule. The fixture now exits via Done and checks that the schedule returns.
+
+Candidate `e7511755b40715f1ca4b86a5188a7b9a9a1b167a` passed hosted Verify,
+Chromium, Windows Rust, package build, and integrated packaged smoke
+([run](https://github.com/Rstanford1/stride-plan/actions/runs/51139200256)).
+The dedicated VirtualBox guest also passed integrated acceptance with
+`d3-vm.ps1 -FirstCandidate`. It verified fresh activation, the exact imported
+source after reopen, schedule rearrangement, manual and FIT confirmation and
+correction, single-credit shoe attribution, SQLite/FIT recovery, native ZIP
+Save/Open, preview cancellation, clean-profile restore, and restart.
+
+- Installer SHA-256: `42C073A2EFB59088430D42570981E32A51E4C0B661CBF5F81FECC35445B07EC2`.
+- Host evidence: `StrideD3-e2ec82b3-55ff-419e-b773-a9249cadaa3c` under the
+  local temporary directory. `run.log` contains `D3_VM_SMOKE_OK` and
+  `D3_COMMAND_OK`.
+
+The owner accepted PR #69's functionality after manual review of the isolated
+Windows candidate. The current appearance is not approved as the final design.
+The approved visual standard remains in force. Defer nonblocking improvements
+to visual polish, smoothness, and overall refinement to the visual refinement
+phase.
+
+Next checkpoint: independent data-integrity and recovery audit. Pause new
+features pending that review. The VirtualBox log markers above were rechecked.
+The installed pass covers e751175, not the later combined main. Include FIT
+timer pause validation and optional shoe metadata in the audit of snapshot
+reopen and portable restore. Check that editing or retiring a shoe preserves
+the corrected allocation and that multiple sources earn one activity credit.
+Race results work is parked locally at b5318ee on codex/race-results.
+Routine merges within approved scope use the standing authorization
+and checks in [AGENTS.md](../AGENTS.md). Trial authorization remains separate.
 
 Portable ZIP export [#54](https://github.com/Rstanford1/stride-plan/pull/54)
 merged as `4caeb0f`. The restore PR tracks exact-revision Windows evidence and
@@ -44,6 +76,10 @@ merged as `24b97ae` after frontend verification, Chromium, and Windows Rust CI.
 
 Manual run details [#67](https://github.com/Rstanford1/stride-plan/pull/67)
 merged as `aa72647` after frontend verification, Chromium, and Windows Rust CI.
+
+Recorded FIT timeline [#68](https://github.com/Rstanford1/stride-plan/pull/68)
+merged as `8424830` after frontend verification, Chromium, and Windows Rust CI.
+The metric-overlay worktree is parked during the Windows candidate checkpoint.
 
 FIT feedback correction [#53](https://github.com/Rstanford1/stride-plan/pull/53)
 merged as `dfed543` after local verification, Chromium, and Windows Rust CI.
@@ -100,7 +136,7 @@ is historical evidence.
 
 ### Activity Analysis
 
-Resume `codex/activity-analysis`. Confirmed FIT activities in History expose
+Merged in #72 as 932746e. Confirmed FIT activities in History expose
 the existing recorded pace and source lap controls for each linked recording.
 Chromium verified keyboard access from confirmed History alongside correction
 and reopen. Local `pnpm verify` passed 496 tests and the production build.
@@ -143,17 +179,15 @@ component and library needs when those features start.
 
 ### Analytics Overview
 
-Core completion on codex/core-due follows the weekly mileage handoff. Shared schedule logic separates core due through today from full-plan counts. Four Chromium tests passed including 1 of 3 due versus 1 of 4 scheduled with a completed flexible run. Local verify passed 502 tests and production build. Hold merges until #69 merges. Then recheck #76 and integrate current main before reviewing final CI.
+Core completion on codex/core-due follows the weekly mileage handoff. Shared schedule logic separates core due through today from full-plan counts. Four Chromium tests passed including 1 of 3 due versus 1 of 4 scheduled with a completed flexible run. Local verify passed 502 tests and production build.
 
-Visual handoff Weekly mileage requires missing future actuals. On codex/analytics-future, four Chromium tests passed including the date boundary for weekly mileage. TypeScript and four Chromium tests passed with fixed inspection, keyboard week selection and reset. Weekly mileage uses a shared zero-based scale and planned crossbars. Local verify passed 502 tests and build before the final date lookup cleanup. Four Chromium tests passed again with marker, pointer and keyboard assertions. Next check final CI and connect Recent Activity to History. Owner visual review remains open.
+Visual handoff Weekly mileage requires missing future actuals. On codex/analytics-future, four Chromium tests passed including the date boundary for weekly mileage. TypeScript and four Chromium tests passed with fixed inspection, keyboard week selection and reset. Weekly mileage uses a shared zero-based scale and planned crossbars. Local verify passed 502 tests and build before the final date lookup cleanup. Four Chromium tests passed again with marker, pointer and keyboard assertions. Checks passed and #75 merged as c0c6264. Owner visual review remains open.
 
-Resume `codex/analytics-overview`, based on `a6810c8`. Plan summary separates
+Merged in #73 as 7d1c745. Plan summary separates
 known recorded mileage from core completion and uses only actual plan weeks.
 Chromium verified a rest-only week without a fabricated completion percentage.
 Local `pnpm verify` passed. Recent Activity uses confirmed journal credits.
-Chromium verified that a corrected run appears once after restart. Recent
-Activity drill-down can reuse the Activity History route after PR #72 is
-integrated. Upcoming Context shows the next scheduled workouts by their current
+Chromium verified that a corrected run appears once after restart. Recent Activity now shares the History route with Today on codex/activity-links. Chromium opened the corrected 3.75 mi record with Enter and confirmed the 06:55 start. Local verify passed 502 tests and build. After integrating #75, Chromium passed both the weekly date boundary and corrected-run navigation. Checks passed and #76 merged as a979708. Upcoming Context shows the next scheduled workouts by their current
 local schedule dates. Chromium verified moved, past, and rest-day cases.
 Weekly run details show recorded run days and the longest recorded long run,
 with missing distances left unavailable. Chromium covered both modules.
@@ -178,12 +212,12 @@ with the corresponding feature milestones.
 
 ### Shoe mileage history
 
-Resume `codex/shoe-history`. The selected shoe shows its remaining historical
+Merged in #74. The selected shoe shows its remaining historical
 balance and current confirmed allocations from the same projection as its
 total. Tests covered legacy deductions and unresolved attribution. Chromium
 verified that correcting a run moves its single allocation to the selected
 shoe. Local `pnpm verify` passed all 496 tests and the production build.
-PR #74 follows the visual handoff Shoes section. Lifecycle controls (638f027) passed five App tests and TypeScript. Metadata uses the existing name as nickname. Local verify passed again. Chromium verified nickname, category, goal and retirement across reload, then reactivation with one unchanged 3.75 mi allocation. SQLite reopen preserved the corrected journal, 4.5 mi credit and retired shoe details. All 29 focused App and SQLite tests passed. Next integrate current main and verify CI. Installed Windows acceptance remains open.
+PR #74 follows the visual handoff Shoes section. Lifecycle controls (638f027) passed five App tests and TypeScript. Metadata uses the existing name as nickname. Local verify passed again. Chromium verified nickname, category, goal and retirement across reload, then reactivation with one unchanged 3.75 mi allocation. SQLite reopen preserved the corrected journal, 4.5 mi credit and retired shoe details. All 29 focused App and SQLite tests passed. Checks passed and #74 merged as cd20b30. Installed Windows acceptance remains open.
 
 Use the [installed Windows procedure](D3_I09_PACKAGED_ACCEPTANCE.md) for critical
 native workflows where build and browser checks cannot establish the result.
@@ -197,7 +231,7 @@ checkpoints. Keep exact task evidence with its draft or focused repository recor
 
 ## Training view underline pilot
 
-Resume `codex/training-underline`, based on `a6810c8`. The Training view
+Merged in #71 as 726292e. The Training view
 underline follows the selected button while the view and current-page state
 change immediately. Chromium verified rapid keyboard switching, focus, resize,
 and reduced motion. The Training browser tests and `pnpm verify` passed.

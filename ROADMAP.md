@@ -5,6 +5,22 @@ for requirements, [Project Status](docs/PROJECT_STATUS.md) for owner acceptance 
 coordinated status, and [Active work and resumption](docs/ACTIVE_TASK.md) to resume. Check GitHub for current branch and CI evidence. A milestone
 entry alone grants no new product or merge approval.
 
+## First Usable Windows Candidate — Integrated Acceptance and Independent Audit Checkpoint
+
+Finish and integrate the approved portable recovery and daily-use work, then run
+one bounded end-to-end pass with synthetic data in the isolated installed
+Windows app. Exercise plan import and explicit activation, Today and Training,
+rearrangement, manual and FIT logging, review and confirmation, corrections,
+single mileage credit, shoe attribution, restart, portable backup export, and
+clean-profile restoration. Record the exact tested app revision, package hashes,
+evidence, and known limitations in the existing acceptance procedure.
+
+After the pass, pause new feature development and report readiness for an
+independent data-integrity and recovery audit, owner usability and visual
+review, and a limited personal-use trial after consequential findings are
+resolved. Preserve the later approved Activity Analysis, complete Analytics,
+Training Paces, races, advanced shoe management, and final refinement milestones.
+
 ## Delivery order
 
 1. **Establish the approved foundation.** Retain the React, TypeScript, Tauri
