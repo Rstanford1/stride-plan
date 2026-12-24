@@ -89,11 +89,8 @@ export function FitRecordedTimeline({
       : { points, offset: 0 };
   }, [points, selected, zoomOnLap]);
   const paceAverage = useMemo(
-    () =>
-      showPaceAverage
-        ? trailingPaceAverage(points, recording.pauses)
-        : undefined,
-    [points, recording.pauses, showPaceAverage],
+    () => (showPaceAverage ? trailingPaceAverage(points) : undefined),
+    [points, showPaceAverage],
   );
   const axisTime = useMemo(
     () => (elapsed: number) =>
@@ -103,29 +100,17 @@ export function FitRecordedTimeline({
     [compactPauses, recording.pauses],
   );
   const plot = useMemo(() => {
-    const pauses = recording.pauses ?? [];
-    let pauseIndex = 0;
     return chart.points.flatMap((point, index) => {
-      const previous = chart.points[index - 1]?.elapsed;
       const current = {
         ...point,
         axisElapsed: axisTime(point.elapsed),
         sampleIndex: chart.offset + index,
         averagePace: paceAverage?.[chart.offset + index] ?? null,
       };
-      if (previous === undefined) return [current];
-      while (
-        pauses[pauseIndex] &&
-        pauses[pauseIndex].endElapsedSeconds <= previous
-      ) {
-        pauseIndex += 1;
-      }
-      const pause = pauses[pauseIndex];
-      if (!pause || pause.startElapsedSeconds >= point.elapsed)
-        return [current];
+      if (index === 0 || point.pauseBefore === undefined) return [current];
       return [
         {
-          axisElapsed: axisTime(Math.max(previous, pause.startElapsedSeconds)),
+          axisElapsed: axisTime(point.pauseBefore),
           pace: null,
           averagePace: null,
           heartRate: null,
@@ -138,7 +123,7 @@ export function FitRecordedTimeline({
         current,
       ];
     });
-  }, [axisTime, chart, paceAverage, recording.pauses]);
+  }, [axisTime, chart, paceAverage]);
   const visibleSampleIndex = Math.min(
     Math.max(sampleIndex - chart.offset, 0),
     chart.points.length - 1,

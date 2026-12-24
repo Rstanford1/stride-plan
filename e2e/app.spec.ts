@@ -1234,6 +1234,21 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
     .toBe(true);
   const inspector = analysis.getByRole("slider", { name: "Recorded sample" });
   await expect(analysis.locator(".fit-isolated-pace")).toHaveCount(2);
+  // The only two GPS points straddle a timer pause. Keep both endpoints
+  // visible without drawing a route through the center of the canvas.
+  const routeCenterHasInk = (element: HTMLElement | SVGElement) => {
+    const canvas = element as HTMLCanvasElement;
+    const pixels = canvas
+      .getContext("2d")!
+      .getImageData(
+        Math.floor(canvas.width / 2) - 2,
+        Math.floor(canvas.height / 2) - 2,
+        5,
+        5,
+      ).data;
+    return pixels.some((value, index) => index % 4 === 3 && value > 0);
+  };
+  expect(await route.evaluate(routeCenterHasInk)).toBe(false);
   const firstSampleRoute = await route.evaluate((element) =>
     (element as HTMLCanvasElement).toDataURL(),
   );
@@ -1513,6 +1528,13 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   });
   await denseSample.press("End");
   await expect(workspace.locator(".fit-isolated-pace")).toHaveCount(0);
+  await expect
+    .poll(() =>
+      workspace
+        .getByRole("img", { name: "Recorded route" })
+        .evaluate(routeCenterHasInk),
+    )
+    .toBe(true);
   await expect(denseSample).toHaveValue("10800");
   await expect(workspace.getByText(/^Elapsed 3:00:00 · Pace/)).toBeVisible();
   await denseSample.press("Home");

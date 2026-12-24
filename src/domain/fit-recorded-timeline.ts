@@ -9,6 +9,8 @@ export function recordedFitTimeline(
   distanceUnit: "mi" | "km",
 ) {
   const metersPerUnit = distanceUnit === "mi" ? 1609.344 : 1000;
+  const pauses = recording.pauses ?? [];
+  let pauseIndex = 0;
   let lastElapsed = -1;
   let unplacedSamples = 0;
   const points = recording.samples.flatMap((sample) => {
@@ -22,12 +24,26 @@ export function recordedFitTimeline(
       unplacedSamples += 1;
       return [];
     }
+    while (
+      pauses[pauseIndex] &&
+      pauses[pauseIndex].endElapsedSeconds <= lastElapsed
+    ) {
+      pauseIndex += 1;
+    }
+    const pause = pauses[pauseIndex];
+    // A pause interrupts every edge it overlaps, even if the device
+    // continues emitting records while the timer is stopped.
+    const pauseBefore =
+      lastElapsed >= 0 && pause && pause.startElapsedSeconds < elapsed
+        ? Math.max(lastElapsed, pause.startElapsedSeconds)
+        : undefined;
     lastElapsed = elapsed;
     const speed = sample.speedMetersPerSecond;
     const position = sample.position;
     return [
       {
         elapsed,
+        pauseBefore,
         heartRate: recordedMetric(sample.heartRate),
         altitude: recordedMetric(sample.altitudeMeters),
         cadence: recordedMetric(sample.cadence),
@@ -126,26 +142,18 @@ export const paceAverageWindowSeconds = 10;
 
 /** Average trailing recorded samples, resetting at each explicit series break. */
 export function trailingPaceAverage(
-  points: readonly { elapsed: number; pace: number | null }[],
-  pauses: readonly FitTimerPause[] = [],
+  points: readonly {
+    elapsed: number;
+    pace: number | null;
+    pauseBefore?: number;
+  }[],
 ): (number | null)[] {
   let first = 0;
   let sum = 0;
-  let pauseIndex = 0;
-  return points.map(({ elapsed, pace }, index) => {
-    const previous = points[index - 1]?.elapsed;
-    if (previous !== undefined) {
-      while (
-        pauses[pauseIndex] &&
-        pauses[pauseIndex].endElapsedSeconds <= previous
-      ) {
-        pauseIndex += 1;
-      }
-      const pause = pauses[pauseIndex];
-      if (pause && pause.startElapsedSeconds < elapsed) {
-        first = index;
-        sum = 0;
-      }
+  return points.map(({ elapsed, pace, pauseBefore }, index) => {
+    if (pauseBefore !== undefined) {
+      first = index;
+      sum = 0;
     }
     if (pace === null) {
       first = index + 1;

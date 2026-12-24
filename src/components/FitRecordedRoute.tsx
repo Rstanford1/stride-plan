@@ -38,7 +38,7 @@ export function FitRecordedRoute({
       let maxX = 0;
       let minY = 0;
       let maxY = 0;
-      const projected = points.map(({ elapsed, position }) => {
+      const projected = points.map(({ elapsed, position, pauseBefore }) => {
         if (!position) return undefined;
         const longitudeDelta =
           ((position.longitudeDegrees - origin.longitudeDegrees + 540) % 360) -
@@ -49,7 +49,7 @@ export function FitRecordedRoute({
         maxX = Math.max(maxX, x);
         minY = Math.min(minY, y);
         maxY = Math.max(maxY, y);
-        return { x, y, elapsed };
+        return { x, y, elapsed, pauseBefore };
       });
       const padding = 12;
       const spanX = maxX - minX;
@@ -77,7 +77,8 @@ export function FitRecordedRoute({
           }
           const x = width / 2 + (point.x - (minX + maxX) / 2) * zoom;
           const y = height / 2 + (point.y - (minY + maxY) / 2) * zoom;
-          if (!connected) context.moveTo(x, y);
+          if (!connected || point.pauseBefore !== undefined)
+            context.moveTo(x, y);
           context.lineTo(x, y);
           connected = true;
         }
