@@ -20,6 +20,21 @@ workflows. The build retained the bundle-size warning. A 680px workflow
 kept 6.75 mi and 8.25 mi separate, showed 8.25 mi as the maximum and opened
 the confirmed activity in History. Keyboard, pointer, table and reset passed.
 
-Next inspect run-type mix using explicit recorded classifications only.
+## Run-type mix
+
+At `5139f0f`, a stacked bar and keyboard-accessible table group current
+confirmed activities by explicit recorded type. Unknown types remain separate
+from Other. The header shows coverage, and selecting a type lists its activities
+newest first with History links. Reset returns to classification coverage.
+
+Local verification passed 518 tests, the production build with its bundle-size
+warning, and 34 Chromium workflows. The four-run fixture showed two Easy,
+one Recovery and one Unclassified at 680px, with dark-theme and keyboard
+selection. The corrected manual activity and grouped FIT activity counted once.
+
+Next inspect Workout execution in this checkout. Keep the due-through-today
+denominator and distinguish missing outcomes from skipped sessions when
+showing the contributing scheduled workouts and confirmed History links.
+
 Publication, installed Windows interaction and owner visual review remain open.
 Keep personal trial, release and the race-results worktree on hold.
