@@ -16,5 +16,20 @@ visible without History links. Reset returns to the last row in date order.
 - All 32 Chromium workflows passed, including narrow display, keyboard
   and pointer selection, reset, journal-only records and corrected History.
 - Local merge-tree verification with Activity Analysis at `a536739` found
-  no conflicts. Verify the combined application separately.
+  no conflicts.
 - Publication, installed Windows interaction and owner review remain open.
+
+## Local combined verification
+
+Resume from `analysis-analytics-check` on `codex/analysis-analytics-check`.
+Combined `a536739` and `5a48fd8` at `dfc1d95`. Local verification passed
+516 tests, production build and 32 Chromium workflows. Commit `325d943`
+extended the group correction test. All checks passed again, with the
+existing bundle-size warning. Chromium followed the single corrected
+5/10 rating for 6.00 mi through History to 5.00 mi and 1.00 mi source
+recordings. Only the first recording showed the corrected shoe.
+
+Next inspect Long-run progression against the visual handoff for fixed
+numerical inspection and keyboard access. Keep unknown distances missing
+and reuse the current session credit calculation. Main and the protected
+race worktree remain unchanged.
