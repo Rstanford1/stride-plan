@@ -89,7 +89,10 @@ function windows(command) {
   return execFileSync(
     vm ? "powershell.exe" : "pwsh",
     ["-NoProfile", "-NonInteractive", "-Command", command],
-    { encoding: "utf8", timeout: 10000 },
+    {
+      encoding: "utf8",
+      timeout: vm && command.startsWith("Get-NetTCPConnection") ? 60000 : 10000,
+    },
   ).trim();
 }
 
