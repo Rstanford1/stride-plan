@@ -7,6 +7,34 @@ If a listed PR has merged or closed, use its record as evidence and move to the
 next open authorized task. If no entry applies, inspect the open drafts and then
 select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
+## Independent integrity audit in progress
+
+Resume `codex/integrity-audit` in the audit worktree based on `ae55799`.
+Keep features paused and leave race results at `b5318ee`. No merge authorized.
+
+- Baseline passed 503 tests. A synthetic recording reassigned to another
+  existing file survived snapshot validation despite contradictory confirmed
+  evidence. Reproduced before fixing the shared reopen and ZIP preview
+  validator. Check every revision and pending FIT link against its file,
+  hash, recording and timestamps. No evidence of an actual user-data incident.
+- Local `pnpm verify` passed 506 tests and production build. New cases cover
+  the mismatch, pending hash substitution, pause bounds, correction retry and
+  one corrected allocation after shoe metadata edits and retirement across
+  JSON serialization.
+- Separate Node SQLite processes used repository SQL on synthetic databases
+  in WAL and DELETE modes. Exit before commit allowed retry from the original
+  payload. Exit after commit retained the correction across two reopens.
+  Integrity checks passed and stale updates affected zero rows. This exercises
+  SQL semantics only. Local evidence is in the sibling audit-evidence folder.
+- Windows Application Control 4551 blocked Cargo build scripts for tests and
+  the isolated installer. Obtain a hosted D3 package and Windows Rust results
+  for the exact candidate, then run d3-vm.ps1 -FirstCandidate. Verify native
+  ZIP cancellation, corruption, interrupted source publication, retry,
+  activation records, pauses and shoe credit after installed restart.
+  Investigate a torn profile lock marker before sign-off. A nonempty partial
+  identity appears to prevent both retry and clean initialization.
+  The earlier e751175 pass does not cover this candidate.
+
 ## First Usable Windows Candidate
 
 Merged as fd91ca2 via [PR #69](https://github.com/Rstanford1/stride-plan/pull/69) on
