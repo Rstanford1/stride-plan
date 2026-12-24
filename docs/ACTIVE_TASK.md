@@ -7,10 +7,24 @@ If a listed PR has merged or closed, use its record as evidence and move to the
 next open authorized task. If no entry applies, inspect the open drafts and then
 select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
-## Independent integrity audit awaiting owner review
+## Independent integrity audit closed
 
-Resume `codex/integrity-audit` in the audit worktree based on `ae55799`.
-Keep features paused and leave race results at `b5318ee`. No merge authorized.
+The owner closed the checkpoint on 2026-12-24 UTC. **Stop here until the
+owner authorizes further work.** Keep feature development paused, preserve
+`codex/race-results` at `b5318ee`, and leave personal trial and release on hold.
+
+[PR #78](https://github.com/Rstanford1/stride-plan/pull/78) merged without
+conflicts from authorized head `20788966877bc7ebae8358ffd11dbdaf7efd6861`
+into [main at f959a4d](https://github.com/Rstanford1/stride-plan/commit/f959a4d27809e7102bcee644b7ca78a2d7b75f11).
+Both commits have Git tree `da7a93d2fdf60c2a570e8dc3449947237fdc632f`.
+The [changed files](https://github.com/Rstanford1/stride-plan/pull/78/files)
+cover FIT evidence validation, recovery reservation and startup, tests,
+the isolated acceptance harness and this record.
+
+Post-merge checks passed on `f959a4d`. [Verify](https://github.com/Rstanford1/stride-plan/actions/runs/51516256554)
+passed 510 tests and the production build. [Windows Rust](https://github.com/Rstanford1/stride-plan/actions/runs/51516256424)
+passed 80 tests with zero failures. The restart worker runs through its
+passing parent test. No unresolved high-severity finding blocked closure.
 
 - Baseline passed 503 tests. A synthetic recording reassigned to another
   existing file survived snapshot validation despite contradictory confirmed
@@ -66,19 +80,18 @@ verification and dedicated VM acceptance.
 
 ### Verified audit candidate
 
-[Draft PR #78](https://github.com/Rstanford1/stride-plan/pull/78) remains open.
 Tested source and installer revision `e53b40c9894b73b95da0e68b0fa39d6cb0cac474`
 is based on `ae55799`. The earlier gate at `e6fad55` caught E0308 before
 packaging. The correction propagates marker presence errors with `?`.
 The final review includes the VM-only listener timeout from `cbb2685` and
 evidence from `6cbf091`. The temporary audit-only packaging workflow changes
-were removed after acceptance. Both required checks remain in force. Compare
-the final PR head with `e53b40c` before relying on the installer evidence.
+were removed after acceptance. The application code in the merged tree matches
+the installed candidate at `e53b40c`.
 The only Rust change since that installation is additional synthetic data in
 the native archive test. It now checks a timer pause and optional metadata on
 a retired shoe through preview and restored SQLite payload equality. The
 installed fixture tested corrected shoe credit without those optional fields.
-Do not merge, release or resume feature work.
+The [final PR browser checks](https://github.com/Rstanford1/stride-plan/actions/runs/51491717469) passed 31 tests.
 
 - [Frontend](https://github.com/Rstanford1/stride-plan/actions/runs/51483657549)
   passed 510 tests and production build.
@@ -151,8 +164,8 @@ to visual polish, smoothness, and overall refinement to the visual refinement
 phase.
 
 The independent audit evidence above supersedes the earlier installed
-checkpoint for recovery review. Owner acceptance and merge authorization
-are pending. Feature development, personal trial and release remain on hold.
+checkpoint for recovery review. Owner usability and visual review, a personal
+trial and release acceptance remain separate decisions.
 
 Portable ZIP export [#54](https://github.com/Rstanford1/stride-plan/pull/54)
 merged as `4caeb0f`. The restore PR tracks exact-revision Windows evidence and
