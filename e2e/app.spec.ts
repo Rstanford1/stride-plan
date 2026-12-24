@@ -1264,6 +1264,10 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
       "Elapsed 30:00 · Pace 8:23/mi · 10-second average 8:23/mi",
     ),
   ).toBeVisible();
+  await expect(inspector).toHaveAttribute(
+    "aria-valuetext",
+    "Elapsed 30:00 · Pace 8:23/mi · 10-second average 8:23/mi",
+  );
   await average.uncheck();
   await expect(
     analysis.getByText("Elapsed 30:00 · Pace 8:23/mi", { exact: true }),
@@ -1288,7 +1292,18 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
     workspace.getByText(/Heart rate \(bpm, right axis\)/),
   ).toBeVisible();
   await expect(workspace.getByText(/Heart rate 145 bpm/)).toBeVisible();
-  await workspace.getByRole("slider", { name: "Recorded sample" }).press("End");
+  const metricSlider = workspace.getByRole("slider", {
+    name: "Recorded sample",
+  });
+  await expect(metricSlider).toHaveAttribute(
+    "aria-valuetext",
+    /Heart rate 145 bpm/,
+  );
+  await metricSlider.press("End");
+  await expect(metricSlider).toHaveAttribute(
+    "aria-valuetext",
+    /Heart rate Not recorded/,
+  );
   await expect(workspace.getByText(/Heart rate Not recorded/)).toBeVisible();
   const zoomSample = workspace.getByRole("slider", { name: "Recorded sample" });
   await workspace
@@ -1298,10 +1313,28 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
     workspace.getByText("Zoomed to lap 1 · 0:00 to 22:00"),
   ).toBeVisible();
   await expect(zoomSample).toBeDisabled();
+  const lapPicker = workspace.getByRole("combobox", { name: "Recorded lap" });
+  await expect(lapPicker).toHaveValue("synthetic-lap");
+  const desktopSize = page.viewportSize()!;
+  await page.setViewportSize({ width: 640, height: 800 });
+  await lapPicker.press("End");
+  await expect(lapPicker).toBeFocused();
+  await expect(lapPicker).toBeInViewport({ ratio: 1 });
+  await expect(lapPicker).toHaveValue("synthetic-lap-2");
+  await expect(
+    workspace.getByRole("button", { name: "Lap 2", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(zoomSample).toHaveAttribute("aria-valuetext", /Elapsed 30:00/);
+  await expect(
+    workspace.getByRole("img", { name: "Recorded route with lap 2 selected" }),
+  ).toBeVisible();
   await workspace
     .getByRole("button", { name: "Show full recording" })
     .press("Enter");
   await expect(workspace.getByText(/Zoomed to lap/)).toHaveCount(0);
+  await expect(lapPicker).toHaveValue("");
+  await page.setViewportSize(desktopSize);
+  await expect(zoomSample).toHaveValue("1");
   await expect(zoomSample).toBeEnabled();
   const recordingSelect = workspace.getByRole("combobox", {
     name: "Confirmed recording",

@@ -163,6 +163,30 @@ export function FitRecordedTimeline({
   );
   const overlayValue = sample && overlay ? sample[overlay.key] : null;
 
+  const sampleReadout = sample
+    ? [
+        `Elapsed ${timeText(sample.elapsed)}`,
+        `Pace ${sample.pace === null ? "Not recorded" : timeText(sample.pace) + "/" + distanceUnit}`,
+        showPaceAverage &&
+          `${paceAverageWindowSeconds}-second average ${averageSample == null ? "Unavailable" : timeText(averageSample) + "/" + distanceUnit}`,
+        overlay &&
+          `${overlay.label} ${overlayValue === null ? "Not recorded" : overlayValue + " " + overlay.unit}`,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : undefined;
+
+  function chooseLap(lap: (typeof laps)[number] | undefined) {
+    setSelection(lap?.id);
+    if (!zoomOnLap || !lap) return;
+    const { start, end } = lap;
+    if (start === undefined || end === undefined) return;
+    const first = points.findIndex(
+      ({ elapsed }) => elapsed >= start && elapsed < end,
+    );
+    if (first >= 0) setSampleIndex(first);
+  }
+
   function selectAt(elapsed: number) {
     const matches = laps.filter(
       ({ start, end }) =>
@@ -200,8 +224,26 @@ export function FitRecordedTimeline({
               </select>
             </label>
           )}
-          {open && zoomOnLap && laps.some(({ end }) => end !== undefined) && (
+          {open && zoomOnLap && laps.length > 0 && (
             <div className="button-row">
+              <label className="header-select">
+                Recorded lap
+                <select
+                  value={selected?.id ?? ""}
+                  onChange={(event) =>
+                    chooseLap(
+                      laps.find((lap) => lap.id === event.currentTarget.value),
+                    )
+                  }
+                >
+                  <option value="">All laps</option>
+                  {laps.map((lap) => (
+                    <option key={lap.id} value={lap.id}>
+                      Lap {lap.number} · {timeText(lap.start)}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <button
                 type="button"
                 className="button secondary"
@@ -209,6 +251,9 @@ export function FitRecordedTimeline({
               >
                 Show full recording
               </button>
+              {selected && !chart.window && (
+                <p>Lap zoom unavailable. Showing the full recording.</p>
+              )}
               {chart.window && (
                 <p>
                   Zoomed to lap {selected?.number} · {timeText(chart.window[0])}{" "}
@@ -239,7 +284,7 @@ export function FitRecordedTimeline({
                   max={chart.points.length - 1}
                   value={visibleSampleIndex}
                   disabled={chart.points.length === 1}
-                  aria-valuetext={timeText(sample.elapsed)}
+                  aria-valuetext={sampleReadout}
                   onChange={(event) =>
                     setSampleIndex(
                       chart.offset + event.currentTarget.valueAsNumber,
@@ -247,30 +292,7 @@ export function FitRecordedTimeline({
                   }
                 />
               </label>
-              <p>
-                Elapsed {timeText(sample.elapsed)} · Pace{" "}
-                {sample.pace === null
-                  ? "Not recorded"
-                  : timeText(sample.pace) + "/" + distanceUnit}
-                {showPaceAverage && (
-                  <>
-                    {" "}
-                    · {paceAverageWindowSeconds}-second average{" "}
-                    {averageSample == null
-                      ? "Unavailable"
-                      : timeText(averageSample) + "/" + distanceUnit}
-                  </>
-                )}
-                {overlay && (
-                  <>
-                    {" "}
-                    · {overlay.label}{" "}
-                    {overlayValue === null
-                      ? "Not recorded"
-                      : overlayValue + " " + overlay.unit}
-                  </>
-                )}
-              </p>
+              <p>{sampleReadout}</p>
             </div>
           )}
           {open && !!recording.pauses?.length && (
@@ -511,7 +533,7 @@ export function FitRecordedTimeline({
                         className="text-button"
                         type="button"
                         aria-pressed={lap.id === selection}
-                        onClick={() => setSelection(lap.id)}
+                        onClick={() => chooseLap(lap)}
                       >
                         Lap {lap.number}
                       </button>
