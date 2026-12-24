@@ -546,13 +546,41 @@ test("logs an unplanned run on a Rest day without changing the plan", async ({
   const effort = page.locator("section").filter({
     has: page.getByRole("heading", { name: "Recorded RPE" }),
   });
+  await effort.scrollIntoViewIfNeeded();
+  await expect(effort.locator(".recharts-scatter-symbol")).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(
+    effort.locator(".recharts-xAxis .recharts-cartesian-axis-tick-value"),
+  ).toHaveText(["Nov 20"]);
   await effort.getByText("View as table").press("Enter");
+  expect(
+    await effort.evaluate(
+      (node) => node.getBoundingClientRect().right <= window.innerWidth,
+    ),
+  ).toBe(true);
   await expect(effort.getByRole("row")).toHaveCount(2);
-  await expect(effort.getByRole("cell", { name: "6/10" })).toBeVisible();
-  await expect(effort.getByRole("cell", { name: "4/10" })).toHaveCount(0);
+  await expect(
+    effort.getByRole("cell", { name: "6/10", exact: true }),
+  ).toBeVisible();
+  await expect(
+    effort.getByRole("cell", { name: "4/10", exact: true }),
+  ).toHaveCount(0);
   const mix = page.getByRole("region", { name: "Run-type mix" });
   await expect(mix.getByRole("row")).toHaveCount(2);
   await expect(mix.getByRole("row", { name: "Recovery 1" })).toBeVisible();
+  await expect(effort.getByLabel("Selected effort")).toContainText(
+    "RPE 6/10 · 3.75 mi",
+  );
+  await effort
+    .getByRole("table")
+    .getByRole("button", { name: /View in History/ })
+    .press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: /3.75 mi.*Corrected/, pressed: true }),
+  ).toBeVisible();
+  await expect(page.locator(".activity-detail")).toContainText("06:55");
   await page.getByRole("button", { name: /^Today,/ }).click();
   const reopened = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("stride-plan:data:v1")!),
