@@ -270,8 +270,17 @@ At `bc0c8d6`, pace, average and GPS share timer breaks. The canvas regression
 failed before the change and passed afterward, with the continuous trace as
 a control. Local `pnpm verify` passed 514 tests and the build. All 31 Chromium
 tests passed. Windows interaction, owner review and publication remain open.
-Next check whether moving the inspector through the three-hour fixture
-rebuilds the entire GPS projection and canvas on each sample.
+
+At `2f6ba1c`, the three-hour fixture went from 43,204 route line operations
+on an End → Home → End round trip to zero after initial rendering. Chromium
+verified marker restoration, missing GPS, theme changes and resizing. At
+`222b752`, the metric readout stays steady when heart rate becomes unavailable
+at ten tested widths. At 410px it previously shifted by 19px. Local
+`pnpm verify` passed 514 tests and production build. All 31 Chromium tests
+passed. These counts do not measure native frame rate. Installed Windows,
+owner review and publication remain open. Next inspect the Analytics
+Recorded RPE table for drill-down to confirmed History entries. Keep
+legacy journal-only rows distinct and avoid speculative source links.
 
 Merged in #72 as 932746e. Confirmed FIT activities in History expose
 the existing recorded pace and source lap controls for each linked recording.
