@@ -259,8 +259,19 @@ At `3f2b929`, neighboring samples are labeled outside the selected lap.
 Isolated raw, average and overlay points remain visible across breaks.
 The paused 10,801-sample fixture preserves 119 interior points as isolated
 markers. The continuous version has none. All 511 tests, production build
-and 31 Chromium tests passed. Next inspect the selected recording summary
-in Full Analysis against DESIGN.md and verify grouped recording changes.
+and 31 Chromium tests passed.
+At `944214f`, Full Analysis shows file-specific start, distance, duration,
+pace, heart rate, ascent when available, role and shoe. Recording switches
+and corrected shoe attribution passed Chromium. Do not infer primary status
+from a work role. The current review model has no primary flag. Narrow
+keyboard focus and summary width passed at 640px.
+
+At `bc0c8d6`, pace, average and GPS share timer breaks. The canvas regression
+failed before the change and passed afterward, with the continuous trace as
+a control. Local `pnpm verify` passed 514 tests and the build. All 31 Chromium
+tests passed. Windows interaction, owner review and publication remain open.
+Next check whether moving the inspector through the three-hour fixture
+rebuilds the entire GPS projection and canvas on each sample.
 
 Merged in #72 as 932746e. Confirmed FIT activities in History expose
 the existing recorded pace and source lap controls for each linked recording.
