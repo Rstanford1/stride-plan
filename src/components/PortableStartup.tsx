@@ -86,11 +86,16 @@ function NativeStartup({ children }: PropsWithChildren) {
         setStage("restored");
       }
     } catch (failure) {
-      if (action === "restore") {
+      if (action === "restore" || action === "start") {
         setCandidate(null);
-        // A failed publication can leave a resumable profile reservation.
+        // Publication may have succeeded before verification or IPC failed.
+        // Never reuse first-run controls or claim success on a lost reply.
         const status = await portableProfileStatus().catch(() => null);
-        if (status === "interruptedRestore") setStage(status);
+        setStage(
+          status === "empty" || status === "interruptedRestore"
+            ? status
+            : "unavailable",
+        );
       }
       setError(recoveryMessage(failure));
     } finally {
