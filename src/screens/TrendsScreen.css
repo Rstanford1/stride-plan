@@ -92,6 +92,22 @@
 .weekly-track .actual {
   background: var(--recorded);
 }
+.weekly-track .target-range {
+  inset-inline: -5px;
+  outline: 1px dotted var(--mark);
+}
+.weekly-track .target-range::before,
+.weekly-track .target-range::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  border-top: 2px dashed var(--mark);
+}
+.weekly-track .target-range::after {
+  top: auto;
+  bottom: 0;
+}
 .weekly-track .target {
   inset-inline: -5px;
   border-top: 3px solid var(--mark);

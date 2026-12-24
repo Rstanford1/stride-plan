@@ -30,6 +30,37 @@ import { useLocalDate } from "../utils/use-local-date";
 import { isoDate } from "./TodayDashboard";
 import "./TrendsScreen.css";
 
+function mileageComparison(
+  actual: number | null,
+  range: { min: number; max: number } | null,
+  past: boolean,
+) {
+  if (actual === null || !range || range.max === 0) return "";
+  const { min, max } = range;
+  const exact = min === max;
+  const prefix = exact
+    ? " · " + Math.round((100 * actual) / max) + "% of core · "
+    : " · ";
+  const delta = actual - Math.min(max, Math.max(min, actual));
+  if (Math.abs(delta) < 1e-9)
+    return prefix + (exact ? "On plan" : "Within core range");
+  const difference =
+    Math.abs(delta) < 0.05 ? "<0.05 mi" : formatMiles(Math.abs(delta));
+  if (delta > 0)
+    return prefix + difference + (exact ? " above plan" : " above range");
+  return (
+    prefix +
+    difference +
+    (past
+      ? exact
+        ? " below plan"
+        : " below range"
+      : exact
+        ? " remaining"
+        : " to range minimum")
+  );
+}
+
 export function TrendsScreen({
   openConfirmedActivity,
 }: {
@@ -145,7 +176,7 @@ export function TrendsScreen({
         : `${metrics.coreCompleted} of ${metrics.coreTotal}`,
   }));
   const peak = chartData.reduce(
-    (max, row) => Math.max(max, row.planned ?? 0, row.actual ?? 0),
+    (max, row) => Math.max(max, row.plannedRange?.max ?? 0, row.actual ?? 0),
     1,
   );
   const height = (miles: number) => String((100 * miles) / peak) + "%";
@@ -446,26 +477,13 @@ export function TrendsScreen({
                 · Actual{" "}
                 {inspected.actual === null
                   ? "Not yet started"
-                  : formatMiles(inspected.actual)}
+                  : formatMiles(inspected.actual)}{" "}
                 · {inspected.state} · Flexible {inspected.flexible}
-                {inspected.actual !== null &&
-                  inspected.planned !== null &&
-                  inspected.planned > 0 && (
-                    <>
-                      {" "}
-                      ·{" "}
-                      {Math.round((100 * inspected.actual) / inspected.planned)}
-                      % of core ·{" "}
-                      {formatMiles(
-                        Math.abs(inspected.planned - inspected.actual),
-                      )}{" "}
-                      {inspected.actual > inspected.planned
-                        ? "above"
-                        : inspected.state === "Past"
-                          ? "below plan"
-                          : "remaining"}
-                    </>
-                  )}
+                {mileageComparison(
+                  inspected.actual,
+                  inspected.plannedRange,
+                  inspected.state === "Past",
+                )}
               </output>
             </div>
           )}
@@ -474,6 +492,9 @@ export function TrendsScreen({
               <p className="mileage-key">
                 <strong>Blue · Actual</strong> / Line · Core planned / Gray ·
                 Upcoming plan (mi)
+                {chartData.some(
+                  (row) => row.planned === null && row.plannedRange,
+                ) && " / Dashed limits · Core range"}
               </p>
               <div
                 className="weekly-columns"
@@ -501,18 +522,29 @@ export function TrendsScreen({
                       onClick={() => setInspectedWeek(row.week)}
                     >
                       <span className="weekly-track">
-                        {row.planned !== null && row.state !== "Past" && (
+                        {row.plannedRange && row.state !== "Past" && (
                           <span
                             className={
                               row.state === "Upcoming" ? "upcoming" : "current"
                             }
-                            style={{ height: height(row.planned) }}
+                            style={{ height: height(row.plannedRange.max) }}
                           />
                         )}
                         {row.actual !== null && (
                           <span
                             className="actual"
                             style={{ height: height(row.actual) }}
+                          />
+                        )}
+                        {row.planned === null && row.plannedRange && (
+                          <span
+                            className="target-range"
+                            style={{
+                              bottom: height(row.plannedRange.min),
+                              height: height(
+                                row.plannedRange.max - row.plannedRange.min,
+                              ),
+                            }}
                           />
                         )}
                         {row.planned !== null && row.planned > 0 && (
@@ -526,7 +558,11 @@ export function TrendsScreen({
                       <span
                         className={row.state === "Past" ? "recorded-value" : ""}
                       >
-                        {label === null ? "—" : formatMiles(label)}
+                        {label !== null
+                          ? formatMiles(label)
+                          : row.plannedRange
+                            ? formatPlannedMiles(null, row.plannedRange)
+                            : "—"}
                       </span>
                     </button>
                   );

@@ -94,3 +94,77 @@ test("weekly mileage opens each confirmed run and leaves legacy mileage unlinked
     ).toBeVisible();
   }
 });
+
+test("weekly targets distinguish exact matches, ranges and missing plans", async ({
+  page,
+}) => {
+  const data = createInitialData();
+  const run = data.sessions.find((s) => s.kind === "easy")!;
+  data.schemaVersion = 7;
+  data.logicalActivities = { activities: [], commands: [] };
+  const distances = [5, 3, 5, 7, 2, null];
+  data.sessions = distances.map((_, index) => {
+    const date = "2026-11-" + String(1 + index * 5).padStart(2, "0");
+    return {
+      ...run,
+      id: "run-" + index,
+      week: index + 1,
+      flexible: false,
+      scheduledDate: date,
+      originalDate: date,
+      plannedDistanceMiles: index === 0 ? 5 : null,
+      plannedDistance:
+        index === 0 || index === 4
+          ? undefined
+          : {
+              kind: "range" as const,
+              unit: "mi" as const,
+              min: 4,
+              max: index === 5 ? 10 : 6,
+            },
+    };
+  });
+  data.journals = data.sessions.flatMap((s, i) =>
+    distances[i] === null
+      ? []
+      : [
+          {
+            id: "journal-" + i,
+            sessionId: s.id,
+            date: s.scheduledDate,
+            actualDistanceMiles: distances[i]!,
+            updatedAt: s.scheduledDate + "T12:00:00Z",
+          },
+        ],
+  );
+  await page.clock.setFixedTime(new Date(2026, 10, 23, 12));
+  await page.addInitScript(
+    (snapshot) => localStorage.setItem("stride-plan:data:v1", snapshot),
+    JSON.stringify(data),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+  const chart = page.getByRole("group", { name: "Weekly mileage chart" });
+  const output = page.getByLabel("Weekly mileage", { exact: true });
+  const picker = page.getByLabel("Inspect week");
+  for (const [i, label] of [
+    "100% of core · On plan",
+    "1 mi below range",
+    "Within core range",
+    "1 mi above range",
+    "Distance not prescribed",
+    "Not yet started",
+  ].entries()) {
+    await picker.selectOption("W" + (i + 1));
+    await expect(output).toContainText(label);
+    if (i > 0) await expect(output).not.toContainText("%");
+  }
+  await expect(chart.locator(".target-range")).toHaveCount(4);
+  const future = chart.getByRole("button", { name: /W6 Upcoming/ });
+  await expect(future).toContainText("4.0–10.0 mi");
+
+  const track = await future.locator(".weekly-track").boundingBox();
+  const band = await future.locator(".target-range").boundingBox();
+  expect(band!.y).toBeCloseTo(track!.y, 0);
+  expect(band!.height / track!.height).toBeCloseTo(0.6, 2);
+});
