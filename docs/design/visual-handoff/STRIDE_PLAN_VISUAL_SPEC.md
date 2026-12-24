@@ -318,7 +318,7 @@ Use screenshots at normal scale in light/dark, normal and narrow window, and act
 
 ## 10. Resumable implementation plan (proposal, not authorization)
 
-This is a suggested order to minimize repeated context and usage interruptions, not a new product roadmap. Reconcile with current main, open PRs and existing approved work before execution. Avoid overlapping feature branches and mass refactors. Do not independently edit the central `docs/PROJECT_STATUS.md` from feature branches; project tracker is maintained by dedicated main documentation updates per owner policy. Do not merge, install new dependencies, change approved scope, or conduct destructive conflict-resolution edits without the appropriate owner approval. Preserve active work and inspect branch state before changes; do not reset or overwrite unrelated changes.
+This is a suggested order to minimize repeated context and usage interruptions, not a new product roadmap. Reconcile with current main, open PRs and existing approved work before execution. Avoid overlapping feature branches and mass refactors. Do not independently edit the central `docs/PROJECT_STATUS.md` from feature branches; project tracker is maintained by dedicated main documentation updates per owner policy. For routine merges within approved scope, follow the standing authorization and merge gates in [AGENTS.md](../../../AGENTS.md). Obtain the appropriate owner approval before installing new dependencies, changing approved scope, or resolving conflicts destructively. Preserve active work and inspect branch state before changes; do not reset or overwrite unrelated changes.
 
 | Stage | Scoped deliverable | Exit/checkpoint |
 |---|---|---|

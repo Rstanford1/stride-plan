@@ -7,12 +7,38 @@ If a listed PR has merged or closed, use its record as evidence and move to the
 next open authorized task. If no entry applies, inspect the open drafts and then
 select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
-## Current queue
+## First Usable Windows Candidate
 
-| Work                  | Where to resume                                             | Next decision or criterion                                                                                         |
-| --------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| I05 portable recovery | [PR #56](https://github.com/Rstanford1/stride-plan/pull/56) | Verify archive selection, preview cancellation, clean-profile restore, and reopen in the isolated Windows package. |
-| Recorded FIT timeline | `codex/recorded-fit-timeline`                               | Verify source-paced chart and keyboard lap selection in the existing FIT Match preview.                            |
+Resume [PR #69](https://github.com/Rstanford1/stride-plan/pull/69) on
+`codex/native-first-activation`. PR #56 and the recorded FIT timeline (#68)
+are merged. Hosted packaged smoke at `56dfa74` passed fresh-profile
+activation, Today, Training, and keyboard rearrangement. It then timed out
+because the fixture stayed in rearrangement mode and could not reach the
+schedule. The fixture now exits via Done and checks that the schedule returns.
+
+Candidate `e7511755b40715f1ca4b86a5188a7b9a9a1b167a` passed hosted Verify,
+Chromium, Windows Rust, package build, and integrated packaged smoke
+([run](https://github.com/Rstanford1/stride-plan/actions/runs/51139200256)).
+The dedicated VirtualBox guest also passed integrated acceptance with
+`d3-vm.ps1 -FirstCandidate`. It verified fresh activation, the exact imported
+source after reopen, schedule rearrangement, manual and FIT confirmation and
+correction, single-credit shoe attribution, SQLite/FIT recovery, native ZIP
+Save/Open, preview cancellation, clean-profile restore, and restart.
+
+- Installer SHA-256: `42C073A2EFB59088430D42570981E32A51E4C0B661CBF5F81FECC35445B07EC2`.
+- Host evidence: `StrideD3-e2ec82b3-55ff-419e-b773-a9249cadaa3c` under the
+  local temporary directory. `run.log` contains `D3_VM_SMOKE_OK` and
+  `D3_COMMAND_OK`.
+
+The owner accepted PR #69's functionality after manual review of the isolated
+Windows candidate. The current appearance is not approved as the final design.
+The approved visual standard remains in force. Defer nonblocking improvements
+to visual polish, smoothness, and overall refinement to the visual refinement
+phase.
+
+Next checkpoint: independent data-integrity and recovery audit.
+Routine merges within approved scope use the standing authorization
+and checks in [AGENTS.md](../AGENTS.md). Trial authorization remains separate.
 
 Portable ZIP export [#54](https://github.com/Rstanford1/stride-plan/pull/54)
 merged as `4caeb0f`. The restore PR tracks exact-revision Windows evidence and
@@ -44,6 +70,10 @@ merged as `24b97ae` after frontend verification, Chromium, and Windows Rust CI.
 
 Manual run details [#67](https://github.com/Rstanford1/stride-plan/pull/67)
 merged as `aa72647` after frontend verification, Chromium, and Windows Rust CI.
+
+Recorded FIT timeline [#68](https://github.com/Rstanford1/stride-plan/pull/68)
+merged as `8424830` after frontend verification, Chromium, and Windows Rust CI.
+The metric-overlay worktree is parked during the Windows candidate checkpoint.
 
 FIT feedback correction [#53](https://github.com/Rstanford1/stride-plan/pull/53)
 merged as `dfed543` after local verification, Chromium, and Windows Rust CI.

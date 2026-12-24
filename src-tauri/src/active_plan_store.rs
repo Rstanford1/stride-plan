@@ -2,7 +2,7 @@
 //! source and an audit of activation and source-backed schedule changes.
 use crate::plan_draft_store::{
     check_schema, error, execute_active_ddl, execute_ddl, guard, hash, integrity, inventory,
-    migration_inventory, source_value, DraftError, Result, Store, VERSION_DDL,
+    migration_inventory, source_value, DraftError, Result, Store, DDL, VERSION_DDL,
 };
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
@@ -759,7 +759,7 @@ impl Store {
         let _guards = guard(&self.database, false)?;
         let mut db = self.connect(true).await?;
         let version = check_schema(&mut db).await?;
-        if version != 3 && version != 4 && version != 5 {
+        if ![0, 3, 4, 5].contains(&version) {
             return Err(error("unsupported"));
         }
         if version == 5 {
@@ -829,11 +829,14 @@ impl Store {
         if current != request.before {
             return Err(error("conflict"));
         }
-        if version == 3 {
+        if version == 0 {
+            execute_ddl(&mut tx, DDL).await?;
+        }
+        if version <= 3 {
             execute_ddl(&mut tx, VERSION_DDL).await?;
         }
         if version < 5 {
-            let after_legacy_migration = if version == 3 {
+            let after_legacy_migration = if version <= 3 {
                 migration_inventory(&mut tx, version).await?
             } else {
                 inventory(&mut tx).await?
@@ -906,6 +909,10 @@ mod tests {
     struct Profile(PathBuf);
     impl Profile {
         async fn new() -> Self {
+            Self::with_draft_schema(true).await
+        }
+
+        async fn with_draft_schema(install: bool) -> Self {
             let path = std::env::temp_dir()
                 .join(format!("stride-active-synthetic-{}", uuid::Uuid::new_v4()));
             fs::create_dir(&path).unwrap();
@@ -918,14 +925,14 @@ mod tests {
             .await
             .unwrap();
             sqlx::query("CREATE TABLE app_state (id INTEGER PRIMARY KEY CHECK (id = 1), payload TEXT NOT NULL, updated_at TEXT NOT NULL)").execute(&mut db).await.unwrap();
-            execute_ddl(&mut db, crate::plan_draft_store::DDL)
-                .await
-                .unwrap();
-            execute_ddl(&mut db, VERSION_DDL).await.unwrap();
-            sqlx::query("PRAGMA user_version=4")
-                .execute(&mut db)
-                .await
-                .unwrap();
+            if install {
+                execute_ddl(&mut db, DDL).await.unwrap();
+                execute_ddl(&mut db, VERSION_DDL).await.unwrap();
+                sqlx::query("PRAGMA user_version=4")
+                    .execute(&mut db)
+                    .await
+                    .unwrap();
+            }
             sqlx::query("INSERT INTO app_state VALUES(1,?,'synthetic')")
                 .bind(Self::before())
                 .execute(&mut db)
@@ -1024,6 +1031,59 @@ mod tests {
             },
             after,
         )
+    }
+
+    #[tokio::test]
+    async fn first_activation_migrates_version_zero_and_retains_the_exact_backup() {
+        let profile = Profile::with_draft_schema(false).await;
+        let store = profile.store();
+        let mut before = store.connect(true).await.unwrap();
+        assert_eq!(check_schema(&mut before).await.unwrap(), 0);
+        before.close().await.unwrap();
+
+        let original = Profile::before();
+        let (request, after) = input("fresh-activation", original.clone()).await;
+        let source_bytes = request.source_bytes.clone();
+        store.activate(request).await.unwrap();
+
+        let reopened = profile.store();
+        let mut live = reopened.connect(true).await.unwrap();
+        assert_eq!(check_schema(&mut live).await.unwrap(), 5);
+        let live_snapshot: String = sqlx::query_scalar("SELECT payload FROM app_state WHERE id=1")
+            .fetch_one(&mut live)
+            .await
+            .unwrap();
+        assert_eq!(live_snapshot, after);
+        live.close().await.unwrap();
+        assert_eq!(
+            reopened
+                .inspect_active()
+                .await
+                .unwrap()
+                .source_bytes
+                .unwrap(),
+            source_bytes
+        );
+
+        let copies: Vec<_> = fs::read_dir(profile.0.join("active-plan-safety"))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        assert_eq!(copies.len(), 1);
+        let mut safety = sqlx::SqliteConnection::connect_with(
+            &SqliteConnectOptions::new()
+                .filename(&copies[0])
+                .read_only(true),
+        )
+        .await
+        .unwrap();
+        assert_eq!(check_schema(&mut safety).await.unwrap(), 0);
+        let saved: String = sqlx::query_scalar("SELECT payload FROM app_state WHERE id=1")
+            .fetch_one(&mut safety)
+            .await
+            .unwrap();
+        assert_eq!(saved, original);
+        safety.close().await.unwrap();
     }
 
     #[tokio::test]
@@ -1327,30 +1387,32 @@ mod tests {
 
     #[tokio::test]
     async fn failed_backup_or_interrupted_migration_does_not_publish_authority() {
-        for fault in ["active_backup_corrupt", "active_after_record"] {
-            let profile = Profile::new().await;
-            let mut store = profile.store();
-            store.fault = Some(fault);
-            let (request, _) = input("rollback-proof", Profile::before()).await;
-            assert!(store.activate(request).await.is_err());
-            let mut db = store.connect(true).await.unwrap();
-            assert_eq!(check_schema(&mut db).await.unwrap(), 4);
-            assert_eq!(
-                sqlx::query_scalar::<_, String>("SELECT payload FROM app_state WHERE id=1")
+        for (install_draft_schema, expected_version) in [(false, 0), (true, 4)] {
+            for fault in ["active_backup_corrupt", "active_after_record"] {
+                let profile = Profile::with_draft_schema(install_draft_schema).await;
+                let mut store = profile.store();
+                store.fault = Some(fault);
+                let (request, _) = input("rollback-proof", Profile::before()).await;
+                assert!(store.activate(request).await.is_err());
+                let mut db = store.connect(true).await.unwrap();
+                assert_eq!(check_schema(&mut db).await.unwrap(), expected_version);
+                assert_eq!(
+                    sqlx::query_scalar::<_, String>("SELECT payload FROM app_state WHERE id=1")
+                        .fetch_one(&mut db)
+                        .await
+                        .unwrap(),
+                    Profile::before()
+                );
+                assert_eq!(
+                    sqlx::query_scalar::<_, i64>(
+                        "SELECT count(*) FROM sqlite_master WHERE name='active_plan_records'"
+                    )
                     .fetch_one(&mut db)
                     .await
                     .unwrap(),
-                Profile::before()
-            );
-            assert_eq!(
-                sqlx::query_scalar::<_, i64>(
-                    "SELECT count(*) FROM sqlite_master WHERE name='active_plan_records'"
-                )
-                .fetch_one(&mut db)
-                .await
-                .unwrap(),
-                0
-            );
+                    0
+                );
+            }
         }
     }
 
