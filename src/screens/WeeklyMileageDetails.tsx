@@ -11,12 +11,17 @@ import {
 export function WeeklyMileageDetails({
   week,
   contributions,
+  openConfirmedActivity,
 }: {
   week: string;
+  openConfirmedActivity?: (id: string) => void;
   contributions: ReturnType<typeof calculateWeeklyReport>["contributions"];
 }) {
   const rows = contributions
-    .filter(({ session, miles }) => session?.kind !== "rest" || miles !== null)
+    .filter(
+      ({ session, miles, sources }) =>
+        session?.kind !== "rest" || miles !== null || sources.length > 0,
+    )
     .sort((a, b) => a.date.localeCompare(b.date));
   return (
     <details className="table-alternative">
@@ -42,7 +47,7 @@ export function WeeklyMileageDetails({
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ session, date, miles }, index) => {
+              {rows.map(({ session, date, miles, sources }, index) => {
                 const planned =
                   session && session.kind !== "rest" ? session : null;
                 return (
@@ -77,7 +82,32 @@ export function WeeklyMileageDetails({
                         ? formatMileageRange(plannedMileageRange([planned]))
                         : "—"}
                     </td>
-                    <td>{formatRecordedMiles(miles)}</td>
+                    <td>
+                      {(!openConfirmedActivity ||
+                        sources.length !== 1 ||
+                        sources[0].miles !== miles) &&
+                        formatRecordedMiles(miles)}
+                      {openConfirmedActivity &&
+                        sources.map((source, i) => (
+                          <div key={source.id}>
+                            <button
+                              type="button"
+                              className="button secondary"
+                              onClick={() => openConfirmedActivity(source.id)}
+                              aria-label={[
+                                "View in History",
+                                session?.title ?? "Unplanned run",
+                                source.date,
+                                formatRecordedMiles(source.miles),
+                                sources.length > 1 ? "Run " + (i + 1) : "",
+                              ].join(" ")}
+                            >
+                              {formatRecordedMiles(source.miles)} · View in
+                              History
+                            </button>
+                          </div>
+                        ))}
+                    </td>
                   </tr>
                 );
               })}

@@ -538,6 +538,7 @@ export function TrendsScreen({
             <WeeklyMileageDetails
               week={inspected.week}
               contributions={inspected.contributions}
+              openConfirmedActivity={openConfirmedActivity}
             />
           )}
           <details className="table-alternative">

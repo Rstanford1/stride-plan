@@ -150,9 +150,17 @@ export function calculateWeeklyReport(
   const runnable = weeklySessions.filter((session) => session.kind !== "rest");
   const core = runnable.filter((session) => !session.flexible);
   const flexible = runnable.filter((session) => session.flexible);
+  const historySource = (credit: (typeof credits)[number]) => ({
+    id: credit.logicalActivityId,
+    date: credit.assignedDate,
+    miles: credit.recorded.distanceMiles ?? null,
+  });
   const entries = weeklySessions.map((session) => ({
     session,
     date: session.scheduledDate,
+    sources: credits
+      .filter((credit) => credit.plannedSessionId === session.id)
+      .map(historySource),
     miles: recordedMilesForSession(session.id, activities, journals, logical),
   }));
   const attachedIds = new Set(weeklySessions.map((session) => session.id));
@@ -214,11 +222,13 @@ export function calculateWeeklyReport(
     ...entries,
     ...unplanned.map((activity) => ({
       session: null,
+      sources: [],
       date: activity.occurredAt.slice(0, 10),
       miles: activity.distanceMiles,
     })),
     ...unplannedCredits.map((credit) => ({
       session: null,
+      sources: [historySource(credit)],
       date: credit.assignedDate,
       miles: credit.recorded.distanceMiles ?? null,
     })),
