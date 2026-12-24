@@ -14,7 +14,7 @@ import {
   formatRecordedMiles,
 } from "../utils/format";
 import { logicalActivityCredits } from "../domain/logical-activity-accounting";
-import { manualRunTypeLabels } from "../domain/run-entry";
+import { RunTypeMix } from "../components/RunTypeMix";
 import { currentPlanSessions } from "../domain/active-plan";
 import { useLocalDate } from "../utils/use-local-date";
 import { isoDate } from "./TodayDashboard";
@@ -168,15 +168,6 @@ export function TrendsScreen({
     () => logicalActivityCredits(data.logicalActivities),
     [data.logicalActivities],
   );
-  const runTypeMix = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const { recorded } of confirmed) {
-      const type = recorded.manualEntry?.runType;
-      const label = type ? manualRunTypeLabels[type] : "Unclassified";
-      counts.set(label, (counts.get(label) ?? 0) + 1);
-    }
-    return [...counts].sort(([left], [right]) => left.localeCompare(right));
-  }, [confirmed]);
   const recentActivities = useMemo(() => {
     const titles = new Map(data.sessions.map(({ id, title }) => [id, title]));
     return confirmed
@@ -537,32 +528,10 @@ export function TrendsScreen({
           />
         )}
         {view === "training" && (
-          <section
-            className="panel chart-panel"
-            aria-labelledby="analytics-run-mix"
-          >
-            <h2 id="analytics-run-mix">Run-type mix</h2>
-            {runTypeMix.length === 0 ? (
-              <p>No confirmed activities yet.</p>
-            ) : (
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Recorded run type</th>
-                    <th scope="col">Confirmed activities</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {runTypeMix.map(([label, count]) => (
-                    <tr key={label}>
-                      <th scope="row">{label}</th>
-                      <td>{count}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </section>
+          <RunTypeMix
+            confirmed={confirmed}
+            openConfirmedActivity={openConfirmedActivity}
+          />
         )}
         {view === "training" && (
           <LongRunProgression

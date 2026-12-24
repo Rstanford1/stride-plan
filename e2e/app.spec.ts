@@ -569,6 +569,28 @@ test("logs an unplanned run on a Rest day without changing the plan", async ({
   const mix = page.getByRole("region", { name: "Run-type mix" });
   await expect(mix.getByRole("row")).toHaveCount(2);
   await expect(mix.getByRole("row", { name: "Recovery 1" })).toBeVisible();
+  const mixCounts = mix.getByLabel("Run-type counts");
+  await expect(mixCounts).toHaveText("1 of 1 classified");
+  await mix.locator(".mix-bar span").hover();
+  await expect(mixCounts).toHaveText("Recovery · 1 of 1 confirmed");
+  await mix.getByRole("button", { name: "Reset mix" }).press("Enter");
+  await expect(mixCounts).toHaveText("1 of 1 classified");
+  const recovery = mix.getByRole("button", { name: "Recovery", exact: true });
+  await recovery.press("Enter");
+  await expect(recovery).toHaveAttribute("aria-pressed", "true");
+  await expect(mix.getByRole("listitem")).toHaveCount(1);
+  await mix
+    .getByRole("button", { name: /06:55.*3.75 mi.*View in History/ })
+    .press("Enter");
+  await expect(
+    page.getByRole("button", { name: /3.75 mi.*Corrected/, pressed: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+  await page
+    .getByRole("navigation", { name: "Analytics views" })
+    .getByRole("button", { name: "Training", exact: true })
+    .press("Enter");
+  await effort.getByText("View as table").press("Enter");
   await expect(effort.getByLabel("Selected effort")).toContainText(
     "RPE 6/10 · 3.75 mi",
   );
@@ -1527,6 +1549,13 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
     .getByRole("navigation", { name: "Analytics views" })
     .getByRole("button", { name: "Training", exact: true })
     .press("Enter");
+  const fitMix = page.getByRole("region", { name: "Run-type mix" });
+  await expect(fitMix.getByLabel("Run-type counts")).toHaveText(
+    "0 of 1 classified",
+  );
+  await fitMix.getByRole("button", { name: "Unclassified" }).press("Enter");
+  await expect(fitMix.getByRole("listitem")).toHaveCount(1);
+  await expect(fitMix.getByRole("listitem")).toContainText("6.00 mi");
   const rating = page.getByRole("region", { name: "Recorded RPE" });
   await expect(rating.getByRole("option")).toHaveCount(1);
   await expect(rating.getByLabel("Selected effort")).toContainText(

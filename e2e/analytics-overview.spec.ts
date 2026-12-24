@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { applyConfirmation } from "../src/domain/logical-activity";
 import { createInitialData } from "../src/domain/seed";
 
 test("Analytics separates known mileage from core completion and omits unscheduled weeks", async ({
@@ -426,4 +427,92 @@ test("long-run inspection separates scheduled sessions and follows only confirme
   await expect(
     page.getByRole("button", { name: /8.25 mi/, pressed: true }),
   ).toBeVisible();
+});
+
+test("run-type bar reflects activity counts and keeps missing classifications visible", async ({
+  page,
+}) => {
+  const data = createInitialData();
+  data.schemaVersion = 7;
+  const types = ["easy", "easy", "recovery", undefined] as const;
+  for (const [index, runType] of types.entries()) {
+    const date = "2026-11-" + (12 + 3 * index);
+    const time = date + "T12:00:00Z";
+    const original = {
+      id: "entry-" + index,
+      date,
+      runType,
+      actualDistanceMiles: index + 2,
+      updatedAt: time,
+    };
+    const result = applyConfirmation(
+      data.logicalActivities ?? { activities: [], commands: [] },
+      {
+        commandId: "command-" + index,
+        activityId: "activity-" + index,
+        eventId: "event-" + index,
+        expectedRevision: null,
+        assignedDate: date,
+        plannedSessionId: null,
+        duplicateDecisions: [],
+        sources: [
+          {
+            kind: "manual",
+            sourceId: original.id,
+            original,
+            occurredAt: time,
+            localDate: date,
+            timezone: null,
+          },
+        ],
+        recorded: {
+          distanceMiles: original.actualDistanceMiles,
+          durationSeconds: null,
+          averageHr: null,
+          outcome: "unplanned",
+          note: null,
+          manualEntry: original,
+          shoeAllocations: [],
+        },
+      },
+      time,
+    );
+    if (result.status !== "confirmed")
+      throw new Error("Synthetic run confirmation failed: " + result.status);
+    data.logicalActivities = result.state;
+  }
+  await page.addInitScript(
+    (snapshot) => localStorage.setItem("stride-plan:data:v1", snapshot),
+    JSON.stringify(data),
+  );
+  await page.setViewportSize({ width: 680, height: 768 });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+  await page
+    .getByRole("navigation", { name: "Analytics views" })
+    .getByRole("button", { name: "Training" })
+    .press("Enter");
+  const mix = page.getByRole("region", { name: "Run-type mix" });
+  const output = mix.getByLabel("Run-type counts");
+  await expect(output).toHaveText("3 of 4 classified");
+  const segments = mix.locator(".mix-bar span");
+  await expect(segments).toHaveCount(3);
+  const widths = await segments.evaluateAll((nodes) =>
+    nodes.map((node) => node.getBoundingClientRect().width),
+  );
+  expect(widths[1]).toBeGreaterThan(0);
+  expect(Math.abs(widths[0] - 2 * widths[1])).toBeLessThan(1);
+  expect(Math.abs(widths[2] - widths[1])).toBeLessThan(1);
+  await segments.first().hover();
+  await expect(output).toHaveText("Easy · 2 of 4 confirmed");
+  await expect(mix.getByRole("listitem")).toHaveCount(2);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await segments.last().click();
+  await expect(output).toHaveText("Unclassified · 1 of 4 confirmed");
+  await expect(mix.getByRole("listitem")).toContainText("5.00 mi");
+  await mix
+    .getByRole("button", { name: "Recovery", exact: true })
+    .press("Enter");
+  await expect(mix.getByRole("listitem")).toContainText("4.00 mi");
+  await expect(segments.nth(1)).toHaveAttribute("data-selected", "true");
 });
