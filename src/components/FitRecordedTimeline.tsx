@@ -194,6 +194,7 @@ export function FitRecordedTimeline({
         overlay &&
           `${overlay.label} ${overlayValue === null ? "Not recorded" : overlayValue + " " + overlay.unit}`,
         outsideLap && "Outside selected lap",
+        hasRoute && !sample.position && "GPS position unavailable",
       ]
         .filter(Boolean)
         .join(" · ")
@@ -508,7 +509,7 @@ export function FitRecordedTimeline({
           <FitRecordedRoute
             points={points}
             lap={selected}
-            sampleElapsed={sample?.elapsed}
+            sampleIndex={sample ? chart.offset + visibleSampleIndex : undefined}
           />
         )}
       </div>

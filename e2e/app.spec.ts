@@ -1490,6 +1490,7 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   expect(reopened.fitSourceActivities).toEqual(data.fitSourceActivities);
   expect(reopened.fitSources).toEqual(data.fitSources);
 
+  await page.setViewportSize(desktopSize);
   const dense = reopened.fitSourceActivities[0];
   dense.elapsedDurationSeconds = 10_800;
   dense.recordCount = 10_801;
@@ -1506,6 +1507,8 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
       },
     }),
   );
+  delete dense.samples[1].position;
+  delete dense.samples[2].position;
   async function openDenseRecording() {
     await page.evaluate(
       (snapshot) => localStorage.setItem("stride-plan:data:v1", snapshot),
@@ -1537,8 +1540,53 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
     .toBe(true);
   await expect(denseSample).toHaveValue("10800");
   await expect(workspace.getByText(/^Elapsed 3:00:00 · Pace/)).toBeVisible();
+  const denseRoute = workspace.getByRole("img", { name: "Recorded route" });
+  const routeBitmap = () =>
+    denseRoute.evaluate((node) => (node as HTMLCanvasElement).toDataURL());
+  const endMarker = await routeBitmap();
+  await denseRoute.evaluate((node) => {
+    const canvas = node as HTMLCanvasElement;
+    const context = canvas.getContext("2d")!;
+    const lineTo = context.lineTo.bind(context);
+    let segments = 0;
+    context.lineTo = (x, y) => {
+      segments++;
+      lineTo(x, y);
+    };
+    Object.defineProperty(canvas, "segmentsDrawn", { get: () => segments });
+  });
   await denseSample.press("Home");
   await expect(denseSample).toHaveValue("0");
+  await expect.poll(routeBitmap).not.toBe(endMarker);
+  const startMarker = await routeBitmap();
+  await denseSample.press("ArrowRight");
+  await expect.poll(routeBitmap).not.toBe(startMarker);
+  await expect(denseSample).toHaveAttribute(
+    "aria-valuetext",
+    /GPS position unavailable/,
+  );
+  const noMarker = await routeBitmap();
+  await denseSample.press("ArrowRight");
+  await expect(denseSample).toHaveValue("2");
+  expect(await routeBitmap()).toBe(noMarker);
+  await denseSample.press("End");
+  await expect.poll(routeBitmap).toBe(endMarker);
+  await expect(denseSample).not.toHaveAttribute(
+    "aria-valuetext",
+    /GPS position unavailable/,
+  );
+  expect(
+    await denseRoute.evaluate((node) => Reflect.get(node, "segmentsDrawn")),
+  ).toBe(0);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(routeBitmap).not.toBe(endMarker);
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect.poll(routeBitmap).toBe(endMarker);
+  await page.setViewportSize({ width: 640, height: 800 });
+  await expect.poll(routeBitmap).not.toBe(endMarker);
+  await page.setViewportSize(desktopSize);
+  await expect.poll(routeBitmap).toBe(endMarker);
+  await denseSample.press("Home");
   const xAxis = workspace.locator(
     ".recharts-xAxis .recharts-cartesian-axis-line",
   );
