@@ -287,6 +287,19 @@ component and library needs when those features start.
 
 ### Analytics Overview
 
+Resume weekly mileage in weekly-mileage-details on codex/weekly-mileage-details.
+At 03697d3 the inspected week shows original and current prescriptions, core
+and flexible runs, recorded distances and unplanned runs. Confirmed sources
+open History. Journal-only mileage stays unlinked. Exact matches read On plan.
+Range limits share the chart scale without an inferred midpoint or percentage.
+
+The isolated weekly-combined-check at 2bfa3f7 includes #80 at 1c53c39.
+Local verification passed 522 tests, the production build with its existing
+bundle warning and all 37 Chromium tests. Next check how recorded runs without
+a distance affect weekly coverage and the plan summary. Publication, installed
+Windows interaction and owner visual review remain open for weekly mileage.
+Personal trial and release remain on hold.
+
 Core completion on codex/core-due follows the weekly mileage handoff. Shared schedule logic separates core due through today from full-plan counts. Four Chromium tests passed including 1 of 3 due versus 1 of 4 scheduled with a completed flexible run. Local verify passed 502 tests and production build.
 
 Visual handoff Weekly mileage requires missing future actuals. On codex/analytics-future, four Chromium tests passed including the date boundary for weekly mileage. TypeScript and four Chromium tests passed with fixed inspection, keyboard week selection and reset. Weekly mileage uses a shared zero-based scale and planned crossbars. Local verify passed 502 tests and build before the final date lookup cleanup. Four Chromium tests passed again with marker, pointer and keyboard assertions. Checks passed and #75 merged as c0c6264. Owner visual review remains open.
