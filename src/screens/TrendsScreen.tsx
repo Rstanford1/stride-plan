@@ -15,6 +15,7 @@ import {
   calculateWeeklyReport,
   recordedMilesForSession,
 } from "../domain/metrics";
+import { WeeklyMileageDetails } from "./WeeklyMileageDetails";
 import {
   formatDate,
   formatDuration,
@@ -24,7 +25,6 @@ import {
 } from "../utils/format";
 import { logicalActivityCredits } from "../domain/logical-activity-accounting";
 import { manualRunTypeLabels } from "../domain/run-entry";
-import { WeeklyMileageDetails } from "./WeeklyMileageDetails";
 import { currentPlanSessions } from "../domain/active-plan";
 import { useLocalDate } from "../utils/use-local-date";
 import { isoDate } from "./TodayDashboard";
