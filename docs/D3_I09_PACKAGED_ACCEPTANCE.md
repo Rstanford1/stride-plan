@@ -40,6 +40,26 @@ prove FIT or Garmin source recovery; exercise and verify each applicable source
 separately before claiming it passed. Local browser or unit tests are not a
 substitute for packaged confirmation and restart.
 
+## First Usable Windows Candidate
+
+Use the same isolated runner and package for one integrated pass. Import the
+repository's synthetic JSON 1.2 plan and activate it on a later plan day.
+Check Today, Training and Weekly Review. Swap a movable workout with Rest
+through the keyboard flow and verify that a fixed workout cannot move.
+
+Confirm one manual result and one preserved FIT recording on separate planned
+sessions. Correct each through its supported workflow. Compare activity
+identities, original confirmation and source records, current shoe credit, and
+the durable plan source. Reopen the journal before export. Confirm the verified
+ZIP is written at the guarded test path, cancel the restore preview without a
+write, then restore it into a clean test profile. Reopen and compare the exact
+journal snapshot, plan source and synthetic FIT bytes.
+
+Record the tested source revision, installed artifact hashes and log links
+here. Keep the isolated acceptance result separate from release installation,
+owner usability and visual review, independent data-integrity audit, and
+permission to start a personal-use trial.
+
 ## Isolated WebView follow-up
 
 PR #32 merged as `8786209`. Its build and install verification passed, but
@@ -99,3 +119,14 @@ exact filename readback, ZIP creation, preview cancellation, restore into a
 clean profile, and restart with a synthetic journal. Verify FIT bytes and the
 exact release candidate separately in the full packaged workflow.
 [Hosted disposable verification](https://github.com/Rstanford1/stride-plan/actions/runs/50239798061/job/154949400355).
+
+On the installed `58184fb` candidate, two attempts reached the Training Plan
+preview and then entered the application's writes-disabled recovery screen.
+The second used the actual native date. An activation-only diagnostic found
+SQLite `user_version = 0` with zero activation rows after the failure.
+A fresh journal legitimately starts at version zero. Its direct native
+activation path accepted versions 3–5 only. The change installs the existing
+draft DDL through the same checked safety-copy and activation transaction.
+[Same-installer portable recovery pass](https://github.com/Rstanford1/stride-plan/actions/runs/50241901802/job/154959481669) ·
+[Native-date activation failure](https://github.com/Rstanford1/stride-plan/actions/runs/50243845900/job/154962594984) ·
+[Activation-only SQLite evidence](https://github.com/Rstanford1/stride-plan/actions/runs/50244103426/job/154963449286).
