@@ -163,11 +163,24 @@ test("Workout execution counts due scheduled workouts and keeps missing outcomes
     scheduledDate,
     status,
   }));
+  data.sessions.push({
+    ...data.sessions[0],
+    id: "optional",
+    kind: "easy",
+    flexible: true,
+    status: "completed",
+  });
   await page.addInitScript((snapshot) => {
     localStorage.setItem("stride-plan:data:v1", snapshot);
   }, JSON.stringify(data));
   await page.goto("/");
   await page.getByRole("button", { name: /^Analytics,/ }).click();
+  await expect(
+    page.getByText("Due core sessions completed through today").locator("+ dd"),
+  ).toHaveText("1 of 3");
+  await expect(
+    page.getByText("Core sessions completed across the plan").locator("+ dd"),
+  ).toHaveText("1 of 4");
   await page
     .getByRole("navigation", { name: "Analytics views" })
     .getByRole("button", { name: "Training", exact: true })

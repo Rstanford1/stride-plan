@@ -9,7 +9,7 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
 ## First Usable Windows Candidate
 
-Resume [PR #69](https://github.com/Rstanford1/stride-plan/pull/69) on
+Merged as fd91ca2 via [PR #69](https://github.com/Rstanford1/stride-plan/pull/69) on
 `codex/native-first-activation`. PR #56 and the recorded FIT timeline (#68)
 are merged. Hosted packaged smoke at `56dfa74` passed fresh-profile
 activation, Today, Training, and keyboard rearrangement. It then timed out
@@ -36,7 +36,13 @@ The approved visual standard remains in force. Defer nonblocking improvements
 to visual polish, smoothness, and overall refinement to the visual refinement
 phase.
 
-Next checkpoint: independent data-integrity and recovery audit.
+Next checkpoint: independent data-integrity and recovery audit. Pause new
+features pending that review. The VirtualBox log markers above were rechecked.
+The installed pass covers e751175, not the later combined main. Include FIT
+timer pause validation and optional shoe metadata in the audit of snapshot
+reopen and portable restore. Check that editing or retiring a shoe preserves
+the corrected allocation and that multiple sources earn one activity credit.
+Race results work is parked locally at b5318ee on codex/race-results.
 Routine merges within approved scope use the standing authorization
 and checks in [AGENTS.md](../AGENTS.md). Trial authorization remains separate.
 
@@ -173,13 +179,15 @@ component and library needs when those features start.
 
 ### Analytics Overview
 
+Core completion on codex/core-due follows the weekly mileage handoff. Shared schedule logic separates core due through today from full-plan counts. Four Chromium tests passed including 1 of 3 due versus 1 of 4 scheduled with a completed flexible run. Local verify passed 502 tests and production build.
+
 Visual handoff Weekly mileage requires missing future actuals. On codex/analytics-future, four Chromium tests passed including the date boundary for weekly mileage. TypeScript and four Chromium tests passed with fixed inspection, keyboard week selection and reset. Weekly mileage uses a shared zero-based scale and planned crossbars. Local verify passed 502 tests and build before the final date lookup cleanup. Four Chromium tests passed again with marker, pointer and keyboard assertions. Checks passed and #75 merged as c0c6264. Owner visual review remains open.
 
 Merged in #73 as 7d1c745. Plan summary separates
 known recorded mileage from core completion and uses only actual plan weeks.
 Chromium verified a rest-only week without a fabricated completion percentage.
 Local `pnpm verify` passed. Recent Activity uses confirmed journal credits.
-Chromium verified that a corrected run appears once after restart. Recent Activity now shares the History route with Today on codex/activity-links. Chromium opened the corrected 3.75 mi record with Enter and confirmed the 06:55 start. Local verify passed 502 tests and build. After integrating #75, Chromium passed both the weekly date boundary and corrected-run navigation. Next verify final CI and review remaining approved analytics modules. Upcoming Context shows the next scheduled workouts by their current
+Chromium verified that a corrected run appears once after restart. Recent Activity now shares the History route with Today on codex/activity-links. Chromium opened the corrected 3.75 mi record with Enter and confirmed the 06:55 start. Local verify passed 502 tests and build. After integrating #75, Chromium passed both the weekly date boundary and corrected-run navigation. Checks passed and #76 merged as a979708. Upcoming Context shows the next scheduled workouts by their current
 local schedule dates. Chromium verified moved, past, and rest-day cases.
 Weekly run details show recorded run days and the longest recorded long run,
 with missing distances left unavailable. Chromium covered both modules.

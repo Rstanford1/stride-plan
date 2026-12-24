@@ -1,3 +1,4 @@
+import { dueCoreProgress } from "../domain/schedule-week";
 import { useMemo, useState } from "react";
 import {
   Bar,
@@ -94,11 +95,14 @@ export function TrendsScreen({
           return miles === null ? [] : [miles];
         });
         const calendar = sourceWeeks.find(({ number }) => number === week);
-        const dates = planSessions
-          .filter((session) => session.week === week)
+        const weekSessions = planSessions.filter(
+          (session) => session.week === week,
+        );
+        const dates = weekSessions
           .map((session) => session.scheduledDate)
           .sort();
         return {
+          due: dueCoreProgress(weekSessions, today),
           future: (calendar?.startDate ?? dates[0]) > today,
           end: calendar?.endDate ?? dates.at(-1),
           ...calculateWeeklyMetrics(
@@ -130,6 +134,9 @@ export function TrendsScreen({
     plannedRange: metrics.corePlannedRange,
     actual: metrics.future && !metrics.actualMiles ? null : metrics.actualMiles,
     recordedLongRun: metrics.recordedLongRun,
+    due: metrics.due.coreTotal
+      ? metrics.due.coreCompleted + " of " + metrics.due.coreTotal
+      : "None due",
     completion:
       metrics.coreCompletionRate === null
         ? "Not applicable"
@@ -149,10 +156,12 @@ export function TrendsScreen({
   const summary = weeklyMetrics.reduce(
     (total, week) => ({
       miles: total.miles + week.actualMiles,
+      dueTotal: total.dueTotal + week.due.coreTotal,
+      dueCompleted: total.dueCompleted + week.due.coreCompleted,
       coreCompleted: total.coreCompleted + week.coreCompleted,
       coreTotal: total.coreTotal + week.coreTotal,
     }),
-    { miles: 0, coreCompleted: 0, coreTotal: 0 },
+    { dueTotal: 0, dueCompleted: 0, miles: 0, coreCompleted: 0, coreTotal: 0 },
   );
   const confirmed = useMemo(
     () => logicalActivityCredits(data.logicalActivities),
@@ -254,7 +263,15 @@ export function TrendsScreen({
                   <dd>{formatMiles(summary.miles)}</dd>
                 </div>
                 <div>
-                  <dt>Core sessions completed</dt>
+                  <dt>Due core sessions completed through today</dt>
+                  <dd>
+                    {summary.dueTotal
+                      ? summary.dueCompleted + " of " + summary.dueTotal
+                      : "None due"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Core sessions completed across the plan</dt>
                   <dd>
                     {summary.coreTotal
                       ? `${summary.coreCompleted} of ${summary.coreTotal}`
@@ -524,6 +541,7 @@ export function TrendsScreen({
                   <th>Core planned</th>
                   <th>Actual</th>
                   <th>Core completion</th>
+                  <th>Due core completed through today</th>
                 </tr>
               </thead>
               <tbody>
@@ -537,6 +555,7 @@ export function TrendsScreen({
                         : formatMiles(row.actual)}
                     </td>
                     <td>{row.completion}</td>
+                    <td>{row.due}</td>
                   </tr>
                 ))}
               </tbody>
