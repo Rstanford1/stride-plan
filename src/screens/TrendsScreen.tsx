@@ -12,7 +12,7 @@ import {
 } from "recharts";
 import { useAppData } from "../data/app-context";
 import {
-  calculateWeeklyMetrics,
+  calculateWeeklyReport,
   recordedMilesForSession,
 } from "../domain/metrics";
 import {
@@ -27,6 +27,7 @@ import { manualRunTypeLabels } from "../domain/run-entry";
 import { currentPlanSessions } from "../domain/active-plan";
 import { useLocalDate } from "../utils/use-local-date";
 import { isoDate } from "./TodayDashboard";
+import { WeeklyMileageDetails } from "./WeeklyMileageDetails";
 import "./TrendsScreen.css";
 
 export function TrendsScreen({
@@ -101,18 +102,20 @@ export function TrendsScreen({
         const dates = weekSessions
           .map((session) => session.scheduledDate)
           .sort();
+        const { metrics, contributions } = calculateWeeklyReport(
+          week,
+          planSessions,
+          data.activities,
+          data.journals,
+          data.logicalActivities,
+          calendar,
+        );
         return {
           due: dueCoreProgress(weekSessions, today),
           future: (calendar?.startDate ?? dates[0]) > today,
           end: calendar?.endDate ?? dates.at(-1),
-          ...calculateWeeklyMetrics(
-            week,
-            planSessions,
-            data.activities,
-            data.journals,
-            data.logicalActivities,
-            calendar,
-          ),
+          ...metrics,
+          contributions,
           recordedLongRun: recordedLongRuns.length
             ? Math.max(...recordedLongRuns)
             : null,
@@ -121,6 +124,7 @@ export function TrendsScreen({
   }, [data, activePlan, planSessions, today]);
   const chartData = weeklyMetrics.map((metrics) => ({
     week: `W${metrics.week}`,
+    contributions: metrics.contributions,
     state: metrics.future
       ? "Upcoming"
       : metrics.end && metrics.end < today
@@ -531,6 +535,12 @@ export function TrendsScreen({
                 })}
               </div>
             </>
+          )}
+          {inspected && (
+            <WeeklyMileageDetails
+              week={inspected.week}
+              contributions={inspected.contributions}
+            />
           )}
           <details className="table-alternative">
             <summary>View as table</summary>

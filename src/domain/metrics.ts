@@ -124,13 +124,19 @@ export function countsAsFullyCompleted(status: SessionStatus): boolean {
 }
 
 export function calculateWeeklyMetrics(
+  ...args: Parameters<typeof calculateWeeklyReport>
+): WeeklyMetrics {
+  return calculateWeeklyReport(...args).metrics;
+}
+
+export function calculateWeeklyReport(
   week: number,
   sessions: PlannedSession[],
   activities: Activity[],
   journals: JournalEntry[],
   logical?: LogicalActivityState,
   weekCalendar?: { startDate: string; endDate: string },
-): WeeklyMetrics {
+) {
   const credits = logicalActivityCredits(logical);
   const ownedActivities = new Set(
     credits.flatMap((credit) => credit.fitActivityIds),
@@ -141,11 +147,11 @@ export function calculateWeeklyMetrics(
   const runnable = weeklySessions.filter((session) => session.kind !== "rest");
   const core = runnable.filter((session) => !session.flexible);
   const flexible = runnable.filter((session) => session.flexible);
-  const actualMiles = weeklySessions.reduce(
-    (sum, session) =>
-      sum + actualMilesForSession(session.id, activities, journals, logical),
-    0,
-  );
+  const entries = weeklySessions.map((session) => ({
+    session,
+    date: session.scheduledDate,
+    miles: recordedMilesForSession(session.id, activities, journals, logical),
+  }));
   const attachedIds = new Set(weeklySessions.map((session) => session.id));
   const dates = weeklySessions.map((session) => session.scheduledDate).sort();
   const weekStart = weekCalendar?.startDate ?? dates[0];
@@ -201,19 +207,26 @@ export function calculateWeeklyMetrics(
             credit.assignedDate >= weekStart &&
             credit.assignedDate <= weekEnd,
         );
-  return {
+  const contributions = [
+    ...entries,
+    ...unplanned.map((activity) => ({
+      session: null,
+      date: activity.occurredAt.slice(0, 10),
+      miles: activity.distanceMiles,
+    })),
+    ...unplannedCredits.map((credit) => ({
+      session: null,
+      date: credit.assignedDate,
+      miles: credit.recorded.distanceMiles ?? null,
+    })),
+  ];
+  const metrics: WeeklyMetrics = {
     week,
     corePlannedMiles: knownPlannedMiles(core),
     flexiblePlannedMiles: knownPlannedMiles(flexible),
     corePlannedRange: plannedMileageRange(core),
     flexiblePlannedRange: plannedMileageRange(flexible),
-    actualMiles:
-      actualMiles +
-      unplanned.reduce((sum, activity) => sum + activity.distanceMiles, 0) +
-      unplannedCredits.reduce(
-        (sum, credit) => sum + (credit.recorded.distanceMiles ?? 0),
-        0,
-      ),
+    actualMiles: contributions.reduce((sum, row) => sum + (row.miles ?? 0), 0),
     coreCompleted,
     coreTotal: core.length,
     coreCompletionRate: core.length ? coreCompleted / core.length : null,
@@ -228,6 +241,7 @@ export function calculateWeeklyMetrics(
     runDays: runDates.size,
     outcomes,
   };
+  return { metrics, contributions };
 }
 
 export function mileageAdherence(metrics: WeeklyMetrics): number | null {
