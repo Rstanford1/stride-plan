@@ -29,7 +29,7 @@ Keep features paused and leave race results at `b5318ee`. No merge authorized.
 
 ### Restore interruption audit
 
-Keep verification local. Source checkpoints are `3b2ccf6` for FIT evidence,
+Source checkpoints are `3b2ccf6` for FIT evidence,
 `331bbee` for native reservation and `1954cce` for startup retry. The old
 in-place lock write could leave a 1–63 byte prefix. All 63 lengths reproduced
 the dead end using synthetic files and the old predicates. A prefix cannot
@@ -61,13 +61,58 @@ isolated NSIS build (4551, WebView2). Release tests stopped at E0463 loading
 tauri_macros. Code Integrity events 3033 and 3077 confirmed the DLL block.
 See local logs in `audit-evidence/1954cce`. No installer was produced.
 The package verifier also restricts installer extraction to hosted CI.
-Keep the local-only restriction and Windows security settings intact. Native tests
-for torn reservations, truncated ZIPs, repeated source interruption and receipt
-retry await execution. The dedicated VM was powered off at the expected snapshot.
-Synthetic guest transport passed. Run `d3-vm.ps1 -FirstCandidate` only with
-a verified isolated installer matching the source SHA. Check activation records,
-ZIP cancellation, source bytes, pauses, corrections and shoe credit after
-installed restart. The earlier `e751175` pass does not cover this candidate.
+Windows protections were unchanged. The owner subsequently requested hosted
+verification and dedicated VM acceptance.
+
+### Verified audit candidate
+
+[Draft PR #78](https://github.com/Rstanford1/stride-plan/pull/78) remains open.
+Tested source and installer revision `e53b40c9894b73b95da0e68b0fa39d6cb0cac474`
+is based on `ae55799`. The earlier gate at `e6fad55` caught E0308 before
+packaging. The correction propagates marker presence errors with `?`.
+Keep this tested PR head distinct from the local VM timing and record commits.
+Do not merge, release or resume feature work.
+
+- [Frontend](https://github.com/Rstanford1/stride-plan/actions/runs/51483657549)
+  passed 510 tests and production build.
+  [Chromium](https://github.com/Rstanford1/stride-plan/actions/runs/51483657518)
+  passed 31 tests.
+- [Windows Rust](https://github.com/Rstanford1/stride-plan/actions/runs/51483657555)
+  and the separate [exact-source gate](https://github.com/Rstanford1/stride-plan/actions/runs/51483657462/job/159102103703)
+  each passed 80 tests, zero failures. The ignored restart worker ran through
+  its passing parent. Coverage includes partial marker staging, ambiguous
+  identities, same-archive retries, truncated ZIP rejection, repeated
+  interruption after source and receipt writes, active plan and draft bytes.
+- The gate passed before isolated identity preparation and NSIS packaging.
+  [Artifact 17725839294](https://github.com/Rstanford1/stride-plan/actions/runs/51483657462/artifacts/17725839294)
+  expires 2027-01-07 UTC. Installer SHA-256
+  `50FA9009448AB279EFC7381573B1E2CC850915A012EE1BB717375BD7C875DFA1`.
+  Installed executable SHA-256
+  `796A94B7CA62A7F87CFB9342176A5503ABEB0F163B2F26BCDD1DA18FB372B3C8`.
+- [Hosted installed smoke](https://github.com/Rstanford1/stride-plan/actions/runs/51483657462/job/159107683090)
+  passed. Separate dedicated VirtualBox acceptance passed with the same
+  installer using `d3-vm.ps1 -FirstCandidate` and clean baseline
+  `ded23432-805e-4728-83c4-4d308940e745`. Two earlier VM attempts timed out
+  before launch in Get-NetTCPConnection. Local harness commit `cbb2685`
+  increased only that VM query timeout from 10 to 60 seconds. No installer
+  changes or relaxed assertions.
+- Both installed runs moved the disposable staged SQLite copy after preview
+  twice. Each failed commit left no destination database, a reservation equal
+  to the ZIP manifest digest and byte-identical FIT data. After each restart
+  the journal stayed reserved. The third attempt succeeded. Snapshot equality,
+  SQLite integrity, active plan source and single-credit attribution survived
+  restart. The VM log contains D3_VM_SMOKE_OK and D3_COMMAND_OK.
+- Local evidence is in sibling `audit-evidence`. Hosted logs use run IDs.
+  The full tested SHA directory contains the manifest, installer and three
+  VM evidence folders. Passing folder `StrideD3-14104091-28c5-4f59-9f22-1115f50aaf63`
+  contains `result.json`, `package.log` and `run.log`. The VM manifest digest was
+  `288bf9651d260dc110364ee6919a98f9ec7afa38a901d8f259329462b26d180d`
+  and FIT digest `7f83754042392544944812490ea74e53a4afdc3d34f2e5f38851ac9d3ad7cb05`
+  on both interrupted attempts.
+- Installed fault injection exercises failed publication followed by normal
+  process restart. Torn marker writes were exercised in native tests. Abrupt
+  process exits in the separate filesystem harness do not establish installed
+  power-loss behavior. No production profile or release installer was tested.
 
 ## First Usable Windows Candidate
 
