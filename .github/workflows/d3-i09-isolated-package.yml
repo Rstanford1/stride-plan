@@ -11,7 +11,7 @@ jobs:
   package:
     if: >-
       github.event_name == 'pull_request' &&
-      contains(fromJSON('["codex/native-acceptance","codex/portable-backup-restore","codex/native-first-activation","codex/integrity-audit"]'), github.event.pull_request.head.ref) &&
+      contains(fromJSON('["codex/native-acceptance","codex/portable-backup-restore","codex/native-first-activation"]'), github.event.pull_request.head.ref) &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-latest
     timeout-minutes: 90
@@ -52,13 +52,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed.' }
           if (git status --porcelain) { throw 'Build changed the reviewed checkout.' }
 
-      - name: Gate audit installer on native tests at the exact source SHA
-        if: github.head_ref == 'codex/integrity-audit'
-        run: |
-          if ((git rev-parse HEAD) -cne $env:D3_SOURCE_SHA) { throw 'Unexpected audit revision.' }
-          cargo test --locked --manifest-path src-tauri/Cargo.toml
-          if ($LASTEXITCODE -ne 0) { throw 'Native audit tests failed.' }
-
       - name: Prepare isolated application identity
         run: ./scripts/d3-i09-isolated-package.ps1 -Mode Prepare
 
@@ -83,7 +76,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     env:
-      D3_FIRST_CANDIDATE: ${{ github.head_ref == 'codex/native-first-activation' || github.head_ref == 'codex/integrity-audit' }}
+      D3_FIRST_CANDIDATE: ${{ github.event.pull_request.head.ref == 'codex/native-first-activation' }}
       D3_SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
     defaults:
       run:

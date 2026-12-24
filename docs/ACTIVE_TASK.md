@@ -7,7 +7,7 @@ If a listed PR has merged or closed, use its record as evidence and move to the
 next open authorized task. If no entry applies, inspect the open drafts and then
 select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
-## Independent integrity audit in progress
+## Independent integrity audit awaiting owner review
 
 Resume `codex/integrity-audit` in the audit worktree based on `ae55799`.
 Keep features paused and leave race results at `b5318ee`. No merge authorized.
@@ -70,7 +70,14 @@ verification and dedicated VM acceptance.
 Tested source and installer revision `e53b40c9894b73b95da0e68b0fa39d6cb0cac474`
 is based on `ae55799`. The earlier gate at `e6fad55` caught E0308 before
 packaging. The correction propagates marker presence errors with `?`.
-Keep this tested PR head distinct from the local VM timing and record commits.
+The final review includes the VM-only listener timeout from `cbb2685` and
+evidence from `6cbf091`. The temporary audit-only packaging workflow changes
+were removed after acceptance. Both required checks remain in force. Compare
+the final PR head with `e53b40c` before relying on the installer evidence.
+The only Rust change since that installation is additional synthetic data in
+the native archive test. It now checks a timer pause and optional metadata on
+a retired shoe through preview and restored SQLite payload equality. The
+installed fixture tested corrected shoe credit without those optional fields.
 Do not merge, release or resume feature work.
 
 - [Frontend](https://github.com/Rstanford1/stride-plan/actions/runs/51483657549)
@@ -143,15 +150,9 @@ The approved visual standard remains in force. Defer nonblocking improvements
 to visual polish, smoothness, and overall refinement to the visual refinement
 phase.
 
-Next checkpoint: independent data-integrity and recovery audit. Pause new
-features pending that review. The VirtualBox log markers above were rechecked.
-The installed pass covers e751175, not the later combined main. Include FIT
-timer pause validation and optional shoe metadata in the audit of snapshot
-reopen and portable restore. Check that editing or retiring a shoe preserves
-the corrected allocation and that multiple sources earn one activity credit.
-Race results work is parked locally at b5318ee on codex/race-results.
-Routine merges within approved scope use the standing authorization
-and checks in [AGENTS.md](../AGENTS.md). Trial authorization remains separate.
+The independent audit evidence above supersedes the earlier installed
+checkpoint for recovery review. Owner acceptance and merge authorization
+are pending. Feature development, personal trial and release remain on hold.
 
 Portable ZIP export [#54](https://github.com/Rstanford1/stride-plan/pull/54)
 merged as `4caeb0f`. The restore PR tracks exact-revision Windows evidence and

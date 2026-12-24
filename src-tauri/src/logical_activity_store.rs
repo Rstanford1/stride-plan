@@ -888,7 +888,18 @@ mod tests {
             let mut before = Profile::before();
             before["activities"] = json!([]);
             before["fitSources"] = json!([{ "id": source_id, "sourceHash":hash, "byteLength":bytes.len(), "preservationStatus":"verified" }]);
-            before["fitSourceActivities"] = json!([{ "id":"recording", "sourceId":source_id, "occurredAt":"2026-11-24T10:00:00Z" }]);
+            // The preview and restored SQLite payload must retain these fields
+            // across interrupted source publication and repeated retries.
+            before["fitSourceActivities"] = json!([{
+                "id":"recording", "sourceId":source_id, "occurredAt":"2026-11-24T10:00:00Z",
+                "elapsedDurationSeconds":800,
+                "pauses":[{"startElapsedSeconds":600,"endElapsedSeconds":720}]
+            }]);
+            before["shoes"] = json!([{
+                "id":"trail", "name":"Renamed", "brand":"Example", "model":"Hill",
+                "category":"Trail Shoe", "goalMiles":400, "mileageMiles":10,
+                "isDefault":false, "retired":true
+            }]);
             let mut after = before.clone();
             after["schemaVersion"] = json!(7);
             after["logicalActivities"] = Profile::after()["logicalActivities"].clone();
