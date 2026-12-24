@@ -83,6 +83,18 @@ export function recordedFitTimeline(
   return { points, unplacedSamples, laps };
 }
 
+/** A shared boundary belongs to the following lap. Never infer a missing end. */
+export function recordedLapContains(
+  lap: { start?: number; end?: number },
+  elapsed: number,
+): boolean {
+  const { start, end } = lap;
+  if (start === undefined) return false;
+  return end === undefined
+    ? elapsed === start
+    : elapsed >= start && elapsed < end;
+}
+
 /** Keep a small amount of neighboring elapsed time around a recorded lap. */
 export function recordedLapWindow(
   lap: { start?: number; end?: number },

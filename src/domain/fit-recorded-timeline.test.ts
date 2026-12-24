@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import {
   compactFitElapsed,
   recordedFitTimeline,
+  recordedLapContains,
   recordedLapWindow,
   trailingPaceAverage,
 } from "./fit-recorded-timeline";
@@ -143,4 +144,12 @@ it("does not average pace across a source timer pause", () => {
       [{ startElapsedSeconds: 2, endElapsedSeconds: 5 }],
     ),
   ).toEqual([300, 400, 450]);
+});
+
+it("assigns a shared sample once and never fills in missing lap boundaries", () => {
+  expect(recordedLapContains({ start: 0, end: 600 }, 600)).toBe(false);
+  expect(recordedLapContains({ start: 600, end: 900 }, 600)).toBe(true);
+  expect(recordedLapContains({ start: 600 }, 600)).toBe(true);
+  expect(recordedLapContains({ start: 600 }, 601)).toBe(false);
+  expect(recordedLapContains({ end: 600 }, 599)).toBe(false);
 });

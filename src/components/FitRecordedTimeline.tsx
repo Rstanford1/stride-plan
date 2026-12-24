@@ -13,6 +13,7 @@ import {
   compactFitElapsed,
   paceAverageWindowSeconds,
   recordedFitTimeline,
+  recordedLapContains,
   recordedLapWindow,
   trailingPaceAverage,
 } from "../domain/fit-recorded-timeline";
@@ -163,6 +164,12 @@ export function FitRecordedTimeline({
   );
   const overlayValue = sample && overlay ? sample[overlay.key] : null;
 
+  const outsideLap =
+    zoomOnLap &&
+    sample &&
+    selected?.start !== undefined &&
+    selected.end !== undefined &&
+    !recordedLapContains(selected, sample.elapsed);
   const sampleReadout = sample
     ? [
         `Elapsed ${timeText(sample.elapsed)}`,
@@ -171,6 +178,7 @@ export function FitRecordedTimeline({
           `${paceAverageWindowSeconds}-second average ${averageSample == null ? "Unavailable" : timeText(averageSample) + "/" + distanceUnit}`,
         overlay &&
           `${overlay.label} ${overlayValue === null ? "Not recorded" : overlayValue + " " + overlay.unit}`,
+        outsideLap && "Outside selected lap",
       ]
         .filter(Boolean)
         .join(" · ")
@@ -181,20 +189,14 @@ export function FitRecordedTimeline({
     if (!zoomOnLap || !lap) return;
     const { start, end } = lap;
     if (start === undefined || end === undefined) return;
-    const first = points.findIndex(
-      ({ elapsed }) => elapsed >= start && elapsed < end,
+    const first = points.findIndex(({ elapsed }) =>
+      recordedLapContains(lap, elapsed),
     );
     if (first >= 0) setSampleIndex(first);
   }
 
   function selectAt(elapsed: number) {
-    const matches = laps.filter(
-      ({ start, end }) =>
-        start !== undefined &&
-        (end === undefined
-          ? elapsed === start
-          : elapsed >= start && elapsed < end),
-    );
+    const matches = laps.filter((lap) => recordedLapContains(lap, elapsed));
     setSelection(matches.length === 1 ? matches[0].id : undefined);
   }
 

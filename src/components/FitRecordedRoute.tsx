@@ -1,5 +1,8 @@
 import { useEffect, useRef } from "react";
-import type { recordedFitTimeline } from "../domain/fit-recorded-timeline";
+import {
+  recordedLapContains,
+  type recordedFitTimeline,
+} from "../domain/fit-recorded-timeline";
 
 type TimelinePoint = ReturnType<typeof recordedFitTimeline>["points"][number];
 
@@ -65,14 +68,10 @@ export function FitRecordedRoute({
         context.beginPath();
         let connected = false;
         for (const point of projected) {
-          const inLap =
-            point &&
-            lap?.start !== undefined &&
-            point.elapsed >= lap.start &&
-            (lap.end === undefined
-              ? point.elapsed === lap.start
-              : point.elapsed < lap.end);
-          if (!point || (selectedOnly && !inLap)) {
+          if (
+            !point ||
+            (selectedOnly && (!lap || !recordedLapContains(lap, point.elapsed)))
+          ) {
             connected = false;
             continue;
           }

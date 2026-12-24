@@ -1084,8 +1084,15 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
           id: "synthetic-lap-2",
           sourceIndex: 1,
           startTime: new Date(Date.parse(time) + 1_200_000).toISOString(),
-          distanceMeters: 4046.72,
-          durationSeconds: 1200,
+          distanceMeters: 2000,
+          durationSeconds: 600,
+        },
+        {
+          id: "synthetic-lap-3",
+          sourceIndex: 2,
+          startTime: new Date(Date.parse(time) + 1_800_000).toISOString(),
+          distanceMeters: 2046.72,
+          durationSeconds: 600,
         },
       ],
       samples: [
@@ -1317,17 +1324,26 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   await expect(lapPicker).toHaveValue("synthetic-lap");
   const desktopSize = page.viewportSize()!;
   await page.setViewportSize({ width: 640, height: 800 });
-  await lapPicker.press("End");
+  await lapPicker.press("ArrowDown");
   await expect(lapPicker).toBeFocused();
   await expect(lapPicker).toBeInViewport({ ratio: 1 });
   await expect(lapPicker).toHaveValue("synthetic-lap-2");
   await expect(
     workspace.getByRole("button", { name: "Lap 2", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
-  await expect(zoomSample).toHaveAttribute("aria-valuetext", /Elapsed 30:00/);
+  await expect(zoomSample).toHaveAttribute(
+    "aria-valuetext",
+    /Elapsed 30:00.*Outside selected lap/,
+  );
   await expect(
     workspace.getByRole("img", { name: "Recorded route with lap 2 selected" }),
   ).toBeVisible();
+  await lapPicker.press("End");
+  await expect(lapPicker).toHaveValue("synthetic-lap-3");
+  await expect(zoomSample).toHaveAttribute(
+    "aria-valuetext",
+    /^Elapsed 30:00 · Pace 8:23\/mi · Heart rate Not recorded$/,
+  );
   await workspace
     .getByRole("button", { name: "Show full recording" })
     .press("Enter");
@@ -1335,6 +1351,10 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   await expect(lapPicker).toHaveValue("");
   await page.setViewportSize(desktopSize);
   await expect(zoomSample).toHaveValue("1");
+  await expect(zoomSample).not.toHaveAttribute(
+    "aria-valuetext",
+    /Outside selected lap/,
+  );
   await expect(zoomSample).toBeEnabled();
   const recordingSelect = workspace.getByRole("combobox", {
     name: "Confirmed recording",
