@@ -24,10 +24,10 @@ import {
 } from "../utils/format";
 import { logicalActivityCredits } from "../domain/logical-activity-accounting";
 import { manualRunTypeLabels } from "../domain/run-entry";
+import { WeeklyMileageDetails } from "./WeeklyMileageDetails";
 import { currentPlanSessions } from "../domain/active-plan";
 import { useLocalDate } from "../utils/use-local-date";
 import { isoDate } from "./TodayDashboard";
-import { WeeklyMileageDetails } from "./WeeklyMileageDetails";
 import "./TrendsScreen.css";
 
 export function TrendsScreen({
@@ -102,20 +102,18 @@ export function TrendsScreen({
         const dates = weekSessions
           .map((session) => session.scheduledDate)
           .sort();
-        const { metrics, contributions } = calculateWeeklyReport(
-          week,
-          planSessions,
-          data.activities,
-          data.journals,
-          data.logicalActivities,
-          calendar,
-        );
         return {
           due: dueCoreProgress(weekSessions, today),
           future: (calendar?.startDate ?? dates[0]) > today,
           end: calendar?.endDate ?? dates.at(-1),
-          ...metrics,
-          contributions,
+          ...calculateWeeklyReport(
+            week,
+            planSessions,
+            data.activities,
+            data.journals,
+            data.logicalActivities,
+            calendar,
+          ),
           recordedLongRun: recordedLongRuns.length
             ? Math.max(...recordedLongRuns)
             : null,

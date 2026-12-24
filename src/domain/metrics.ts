@@ -126,7 +126,10 @@ export function countsAsFullyCompleted(status: SessionStatus): boolean {
 export function calculateWeeklyMetrics(
   ...args: Parameters<typeof calculateWeeklyReport>
 ): WeeklyMetrics {
-  return calculateWeeklyReport(...args).metrics;
+  const { contributions: _contributions, ...metrics } = calculateWeeklyReport(
+    ...args,
+  );
+  return metrics;
 }
 
 export function calculateWeeklyReport(
@@ -241,7 +244,7 @@ export function calculateWeeklyReport(
     runDays: runDates.size,
     outcomes,
   };
-  return { metrics, contributions };
+  return { ...metrics, contributions };
 }
 
 export function mileageAdherence(metrics: WeeklyMetrics): number | null {
