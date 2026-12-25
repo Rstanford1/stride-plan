@@ -171,3 +171,31 @@ test("Training paces count a repeated workout reference once and expose its sche
   await expect(toggle).toBeFocused();
   await expect(paces.getByRole("listitem")).toHaveCount(0);
 });
+
+test("Today keeps the supplied pace beside each target and preserves overrides", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(2026, 10, 16, 12));
+  await page.setViewportSize({ width: 680, height: 768 });
+  await page.goto("/e2e/today-fixture.html?plan-only&paces");
+  const summary = page.getByLabel("Prescribed workout summary");
+  await expect(summary).toContainText("400 m · Interval · 7:00–7:30/mi");
+  await expect(summary).not.toContainText("420–450 s/mi");
+  await expect(
+    summary.getByText(/Synthetic controlled effort/),
+  ).not.toContainText("Interval");
+  await page
+    .getByRole("button", { name: "Expand Synthetic workout" })
+    .press("Enter");
+  await expect(
+    page.getByText("Session target: 5:00/km (300 s/km)"),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Interval · 7:00–7:30\/mi \(420–450 s\/mi\)/).first(),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+});

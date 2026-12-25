@@ -1,3 +1,4 @@
+import { workoutWithPaces } from "./workout-with-paces";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "../src/App";
@@ -13,7 +14,11 @@ import { TodayDashboard } from "../src/screens/TodayDashboard";
 import "../src/styles.css";
 
 const choices = new URLSearchParams(location.search);
-const fixture = choices.has("easy") ? easy : structured;
+const fixture = choices.has("easy")
+  ? easy
+  : choices.has("paces")
+    ? workoutWithPaces()
+    : structured;
 const result = validateTrainingPlan(fixture);
 if (!result.ok) throw new Error("Invalid synthetic fixture");
 const confirmedFixture = choices.has("confirmed");

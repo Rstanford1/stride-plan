@@ -342,6 +342,15 @@ component and library needs when those features start.
 
 ### Analytics Overview
 
+Contextual targets on codex/workout-pace-context show supplied paces in
+Today and draft review. Direct and referenced paces share the Analytics
+formatter. Expanded details retain original seconds and units. Overridden
+repetitions and recovery targets stay separate. Local verification passed
+526 tests, the build with its existing bundle warning and 44 Chromium
+workflows. Installed Windows and owner visual review remain open. Next
+inspect pace targets in Training schedule details. Personal trial and
+release stay on hold.
+
 Training paces on codex/pace-reference-details follows visual handoff 7.5.
 The read-only view shows the five contract zones, source units, clock paces,
 coach wording and active session dates. Explicit references on sessions,
@@ -349,7 +358,7 @@ sets, repetitions and recoveries count once per scheduled session. Race and
 coach references stay separate. Local verification passed 525 tests, the
 production build with the existing bundle warning and 42 Chromium workflows.
 The FIT duplicate test failed once, then passed in isolation and on full rerun.
-Next inspect contextual access from structured workout targets. Benchmark
+See contextual targets above. Benchmark
 changes, historical profiles and zone distribution remain separate work.
 Installed Windows and owner visual review are open. Trial and release stay
 on hold.

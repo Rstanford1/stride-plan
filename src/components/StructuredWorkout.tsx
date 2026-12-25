@@ -1,3 +1,4 @@
+import { paceTargetText } from "../utils/format";
 import type {
   Quantity,
   Recovery,
@@ -17,20 +18,44 @@ type PaceReferences = TrainingPlan["paceReferences"];
 function targets(
   items: Target[] = [],
   references: PaceReferences = [],
+  compact = false,
 ): string {
   return items
     .map((target) => {
       if (target.kind === "effort") return target.text;
-      if (target.kind === "pace-reference")
-        return (
-          references.find((item) => item.id === target.referenceId)?.label ??
-          "Pace reference unavailable"
-        );
-      return target.min === target.max
-        ? `${target.min} ${target.unit}`
-        : `${target.min}–${target.max} ${target.unit}`;
+      const reference =
+        target.kind === "pace-reference"
+          ? references.find((item) => item.id === target.referenceId)
+          : undefined;
+      const pace = target.kind === "pace" ? target : reference?.pace;
+      if (!pace) return reference?.label ?? "Pace reference unavailable";
+      const { raw, clockPace } = paceTargetText(pace);
+      const text = clockPace
+        ? compact
+          ? clockPace
+          : clockPace + " (" + raw + ")"
+        : raw;
+      return reference ? reference.label + " · " + text : text;
     })
     .join(", ");
+}
+function repetitionTargets(
+  items: Target[] | undefined,
+  references: PaceReferences,
+  compact = false,
+) {
+  const text = targets(items, references, compact);
+  return text ? " · " + text : "";
+}
+export function SessionTargets({
+  items,
+  references,
+}: {
+  items?: Target[];
+  references?: PaceReferences;
+}) {
+  const text = targets(items, references);
+  return text ? <p>Session target: {text}</p> : null;
 }
 function recovery(value: Recovery): string {
   const intervals =
@@ -178,8 +203,10 @@ export function StructuredWorkout({
                   {set.repetitions.map((rep) => (
                     <li key={rep.id}>
                       {quantity(rep.quantity ?? set.quantity)}
-                      {targets(rep.targets ?? set.targets, references) &&
-                        ` · ${targets(rep.targets ?? set.targets, references)}`}
+                      {repetitionTargets(
+                        rep.targets ?? set.targets,
+                        references,
+                      )}
                       {set.hammerRepetitionIndices?.includes(rep.index) &&
                         " · Hammer"}
                       {rep.coachText.map((text) => ` · ${text}`)}
@@ -247,8 +274,11 @@ export function StructuredWorkoutSummary({
                       {set.repetitions.map((rep) => (
                         <span key={rep.id}>
                           {quantity(rep.quantity ?? set.quantity)}
-                          {targets(rep.targets ?? set.targets, references) &&
-                            ` · ${targets(rep.targets ?? set.targets, references)}`}
+                          {repetitionTargets(
+                            rep.targets ?? set.targets,
+                            references,
+                            true,
+                          )}
                           {set.hammerRepetitionIndices?.includes(rep.index) &&
                             " · Hammer"}
                         </span>

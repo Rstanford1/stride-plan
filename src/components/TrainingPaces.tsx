@@ -2,7 +2,11 @@ import { useMemo } from "react";
 import type { TrainingPlan } from "../domain/training-plan-contract";
 import type { PlannedSession } from "../domain/types";
 import { sessionPaceReferences } from "../domain/pace-references";
-import { formatDate, formatPlanQuantity } from "../utils/format";
+import {
+  formatDate,
+  formatPlanQuantity,
+  paceTargetText,
+} from "../utils/format";
 
 type Reference = TrainingPlan["paceReferences"][number];
 const zones = [
@@ -13,25 +17,17 @@ const zones = [
   "repetition",
 ] as const;
 
-function clock(seconds: number) {
-  const rounded = Math.round(seconds);
-  return Math.floor(rounded / 60) + ":" + String(rounded % 60).padStart(2, "0");
-}
-
 function PaceValue({ pace }: { pace: Reference["pace"] }) {
   if (!pace) return <>No pace range supplied</>;
-  const { min, max, unit } = pace;
-  const raw = (min === max ? min : min + "–" + max) + " " + unit;
-  if (min < 1) return <>{raw}</>;
+  const { raw, clockPace } = paceTargetText(pace);
   return (
     <>
-      <strong>
-        {(!Number.isInteger(min) || !Number.isInteger(max)) && "≈ "}
-        {clock(min)}
-        {min !== max && "–" + clock(max)}
-        {unit === "s/mi" ? "/mi" : "/km"}
-      </strong>
-      {" · "}
+      {clockPace && (
+        <>
+          <strong>{clockPace}</strong>
+          {" · "}
+        </>
+      )}
       {raw}
     </>
   );

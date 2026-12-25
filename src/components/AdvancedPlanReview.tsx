@@ -5,7 +5,7 @@ import type {
 } from "../domain/training-plan-contract";
 import { formatDate, formatPlanQuantity } from "../utils/format";
 import { PlanValidationIssues } from "./PlanValidationIssues";
-import { StructuredWorkout } from "./StructuredWorkout";
+import { StructuredWorkout, SessionTargets } from "./StructuredWorkout";
 import "./AdvancedPlanReview.css";
 
 type Selection = { week: number; day: number; session?: number };
@@ -221,6 +221,10 @@ export function AdvancedPlanReview({
                   <dd>{formatPlanQuantity(session.duration)}</dd>
                 </div>
               </dl>
+              <SessionTargets
+                items={session.targets}
+                references={plan.paceReferences}
+              />
               {session.workout ? (
                 <StructuredWorkout
                   workout={session.workout}
