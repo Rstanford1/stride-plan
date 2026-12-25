@@ -144,9 +144,11 @@ export function countsAsFullyCompleted(status: SessionStatus): boolean {
 export function calculateWeeklyMetrics(
   ...args: Parameters<typeof calculateWeeklyReport>
 ): WeeklyMetrics {
-  const { contributions: _contributions, ...metrics } = calculateWeeklyReport(
-    ...args,
-  );
+  const {
+    contributions: _contributions,
+    runDaySources: _runDaySources,
+    ...metrics
+  } = calculateWeeklyReport(...args);
   return metrics;
 }
 
@@ -206,27 +208,6 @@ export function calculateWeeklyReport(
   const longSessions = weeklySessions.filter(
     (session) => session.kind === "long",
   );
-  const runDates = new Set(
-    activities
-      .filter(
-        (activity) =>
-          activity.role !== "unrelated" &&
-          !ownedActivities.has(activity.id) &&
-          (attachedIds.has(activity.plannedSessionId ?? "") ||
-            unplanned.includes(activity)),
-      )
-      .map((activity) => activity.occurredAt.slice(0, 10)),
-  );
-  for (const credit of credits)
-    if (
-      attachedIds.has(credit.plannedSessionId ?? "") ||
-      (!credit.plannedSessionId &&
-        weekStart &&
-        weekEnd &&
-        credit.assignedDate >= weekStart &&
-        credit.assignedDate <= weekEnd)
-    )
-      runDates.add(credit.assignedDate);
   const unplannedCredits =
     !weekStart || !weekEnd
       ? []
@@ -253,6 +234,50 @@ export function calculateWeeklyReport(
       miles: credit.recorded.distanceMiles ?? null,
     })),
   ];
+
+  const titles = new Map(
+    weeklySessions.map((session) => [session.id, session.title]),
+  );
+  const runDaySources = new Map<
+    string,
+    { id: string; confirmed: boolean; title: string; miles: number | null }[]
+  >();
+  function record(
+    date: string,
+    id: string,
+    confirmed: boolean,
+    sessionId: string | null | undefined,
+    miles: number | null,
+  ) {
+    const records = runDaySources.get(date) ?? [];
+    records.push({
+      id,
+      confirmed,
+      title: titles.get(sessionId ?? "") ?? "Unplanned run",
+      miles,
+    });
+    runDaySources.set(date, records);
+  }
+  for (const activity of activities) {
+    if (activity.role === "unrelated" || ownedActivities.has(activity.id))
+      continue;
+    if (
+      !attachedIds.has(activity.plannedSessionId ?? "") &&
+      !unplanned.includes(activity)
+    )
+      continue;
+    record(
+      activity.occurredAt.slice(0, 10),
+      activity.id,
+      false,
+      activity.plannedSessionId,
+      activity.distanceMiles,
+    );
+  }
+  for (const { session, sources } of contributions) {
+    for (const source of sources)
+      record(source.date, source.id, true, session?.id, source.miles);
+  }
   const metrics: WeeklyMetrics = {
     week,
     corePlannedMiles: knownPlannedMiles(core),
@@ -271,10 +296,10 @@ export function calculateWeeklyReport(
         ),
       0,
     ),
-    runDays: runDates.size,
+    runDays: runDaySources.size,
     outcomes,
   };
-  return { ...metrics, contributions };
+  return { ...metrics, contributions, runDaySources };
 }
 
 export function mileageAdherence(metrics: WeeklyMetrics): number | null {

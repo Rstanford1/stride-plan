@@ -241,3 +241,24 @@
 .core-details li + li {
   border-block-start: 1px solid var(--line);
 }
+
+.run-day-count {
+  min-inline-size: var(--control-height);
+  min-block-size: var(--control-height);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.run-day-count[aria-expanded="true"] {
+  background: var(--accent-soft);
+}
+.run-day-details {
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.run-day-details ul {
+  padding-inline-start: 1.25rem;
+}
+.run-day-details button {
+  min-block-size: var(--control-height);
+}

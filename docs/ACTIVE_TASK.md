@@ -342,6 +342,15 @@ component and library needs when those features start.
 
 ### Analytics Overview
 
+Run-day inspection on codex/run-day-inspection expands nonzero counts by
+date. It preserves session week assignment and uses current confirmed dates
+or the recording date of unowned FIT activities. Multiple runs on one date
+count once. Only confirmed entries link to History. Local checks covered
+523 tests, the production build and 40 Chromium workflows including keyboard
+navigation at 640px. Installed Windows interaction and owner visual review
+remain open. Trial and release stay on hold. Next check access to the
+longest recorded long run from Overview.
+
 Core completion on codex/core-completion-details follows visual handoff
 section 7.5. Select a count in Plan summary to inspect core sessions through
 today or across the plan. Outcome filters use the active schedule and current
@@ -349,8 +358,7 @@ confirmed records. Local checks passed 523 tests, the production build with
 the existing bundle warning and 39 Chromium workflows. Keyboard checks cover
 empty filters, changes of scope, focus and confirmed History navigation at
 640px. Installed Windows interaction and owner visual review remain open.
-Personal trial and release remain on hold. Next inspect the source dates
-behind recorded run days without changing week attribution.
+Personal trial and release remain on hold. Run-day inspection follows above.
 
 Resume weekly mileage in weekly-mileage-details on codex/weekly-mileage-details.
 At 03697d3 the inspected week shows original and current prescriptions, core
