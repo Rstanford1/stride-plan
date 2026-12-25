@@ -364,8 +364,16 @@ had no visible duration before this fix. Local verification passed 527 tests,
 the production build with the existing bundle warning and 46 Chromium
 workflows. At 680px the same active workout was inspected before, during and
 after its week. Installed Windows interaction and owner visual review remain
-open. Next check incomplete mileage and adherence in completed weeks against
-Analytics. Personal trial and release remain on hold.
+open. See mileage coverage below. Personal trial and release remain on hold.
+
+Mileage coverage on codex/review-mileage-coverage uses the same recorded and
+missing distance flags for Analytics and Weekly Review. Duration-only runs
+previously produced false zero adherence. The fix preserves measured zero,
+labels partial mileage and withholds incomplete comparisons. Local checks
+passed 528 tests, the build with the existing bundle warning and 46 Chromium
+workflows. Installed Windows interaction and owner visual review remain open.
+Next check whether the plan divergence observation excludes flexible sessions
+when counting core decisions. Personal trial and release remain on hold.
 
 Training paces on codex/pace-reference-details follows visual handoff 7.5.
 The read-only view shows the five contract zones, source units, clock paces,

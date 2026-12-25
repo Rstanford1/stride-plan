@@ -3,14 +3,11 @@ import { projectedSessionsById } from "../domain/active-plan-projection";
 import { AlertCircle, CheckCircle2, Info, ListTree } from "lucide-react";
 import type { ReactNode } from "react";
 import { useAppData } from "../data/app-context";
-import {
-  calculateWeeklyMetrics,
-  mileageAdherence,
-  recordedMilesForSession,
-} from "../domain/metrics";
+import { calculateWeeklyReport, mileageAdherence } from "../domain/metrics";
 import { buildObservations } from "../domain/observations";
 import {
   formatAggregateMiles,
+  formatMiles,
   formatMileageRange as mileage,
   formatSessionPrescription,
   formatRecordedMiles,
@@ -42,28 +39,11 @@ export function WeeklyReviewScreen({
   const current = weekSummary?.state === "current" ? weekSummary : null;
   const throughToday = current?.throughToday;
   const training = sessions.filter((session) => session.kind !== "rest");
-  const recordedDistances = atCompletion
-    ? new Map(
-        training.map((session) => [
-          session.id,
-          recordedMilesForSession(
-            session.id,
-            data.activities,
-            data.journals,
-            data.logicalActivities,
-          ),
-        ]),
-      )
-    : null;
-  const hasRecordedLongRun = training.some(
-    (session) =>
-      session.kind === "long" && recordedDistances?.get(session.id) != null,
-  );
   const dueIds = new Set(throughToday?.sessions.map((session) => session.id));
   const hasOutcome = (session: PlannedSession) =>
     atCompletion || dueIds.has(session.id);
   const metrics = atCompletion
-    ? calculateWeeklyMetrics(
+    ? calculateWeeklyReport(
         week,
         planSessions,
         data.activities,
@@ -72,6 +52,28 @@ export function WeeklyReviewScreen({
         sourceWeek,
       )
     : null;
+  const recordedDistances = metrics
+    ? new Map(
+        metrics.contributions.flatMap((entry) =>
+          entry.session
+            ? [
+                [
+                  entry.session.id,
+                  formatRecordedMiles(entry.miles) +
+                    (entry.incomplete && entry.miles !== null
+                      ? " (partial)"
+                      : ""),
+                ] as const,
+              ]
+            : [],
+        ),
+      )
+    : null;
+  const longRuns =
+    metrics?.contributions.filter((entry) => entry.session?.kind === "long") ??
+    [];
+  const hasRecordedLongRun = longRuns.some((entry) => entry.miles !== null);
+  const incompleteLongRun = longRuns.some((entry) => entry.incomplete);
   const observations =
     state === "current" || atCompletion
       ? buildObservations(
@@ -139,11 +141,19 @@ export function WeeklyReviewScreen({
               <>
                 <Metric
                   label="Actual"
-                  value={formatAggregateMiles(metrics.actualMiles)}
+                  value={
+                    metrics.hasMissingDistance && !metrics.hasRecordedDistance
+                      ? "Distance unknown"
+                      : metrics.hasMissingDistance
+                        ? formatMiles(metrics.actualMiles) + " (partial)"
+                        : formatAggregateMiles(metrics.actualMiles)
+                  }
                   detail={
-                    adherence === null
-                      ? "Core mileage is ranged or unknown"
-                      : `${Math.round(adherence * 100)}% mileage adherence`
+                    metrics.hasMissingDistance
+                      ? "Missing run distance · Adherence unavailable"
+                      : adherence === null
+                        ? "Core mileage is ranged or unknown"
+                        : `${Math.round(adherence * 100)}% mileage adherence`
                   }
                 />
                 <Metric
@@ -163,9 +173,11 @@ export function WeeklyReviewScreen({
                       : "—"
                   }
                   detail={
-                    hasRecordedLongRun
-                      ? "Longest recorded distance"
-                      : "No distance recorded"
+                    incompleteLongRun
+                      ? "Missing long-run distance"
+                      : hasRecordedLongRun
+                        ? "Longest recorded distance"
+                        : "No distance recorded"
                   }
                 />
                 <Metric label="Run days" value={metrics.runDays} />
@@ -230,7 +242,8 @@ export function WeeklyReviewScreen({
                     </td>
                     {recordedDistances && (
                       <td>
-                        {formatRecordedMiles(recordedDistances.get(session.id))}
+                        {recordedDistances.get(session.id) ??
+                          formatRecordedMiles(null)}
                       </td>
                     )}
                     <td>

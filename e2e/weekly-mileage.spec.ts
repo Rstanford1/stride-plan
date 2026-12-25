@@ -245,6 +245,19 @@ for (const mode of ["all", "partial"] as const) {
           .getByRole("cell")
           .nth(2),
       ).toHaveText(label);
+
+      await page.clock.setFixedTime(new Date(2026, 10, 10, 12));
+      await page.getByRole("button", { name: /^Training,/ }).click();
+      await page.getByRole("button", { name: "Weekly Review" }).click();
+      await page
+        .getByRole("combobox", { name: "Week", exact: true })
+        .selectOption("1");
+      const summary = page.getByRole("region", { name: "Week summary" });
+      await expect(summary).toContainText("Completed week");
+      await expect(summary).toContainText(label);
+      await expect(summary).not.toContainText("% mileage adherence");
+      await expect(summary).toContainText("Missing run distance");
+      await expect(summary).toContainText("Core complete");
     },
   );
 }
