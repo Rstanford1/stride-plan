@@ -1,3 +1,4 @@
+import { applyConfirmation } from "./logical-activity";
 import { describe, expect, it } from "vitest";
 import { buildObservations } from "./observations";
 import { createInitialData } from "./seed";
@@ -32,6 +33,85 @@ describe("explainable observations", () => {
     ).toEqual([base.id]);
   });
 
+  it("uses the current feedback once and keeps independent journals", () => {
+    const data = createInitialData();
+    const [easy, other] = data.sessions.filter(
+      (s) => s.week === 2 && s.kind === "easy",
+    );
+    const date = easy.scheduledDate;
+    const time = date + "T12:00:00Z";
+    const original = {
+      id: "old",
+      sessionId: easy.id,
+      date,
+      rpe: 9,
+      soreness: "moderate" as const,
+      updatedAt: time,
+    };
+    const independent = {
+      ...original,
+      id: "other",
+      sessionId: other.id,
+      date: other.scheduledDate,
+      sorenessLocation: "calf",
+    };
+    const current = { ...original, rpe: 3, sorenessLocation: "foot" };
+    const result = applyConfirmation(
+      { activities: [], commands: [] },
+      {
+        commandId: "cmd",
+        activityId: "run",
+        eventId: "event",
+        expectedRevision: null,
+        assignedDate: date,
+        plannedSessionId: easy.id,
+        duplicateDecisions: [],
+        sources: [
+          {
+            kind: "manual",
+            sourceId: original.id,
+            original,
+            occurredAt: time,
+            localDate: date,
+            timezone: null,
+          },
+        ],
+        recorded: {
+          distanceMiles: 4,
+          durationSeconds: 2000,
+          averageHr: null,
+          outcome: "completed",
+          note: null,
+          manualEntry: current,
+          shoeAllocations: [],
+        },
+      },
+      time,
+    );
+    if (result.status !== "confirmed") throw new Error(result.status);
+    const read = () =>
+      buildObservations(
+        2,
+        data.sessions,
+        [],
+        [original, independent],
+        result.state,
+      );
+    const evidence = (id: string) =>
+      read().find((o) => o.id === id)?.evidence[0];
+    expect(evidence("high-easy-rpe-2")?.recordIds).toEqual(["other"]);
+    expect(evidence("recurring-soreness-2")?.detail).toContain("foot");
+    expect(evidence("subjective-strain-2")).toBeUndefined();
+    const recorded = result.state.activities[0].versions[0].recorded;
+    recorded.fitReview = {
+      recordings: [{ activityId: "file", role: "work" }],
+      rpe: 8,
+    };
+    expect(evidence("high-easy-rpe-2")?.detail).toContain("RPE 8/10");
+    recorded.manualEntry = original;
+    recorded.fitReview.rpe = null;
+    expect(evidence("high-easy-rpe-2")?.recordIds).toEqual(["other"]);
+  });
   it("shows triggering records and missing-data explanations", () => {
     const data = createInitialData();
     const weekTwoSessions = data.sessions.filter(
