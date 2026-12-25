@@ -1,30 +1,54 @@
-import { useEffect, useRef } from "react";
-import type { recordedFitTimeline } from "../domain/fit-recorded-timeline";
+import { useLayoutEffect, useRef } from "react";
+import {
+  recordedLapContains,
+  type recordedFitTimeline,
+} from "../domain/fit-recorded-timeline";
 
 type TimelinePoint = ReturnType<typeof recordedFitTimeline>["points"][number];
 
 export function FitRecordedRoute({
   points,
   lap,
-  sampleElapsed,
+  sampleIndex,
 }: {
   points: TimelinePoint[];
-  sampleElapsed?: number;
+  sampleIndex?: number;
   lap?: { start?: number; end?: number; number: number };
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
 
-  useEffect(() => {
+  const currentIndex = useRef(sampleIndex);
+  const paintMarker = useRef<(() => void) | undefined>(undefined);
+
+  useLayoutEffect(() => {
+    currentIndex.current = sampleIndex;
+    paintMarker.current?.();
+  }, [sampleIndex]);
+
+  useLayoutEffect(() => {
     const element = canvas.current;
     const context = element?.getContext("2d");
     if (!element || !context) return;
 
+    // Save only the pixels under the marker, in device coordinates.
+    const background = document.createElement("canvas");
+    const cache = background.getContext("2d");
+    if (!cache) return;
+
+    let renderedWidth = 0;
+    let renderedHeight = 0;
+    let renderedRatio = 0;
     function draw(
       element: HTMLCanvasElement,
       context: CanvasRenderingContext2D,
+      cache: CanvasRenderingContext2D,
     ) {
       const { width, height } = element.getBoundingClientRect();
+      if (!width || !height) return;
       const ratio = window.devicePixelRatio || 1;
+      renderedWidth = width;
+      renderedHeight = height;
+      renderedRatio = ratio;
       element.width = Math.round(width * ratio);
       element.height = Math.round(height * ratio);
       context.scale(ratio, ratio);
@@ -35,7 +59,7 @@ export function FitRecordedRoute({
       let maxX = 0;
       let minY = 0;
       let maxY = 0;
-      const projected = points.map(({ elapsed, position }) => {
+      const projected = points.map(({ elapsed, position, pauseBefore }) => {
         if (!position) return undefined;
         const longitudeDelta =
           ((position.longitudeDegrees - origin.longitudeDegrees + 540) % 360) -
@@ -46,7 +70,7 @@ export function FitRecordedRoute({
         maxX = Math.max(maxX, x);
         minY = Math.min(minY, y);
         maxY = Math.max(maxY, y);
-        return { x, y, elapsed };
+        return { x, y, elapsed, pauseBefore };
       });
       const padding = 12;
       const spanX = maxX - minX;
@@ -65,20 +89,17 @@ export function FitRecordedRoute({
         context.beginPath();
         let connected = false;
         for (const point of projected) {
-          const inLap =
-            point &&
-            lap?.start !== undefined &&
-            point.elapsed >= lap.start &&
-            (lap.end === undefined
-              ? point.elapsed === lap.start
-              : point.elapsed < lap.end);
-          if (!point || (selectedOnly && !inLap)) {
+          if (
+            !point ||
+            (selectedOnly && (!lap || !recordedLapContains(lap, point.elapsed)))
+          ) {
             connected = false;
             continue;
           }
           const x = width / 2 + (point.x - (minX + maxX) / 2) * zoom;
           const y = height / 2 + (point.y - (minY + maxY) / 2) * zoom;
-          if (!connected) context.moveTo(x, y);
+          if (!connected || point.pauseBefore !== undefined)
+            context.moveTo(x, y);
           context.lineTo(x, y);
           connected = true;
         }
@@ -86,34 +107,58 @@ export function FitRecordedRoute({
       }
       trace(style.getPropertyValue("--muted"), 2, false);
       if (lap) trace(style.getPropertyValue("--accent"), 4, true);
-      const sample = projected.find(
-        (point) => point && point.elapsed === sampleElapsed,
-      );
-      if (sample) {
-        context.fillStyle = style.getPropertyValue("--ink");
+      const radius = 4;
+      const paddingPixels = Math.ceil(radius * ratio) + 2;
+      const size = 2 * paddingPixels;
+      background.width = background.height = size;
+      let saved: { left: number; top: number } | undefined;
+      context.fillStyle = style.getPropertyValue("--ink");
+      paintMarker.current = () => {
+        if (saved) {
+          context.save();
+          context.resetTransform();
+          context.clearRect(saved.left, saved.top, size, size);
+          context.drawImage(background, saved.left, saved.top);
+          context.restore();
+          saved = undefined;
+        }
+        const index = currentIndex.current;
+        const sample = index === undefined ? undefined : projected[index];
+        if (!sample) return;
+        const x = width / 2 + (sample.x - (minX + maxX) / 2) * zoom;
+        const y = height / 2 + (sample.y - (minY + maxY) / 2) * zoom;
+        const left = Math.floor(x * ratio) - paddingPixels;
+        const top = Math.floor(y * ratio) - paddingPixels;
+        cache.clearRect(0, 0, size, size);
+        cache.drawImage(element, left, top, size, size, 0, 0, size, size);
+        saved = { left, top };
         context.beginPath();
-        context.arc(
-          width / 2 + (sample.x - (minX + maxX) / 2) * zoom,
-          height / 2 + (sample.y - (minY + maxY) / 2) * zoom,
-          4,
-          0,
-          2 * Math.PI,
-        );
+        context.arc(x, y, radius, 0, 2 * Math.PI);
         context.fill();
-      }
+      };
+      paintMarker.current();
     }
 
-    const redraw = () => draw(element, context);
-    const observer = new ResizeObserver(redraw);
+    const redraw = () => draw(element, context, cache);
+    const observer = new ResizeObserver(() => {
+      const { width, height } = element.getBoundingClientRect();
+      if (
+        width !== renderedWidth ||
+        height !== renderedHeight ||
+        (window.devicePixelRatio || 1) !== renderedRatio
+      )
+        redraw();
+    });
     observer.observe(element);
     const theme = window.matchMedia("(prefers-color-scheme: dark)");
     theme.addEventListener("change", redraw);
     redraw();
     return () => {
+      paintMarker.current = undefined;
       observer.disconnect();
       theme.removeEventListener("change", redraw);
     };
-  }, [points, lap, sampleElapsed]);
+  }, [points, lap]);
 
   return (
     <figure className="fit-recorded-route">

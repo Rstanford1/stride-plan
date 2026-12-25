@@ -546,13 +546,63 @@ test("logs an unplanned run on a Rest day without changing the plan", async ({
   const effort = page.locator("section").filter({
     has: page.getByRole("heading", { name: "Recorded RPE" }),
   });
+  await effort.scrollIntoViewIfNeeded();
+  await expect(effort.locator(".recharts-scatter-symbol")).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(
+    effort.locator(".recharts-xAxis .recharts-cartesian-axis-tick-value"),
+  ).toHaveText(["Nov 20"]);
   await effort.getByText("View as table").press("Enter");
+  expect(
+    await effort.evaluate(
+      (node) => node.getBoundingClientRect().right <= window.innerWidth,
+    ),
+  ).toBe(true);
   await expect(effort.getByRole("row")).toHaveCount(2);
-  await expect(effort.getByRole("cell", { name: "6/10" })).toBeVisible();
-  await expect(effort.getByRole("cell", { name: "4/10" })).toHaveCount(0);
+  await expect(
+    effort.getByRole("cell", { name: "6/10", exact: true }),
+  ).toBeVisible();
+  await expect(
+    effort.getByRole("cell", { name: "4/10", exact: true }),
+  ).toHaveCount(0);
   const mix = page.getByRole("region", { name: "Run-type mix" });
   await expect(mix.getByRole("row")).toHaveCount(2);
   await expect(mix.getByRole("row", { name: "Recovery 1" })).toBeVisible();
+  const mixCounts = mix.getByLabel("Run-type counts");
+  await expect(mixCounts).toHaveText("1 of 1 classified");
+  await mix.locator(".mix-bar span").hover();
+  await expect(mixCounts).toHaveText("Recovery · 1 of 1 confirmed");
+  await mix.getByRole("button", { name: "Reset mix" }).press("Enter");
+  await expect(mixCounts).toHaveText("1 of 1 classified");
+  const recovery = mix.getByRole("button", { name: "Recovery", exact: true });
+  await recovery.press("Enter");
+  await expect(recovery).toHaveAttribute("aria-pressed", "true");
+  await expect(mix.getByRole("listitem")).toHaveCount(1);
+  await mix
+    .getByRole("button", { name: /06:55.*3.75 mi.*View in History/ })
+    .press("Enter");
+  await expect(
+    page.getByRole("button", { name: /3.75 mi.*Corrected/, pressed: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+  await page
+    .getByRole("navigation", { name: "Analytics views" })
+    .getByRole("button", { name: "Training", exact: true })
+    .press("Enter");
+  await effort.getByText("View as table").press("Enter");
+  await expect(effort.getByLabel("Selected effort")).toContainText(
+    "RPE 6/10 · 3.75 mi",
+  );
+  await effort
+    .getByRole("table")
+    .getByRole("button", { name: /View in History/ })
+    .press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: /3.75 mi.*Corrected/, pressed: true }),
+  ).toBeVisible();
+  await expect(page.locator(".activity-detail")).toContainText("06:55");
   await page.getByRole("button", { name: /^Today,/ }).click();
   const reopened = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("stride-plan:data:v1")!),
@@ -1084,8 +1134,15 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
           id: "synthetic-lap-2",
           sourceIndex: 1,
           startTime: new Date(Date.parse(time) + 1_200_000).toISOString(),
-          distanceMeters: 4046.72,
-          durationSeconds: 1200,
+          distanceMeters: 2000,
+          durationSeconds: 600,
+        },
+        {
+          id: "synthetic-lap-3",
+          sourceIndex: 2,
+          startTime: new Date(Date.parse(time) + 1_800_000).toISOString(),
+          distanceMeters: 2046.72,
+          durationSeconds: 600,
         },
       ],
       samples: [
@@ -1226,6 +1283,22 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
     )
     .toBe(true);
   const inspector = analysis.getByRole("slider", { name: "Recorded sample" });
+  await expect(analysis.locator(".fit-isolated-pace")).toHaveCount(2);
+  // The only two GPS points straddle a timer pause. Keep both endpoints
+  // visible without drawing a route through the center of the canvas.
+  const routeCenterHasInk = (element: HTMLElement | SVGElement) => {
+    const canvas = element as HTMLCanvasElement;
+    const pixels = canvas
+      .getContext("2d")!
+      .getImageData(
+        Math.floor(canvas.width / 2) - 2,
+        Math.floor(canvas.height / 2) - 2,
+        5,
+        5,
+      ).data;
+    return pixels.some((value, index) => index % 4 === 3 && value > 0);
+  };
+  expect(await route.evaluate(routeCenterHasInk)).toBe(false);
   const firstSampleRoute = await route.evaluate((element) =>
     (element as HTMLCanvasElement).toDataURL(),
   );
@@ -1257,13 +1330,19 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   const average = analysis.getByRole("checkbox", {
     name: "Show 10-second pace average",
   });
+  await expect(analysis.locator(".fit-isolated-averagePace")).toHaveCount(0);
   await expect(average).not.toBeChecked();
   await average.check();
+  await expect(analysis.locator(".fit-isolated-averagePace")).toHaveCount(2);
   await expect(
     analysis.getByText(
       "Elapsed 30:00 · Pace 8:23/mi · 10-second average 8:23/mi",
     ),
   ).toBeVisible();
+  await expect(inspector).toHaveAttribute(
+    "aria-valuetext",
+    "Elapsed 30:00 · Pace 8:23/mi · 10-second average 8:23/mi",
+  );
   await average.uncheck();
   await expect(
     analysis.getByText("Elapsed 30:00 · Pace 8:23/mi", { exact: true }),
@@ -1288,7 +1367,33 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
     workspace.getByText(/Heart rate \(bpm, right axis\)/),
   ).toBeVisible();
   await expect(workspace.getByText(/Heart rate 145 bpm/)).toBeVisible();
-  await workspace.getByRole("slider", { name: "Recorded sample" }).press("End");
+  await expect(workspace.locator(".fit-isolated-heartRate")).toBeVisible();
+  const metricSlider = workspace.getByRole("slider", {
+    name: "Recorded sample",
+  });
+  await expect(metricSlider).toHaveAttribute(
+    "aria-valuetext",
+    /Heart rate 145 bpm/,
+  );
+  const analysisSize = page.viewportSize()!;
+  for (const width of [410, 430, 450, 470, 490, 510, 530, 870, 910, 950]) {
+    await page.setViewportSize({ width, height: 800 });
+    await metricSlider.press("Home");
+    const readoutHeight = () =>
+      workspace
+        .locator(".fit-sample-inspector")
+        .evaluate((node) => node.getBoundingClientRect().height);
+    const initialReadoutHeight = await readoutHeight();
+    await metricSlider.press("End");
+    expect(await readoutHeight(), "Readout at " + width).toBe(
+      initialReadoutHeight,
+    );
+  }
+  await page.setViewportSize(analysisSize);
+  await expect(metricSlider).toHaveAttribute(
+    "aria-valuetext",
+    /Heart rate Not recorded/,
+  );
   await expect(workspace.getByText(/Heart rate Not recorded/)).toBeVisible();
   const zoomSample = workspace.getByRole("slider", { name: "Recorded sample" });
   await workspace
@@ -1298,17 +1403,72 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
     workspace.getByText("Zoomed to lap 1 · 0:00 to 22:00"),
   ).toBeVisible();
   await expect(zoomSample).toBeDisabled();
+  const lapPicker = workspace.getByRole("combobox", { name: "Recorded lap" });
+  await expect(lapPicker).toHaveValue("synthetic-lap");
+  const desktopSize = page.viewportSize()!;
+  await page.setViewportSize({ width: 640, height: 800 });
+  await lapPicker.press("ArrowDown");
+  await expect(lapPicker).toBeFocused();
+  await expect(lapPicker).toBeInViewport({ ratio: 1 });
+  const narrowSummary = workspace.getByRole("region", {
+    name: "Recording summary",
+  });
+  expect(
+    await narrowSummary.evaluate(
+      (node) => node.scrollWidth <= node.clientWidth,
+    ),
+  ).toBe(true);
+  const averageToggle = workspace.getByRole("checkbox", {
+    name: "Show 10-second pace average",
+  });
+  await expect(averageToggle).toHaveCSS("width", "16px");
+  await expect(lapPicker).toHaveValue("synthetic-lap-2");
+  await expect(
+    workspace.getByRole("button", { name: "Lap 2", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(zoomSample).toHaveAttribute(
+    "aria-valuetext",
+    /Elapsed 30:00.*Outside selected lap/,
+  );
+  await expect(
+    workspace.getByRole("img", { name: "Recorded route with lap 2 selected" }),
+  ).toBeVisible();
+  await lapPicker.press("End");
+  await expect(lapPicker).toHaveValue("synthetic-lap-3");
+  await expect(zoomSample).toHaveAttribute(
+    "aria-valuetext",
+    /^Elapsed 30:00 · Pace 8:23\/mi · Heart rate Not recorded$/,
+  );
   await workspace
     .getByRole("button", { name: "Show full recording" })
     .press("Enter");
   await expect(workspace.getByText(/Zoomed to lap/)).toHaveCount(0);
+  await expect(lapPicker).toHaveValue("");
+  await page.setViewportSize(desktopSize);
+  await expect(zoomSample).toHaveValue("1");
+  await expect(zoomSample).not.toHaveAttribute(
+    "aria-valuetext",
+    /Outside selected lap/,
+  );
   await expect(zoomSample).toBeEnabled();
   const recordingSelect = workspace.getByRole("combobox", {
     name: "Confirmed recording",
   });
+  const summary = workspace.getByRole("region", { name: "Recording summary" });
+  await expect(summary).toContainText("synthetic-correction.fit");
+  await expect(summary.locator("time")).toHaveAttribute("datetime", time);
+  await expect(summary.getByText("5.00 mi")).toBeVisible();
+  await expect(summary.getByText("8:00/mi")).toBeVisible();
+  await expect(summary.getByText("Daily trainer")).toBeVisible();
   await expect(recordingSelect).toHaveValue("synthetic-correction-fit");
   await recordingSelect.press("End");
   await expect(recordingSelect).toHaveValue("synthetic-warmup-fit");
+  await expect(summary).toContainText("synthetic-warmup.fit");
+  await expect(summary.getByText("1.00 mi")).toBeVisible();
+  await expect(summary.getByText("10:00/mi")).toBeVisible();
+  await expect(summary.getByText("warm-up")).toBeVisible();
+  await expect(summary.getByText("Not assigned")).toBeVisible();
+  await expect(summary).not.toContainText("Daily trainer");
   await expect(
     workspace.getByText("No laps were recorded in this FIT file."),
   ).toBeVisible();
@@ -1365,6 +1525,7 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   await expect(
     workspace.getByRole("combobox", { name: "Confirmed recording" }),
   ).toHaveValue("synthetic-correction-fit");
+  await expect(summary.getByText("Workout shoe")).toBeVisible();
   await page.getByRole("button", { name: /^Today,/ }).click();
   const openOther = other.getByRole("button", { name: "View other activity" });
   await openOther.press("Tab");
@@ -1382,6 +1543,36 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   await expect(page.getByText("Workout shoe · 5.00 mi")).toBeVisible();
   await page.getByText("Correction history").click();
   await expect(page.getByText(/Corrected shoe and effort/)).toBeVisible();
+
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+  await page
+    .getByRole("navigation", { name: "Analytics views" })
+    .getByRole("button", { name: "Training", exact: true })
+    .press("Enter");
+  const fitMix = page.getByRole("region", { name: "Run-type mix" });
+  await expect(fitMix.getByLabel("Run-type counts")).toHaveText(
+    "0 of 1 classified",
+  );
+  await fitMix.getByRole("button", { name: "Unclassified" }).press("Enter");
+  await expect(fitMix.getByRole("listitem")).toHaveCount(1);
+  await expect(fitMix.getByRole("listitem")).toContainText("6.00 mi");
+  const rating = page.getByRole("region", { name: "Recorded RPE" });
+  await expect(rating.getByRole("option")).toHaveCount(1);
+  await expect(rating.getByLabel("Selected effort")).toContainText(
+    "RPE 5/10 · 6.00 mi",
+  );
+  await rating
+    .getByRole("group", { name: "Effort details" })
+    .getByRole("button", { name: /View in History/ })
+    .press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(page.getByText("Even effort for the full run")).toBeVisible();
+  await openAnalysis.press("Enter");
+  await expect(summary.getByText("5.00 mi")).toBeVisible();
+  await expect(summary.getByText("Workout shoe")).toBeVisible();
+  await recordingSelect.press("End");
+  await expect(summary.getByText("1.00 mi")).toBeVisible();
+  await expect(summary.getByText("Not assigned")).toBeVisible();
   const reopened = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("stride-plan:data:v1")!),
   );
@@ -1393,6 +1584,7 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   expect(reopened.fitSourceActivities).toEqual(data.fitSourceActivities);
   expect(reopened.fitSources).toEqual(data.fitSources);
 
+  await page.setViewportSize(desktopSize);
   const dense = reopened.fitSourceActivities[0];
   dense.elapsedDurationSeconds = 10_800;
   dense.recordCount = 10_801;
@@ -1409,23 +1601,86 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
       },
     }),
   );
-  await page.evaluate(
-    (snapshot) => localStorage.setItem("stride-plan:data:v1", snapshot),
-    JSON.stringify(reopened),
-  );
-  await page.reload();
-  await page.getByRole("button", { name: /^Activities,/ }).click();
-  await page
-    .getByRole("button", { name: "Full Analysis", exact: true })
-    .press("Enter");
+  delete dense.samples[1].position;
+  delete dense.samples[2].position;
+  async function openDenseRecording() {
+    await page.evaluate(
+      (snapshot) => localStorage.setItem("stride-plan:data:v1", snapshot),
+      JSON.stringify(reopened),
+    );
+    await page.reload();
+    await page.getByRole("button", { name: /^Activities,/ }).click();
+    await page
+      .getByRole("button", { name: "Full Analysis", exact: true })
+      .press("Enter");
+  }
+  await openDenseRecording();
+  // The source pause spans 600–720 seconds. Only its interior samples
+  // lack a connected neighbor on either side.
+  await expect(workspace.locator(".fit-isolated-pace")).toHaveCount(119);
+  dense.pauses = [];
+  await openDenseRecording();
   const denseSample = workspace.getByRole("slider", {
     name: "Recorded sample",
   });
   await denseSample.press("End");
+  await expect(workspace.locator(".fit-isolated-pace")).toHaveCount(0);
+  await expect
+    .poll(() =>
+      workspace
+        .getByRole("img", { name: "Recorded route" })
+        .evaluate(routeCenterHasInk),
+    )
+    .toBe(true);
   await expect(denseSample).toHaveValue("10800");
   await expect(workspace.getByText(/^Elapsed 3:00:00 · Pace/)).toBeVisible();
+  const denseRoute = workspace.getByRole("img", { name: "Recorded route" });
+  const routeBitmap = () =>
+    denseRoute.evaluate((node) => (node as HTMLCanvasElement).toDataURL());
+  const endMarker = await routeBitmap();
+  await denseRoute.evaluate((node) => {
+    const canvas = node as HTMLCanvasElement;
+    const context = canvas.getContext("2d")!;
+    const lineTo = context.lineTo.bind(context);
+    let segments = 0;
+    context.lineTo = (x, y) => {
+      segments++;
+      lineTo(x, y);
+    };
+    Object.defineProperty(canvas, "segmentsDrawn", { get: () => segments });
+  });
   await denseSample.press("Home");
   await expect(denseSample).toHaveValue("0");
+  await expect.poll(routeBitmap).not.toBe(endMarker);
+  const startMarker = await routeBitmap();
+  await denseSample.press("ArrowRight");
+  await expect.poll(routeBitmap).not.toBe(startMarker);
+  await expect(denseSample).toHaveAttribute(
+    "aria-valuetext",
+    /GPS position unavailable/,
+  );
+  const noMarker = await routeBitmap();
+  await denseSample.press("ArrowRight");
+  await expect(denseSample).toHaveValue("2");
+  expect(await routeBitmap()).toBe(noMarker);
+  await denseSample.press("End");
+  await expect.poll(routeBitmap).toBe(endMarker);
+  await expect(denseSample).not.toHaveAttribute(
+    "aria-valuetext",
+    /GPS position unavailable/,
+  );
+  expect(
+    await denseRoute.evaluate((node) => Reflect.get(node, "segmentsDrawn")),
+  ).toBe(0);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(routeBitmap).not.toBe(endMarker);
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect.poll(routeBitmap).toBe(endMarker);
+  await page.setViewportSize({ width: 640, height: 800 });
+  await expect.poll(routeBitmap).not.toBe(endMarker);
+  await page.setViewportSize(desktopSize);
+  await expect.poll(routeBitmap).toBe(endMarker);
+  await denseSample.press("Home");
   const xAxis = workspace.locator(
     ".recharts-xAxis .recharts-cartesian-axis-line",
   );

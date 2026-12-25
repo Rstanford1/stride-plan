@@ -9,9 +9,12 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
 ## Independent integrity audit closed
 
-The owner closed the checkpoint on 2026-12-24 UTC. **Stop here until the
-owner authorizes further work.** Keep feature development paused, preserve
-`codex/race-results` at `b5318ee`, and leave personal trial and release on hold.
+The owner closed the checkpoint on 2026-12-24 UTC. After the audit pause
+recorded in the roadmap and project status, the owner explicitly resumed
+approved features in roadmap order. See [Activity Analysis](#activity-analysis).
+Routine pull requests follow the checks in AGENTS.md without separate owner
+approval. Preserve `codex/race-results` at `b5318ee`. Personal trial and release
+remain on hold.
 
 [PR #78](https://github.com/Rstanford1/stride-plan/pull/78) merged without
 conflicts from authorized head `20788966877bc7ebae8358ffd11dbdaf7efd6861`
@@ -256,6 +259,45 @@ The [architecture comparison](ACTIVE_EXPERIMENT.md)
 is historical evidence.
 
 ### Activity Analysis
+
+The owner authorized roadmap feature work after audit closure (#79).
+Personal trial and release remain on hold. Preserve race results at
+b5318ee. Resume #80 in long-run-inspection on codex/long-run-inspection.
+At 0ec2e1c, 520 tests, the production build and 35 Chromium tests passed.
+GitHub verification, browser smoke and Windows Rust checks passed. Installed
+Windows interaction and owner visual review remain open.
+
+Earlier checkpoints follow. Visual handoff sections 6 and 7.4 govern inspection. At `3c3633e`, Full
+Analysis synchronizes keyboard lap navigation with the route and table.
+The slider exposes the visible metrics and missing values. Local `pnpm verify`
+passed 510 tests and the production build. All 31 Chromium tests passed,
+including 640px keyboard navigation. Installed Windows and owner visual
+review remain open. Publication was blocked by automatic approval review.
+At `3f2b929`, neighboring samples are labeled outside the selected lap.
+Isolated raw, average and overlay points remain visible across breaks.
+The paused 10,801-sample fixture preserves 119 interior points as isolated
+markers. The continuous version has none. All 511 tests, production build
+and 31 Chromium tests passed.
+At `944214f`, Full Analysis shows file-specific start, distance, duration,
+pace, heart rate, ascent when available, role and shoe. Recording switches
+and corrected shoe attribution passed Chromium. Do not infer primary status
+from a work role. The current review model has no primary flag. Narrow
+keyboard focus and summary width passed at 640px.
+
+At `bc0c8d6`, pace, average and GPS share timer breaks. The canvas regression
+failed before the change and passed afterward, with the continuous trace as
+a control. Local `pnpm verify` passed 514 tests and the build. All 31 Chromium
+tests passed. Windows interaction, owner review and publication remain open.
+
+At `2f6ba1c`, the three-hour fixture went from 43,204 route line operations
+on an End → Home → End round trip to zero after initial rendering. Chromium
+verified marker restoration, missing GPS, theme changes and resizing. At
+`222b752`, the metric readout stays steady when heart rate becomes unavailable
+at ten tested widths. At 410px it previously shifted by 19px. Local
+`pnpm verify` passed 514 tests and production build. All 31 Chromium tests
+passed. These counts do not measure native frame rate. Installed Windows,
+owner review and publication were pending at that checkpoint. PR #80
+includes Recorded RPE navigation and long-run, mix and workout details.
 
 Merged in #72 as 932746e. Confirmed FIT activities in History expose
 the existing recorded pace and source lap controls for each linked recording.

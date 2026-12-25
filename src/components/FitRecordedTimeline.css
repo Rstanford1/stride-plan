@@ -50,6 +50,10 @@
   }
 }
 
+.fit-sample-inspector {
+  container-type: inline-size;
+}
+
 .fit-sample-inspector label {
   display: grid;
   gap: var(--space-1);
@@ -62,6 +66,20 @@
 
 .fit-sample-inspector p {
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* Keep the plot steady when unavailable readings replace shorter numbers. */
+@container (max-width: 42rem) {
+  .fit-sample-inspector p {
+    min-block-size: 2lh;
+  }
+}
+
+@container (max-width: 24rem) {
+  .fit-sample-inspector p {
+    min-block-size: 3lh;
+  }
 }
 
 .fit-recorded-timeline {
@@ -78,4 +96,24 @@
     --fit-cadence: #ffb74a;
     --fit-power: #b799ff;
   }
+}
+
+.fit-recorded-timeline :is(select, button, input) {
+  scroll-margin-block: 2rem;
+}
+
+.fit-recorded-timeline .inline-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  min-height: 2rem;
+}
+
+.fit-recorded-timeline .inline-toggle input {
+  width: 1rem;
+  height: 1rem;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
 }

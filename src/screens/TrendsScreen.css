@@ -100,3 +100,113 @@
 .mileage-key strong {
   color: var(--recorded);
 }
+
+.effort-inspection,
+.effort-reading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.effort-inspection label {
+  min-width: 0;
+}
+.effort-reading {
+  margin-block: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+.effort-reading output {
+  flex: 1 1 16rem;
+  min-block-size: 2lh;
+}
+.effort-reading > div {
+  flex: 0 0 8rem;
+}
+
+.trend-grid > .chart-panel {
+  min-width: 0;
+}
+
+.trend-grid .table-alternative {
+  overflow-x: auto;
+}
+
+.analytics-sessions {
+  padding-inline-start: 1.2rem;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.analytics-sessions li + li {
+  margin-block-start: var(--space-2);
+}
+.analytics-sessions button {
+  display: block;
+  text-align: start;
+}
+
+.mix-reading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+.mix-bar {
+  display: flex;
+  height: 1.5rem;
+  margin-block: var(--space-3);
+}
+.mix-bar span {
+  flex-basis: 0;
+  cursor: pointer;
+}
+.mix-bar span[data-selected="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  z-index: 1;
+}
+.mix-type {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.mix-type span {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 2px;
+}
+.mix-type[aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.mix-activities ul {
+  list-style: none;
+  padding: 0;
+  max-height: 15rem;
+  overflow-y: auto;
+}
+.mix-activities button {
+  text-align: start;
+  min-height: var(--control-height);
+}
+
+.execution-counts dd {
+  min-block-size: var(--control-height);
+  display: flex;
+  align-items: center;
+}
+.execution-counts button {
+  font: inherit;
+  min-inline-size: var(--control-height);
+  min-block-size: var(--control-height);
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.execution-counts button[aria-expanded="true"] {
+  background: var(--accent-soft);
+  justify-content: center;
+  border-radius: var(--radius-control);
+}
