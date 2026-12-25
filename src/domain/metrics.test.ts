@@ -157,6 +157,20 @@ describe("weekly metrics", () => {
       importedAt: "2026-11-05T11:00:00Z",
       laps: [],
     };
+    const report = calculateWeeklyReport(
+      1,
+      sessions,
+      [
+        extra,
+        { ...extra, id: "second", occurredAt: "2026-11-05T16:00:00Z" },
+        { ...extra, id: "unrelated", role: "unrelated" },
+      ],
+      [],
+    );
+    expect(report.runDays).toBe(1);
+    expect(
+      report.runDaySources.get("2026-11-05")?.map((source) => source.id),
+    ).toEqual(["midweek", "second"]);
     for (const order of [sessions, [...sessions].reverse()]) {
       expect(calculateWeeklyMetrics(1, order, [extra], [])).toMatchObject({
         actualMiles: 3.75,

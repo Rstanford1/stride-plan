@@ -69,6 +69,39 @@ function weeklyFixture(missing?: "all" | "partial") {
   return { data, date };
 }
 
+test("run days group confirmed dates and open the chosen History entry", async ({
+  page,
+}) => {
+  const { data, date } = weeklyFixture();
+  await page.addInitScript(
+    (snapshot) => localStorage.setItem("stride-plan:data:v1", snapshot),
+    JSON.stringify(data),
+  );
+  await page.clock.setFixedTime(new Date(date + "T12:00:00"));
+  await page.setViewportSize({ width: 640, height: 800 });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+  const name = "Week 1 · 2 recorded run days";
+  await page.getByRole("button", { name }).press("Enter");
+  const details = page.getByRole("region", { name });
+  await expect(details.locator("time")).toHaveCount(2);
+  await expect(details.locator("time").first()).toHaveAttribute(
+    "datetime",
+    date,
+  );
+  await expect(details.getByRole("listitem")).toHaveCount(2);
+  await expect(details).not.toContainText("4.75 mi");
+  const extra = details
+    .getByRole("listitem")
+    .filter({ hasText: "Unplanned run" });
+  await expect(extra).toContainText("3.25 mi");
+  await extra.getByRole("button", { name: "View in History" }).press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(
+    page.getByRole("button", { pressed: true }).filter({ hasText: "3.25 mi" }),
+  ).toBeVisible();
+});
+
 test("weekly mileage opens each confirmed run and leaves legacy mileage unlinked", async ({
   page,
 }) => {

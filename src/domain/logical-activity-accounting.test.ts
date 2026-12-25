@@ -10,7 +10,7 @@ import {
   logicalShoeCredits,
   projectShoeMileage,
 } from "./logical-activity-accounting";
-import { calculateWeeklyMetrics } from "./metrics";
+import { calculateWeeklyMetrics, calculateWeeklyReport } from "./metrics";
 import { createInitialData } from "./seed";
 import { projectActivePlan } from "./active-plan-projection";
 import { currentPlanSessions } from "./active-plan";
@@ -125,6 +125,21 @@ it("credits linked evidence once and separate doubles twice, while revisions rep
     "2026-11-25T12:00:00Z",
   );
   expect(logicalShoeCredits(corrected.state).get("shoe")).toBe(9);
+  const template = createInitialData().sessions.find(
+    (session) => session.kind === "easy",
+  )!;
+  const sessions = ["planned-one", "planned-two"].map((id) => ({
+    ...template,
+    id,
+    week: 1,
+    scheduledDate: "2026-11-24",
+  }));
+  const report = calculateWeeklyReport(1, sessions, [], [], corrected.state);
+  expect(report.runDays).toBe(1);
+  expect(report.runDaySources.get("2026-11-24")).toEqual([
+    expect.objectContaining({ id: "run-one", confirmed: true, miles: 5 }),
+    expect.objectContaining({ id: "run-two", confirmed: true, miles: 4 }),
+  ]);
   expect(
     corrected.state.activities.find((item) => item.id === "run-one")?.confirmed
       .confirmedAt,

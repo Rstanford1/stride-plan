@@ -126,9 +126,25 @@ test("Upcoming context uses scheduled dates and excludes past sessions and rest 
   await expect(sessions.nth(1)).toContainText("Later run");
   const runs = page.getByRole("region", { name: "Weekly run details" });
   await expect(runs.getByRole("cell", { name: "7.25 mi" })).toBeVisible();
-  await expect(
-    runs.getByRole("cell", { name: "1", exact: true }),
-  ).toBeVisible();
+  const count = runs.getByRole("button", {
+    name: "Week 1 · 1 recorded run day",
+  });
+  await expect(count).toHaveText("1");
+  await count.press("Enter");
+  const details = runs.getByRole("region", {
+    name: "Week 1 · 1 recorded run day",
+  });
+  await expect(details.locator("time")).toHaveAttribute(
+    "datetime",
+    "2026-11-03",
+  );
+  await expect(details.getByRole("listitem")).toContainText(
+    "Past run · 7.25 mi · FIT recording",
+  );
+  await expect(details.getByRole("button")).toHaveCount(0);
+  await count.press("Space");
+  await expect(count).toHaveAttribute("aria-expanded", "false");
+  await expect(count).toBeFocused();
   const training = page
     .getByRole("navigation", { name: "Analytics views" })
     .getByRole("button", { name: "Training", exact: true });

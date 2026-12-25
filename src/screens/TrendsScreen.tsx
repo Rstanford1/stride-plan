@@ -1,3 +1,4 @@
+import { RunDayRow } from "../components/RunDayRow";
 import { PlanSummary } from "../components/PlanSummary";
 import { dueCoreProgress } from "../domain/schedule-week";
 import { useMemo, useState } from "react";
@@ -283,17 +284,13 @@ export function TrendsScreen({
                     </tr>
                   </thead>
                   <tbody>
-                    {weeklyMetrics.map(
-                      ({ week, runDays, recordedLongRun, future }) => (
-                        <tr key={week}>
-                          <th scope="row">{week}</th>
-                          <td>
-                            {future && !runDays ? "Not yet started" : runDays}
-                          </td>
-                          <td>{formatRecordedMiles(recordedLongRun)}</td>
-                        </tr>
-                      ),
-                    )}
+                    {weeklyMetrics.map((report) => (
+                      <RunDayRow
+                        key={report.week}
+                        report={report}
+                        openConfirmedActivity={openConfirmedActivity}
+                      />
+                    ))}
                   </tbody>
                 </table>
               </div>
