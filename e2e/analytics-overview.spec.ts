@@ -142,6 +142,21 @@ test("Upcoming context uses scheduled dates and excludes past sessions and rest 
     "Past run · 7.25 mi · FIT recording",
   );
   await expect(details.getByRole("button")).toHaveCount(0);
+  await count.press("Tab");
+  const distance = runs.getByRole("button", {
+    name: "7.25 mi · Inspect long runs for week 1",
+  });
+  await expect(distance).toBeFocused();
+  await distance.press("Enter");
+  await expect(count).toHaveAttribute("aria-expanded", "false");
+  await expect(details).toHaveCount(0);
+  await expect(
+    runs.getByRole("region", { name: "Long runs for week 1" }),
+  ).toContainText("Past run");
+  await distance.press("Shift+Tab");
+  await expect(count).toBeFocused();
+  await count.press("Enter");
+  await expect(distance).toHaveAttribute("aria-expanded", "false");
   await count.press("Space");
   await expect(count).toHaveAttribute("aria-expanded", "false");
   await expect(count).toBeFocused();
@@ -499,6 +514,30 @@ test("long-run inspection separates scheduled sessions and follows only confirme
   await dialog.getByRole("button", { name: "Confirm and save" }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole("button", { name: /^Analytics,/ }).click();
+  const overview = page.getByRole("region", { name: "Weekly run details" });
+  const longest = overview.getByRole("button", {
+    name: "8.25 mi · Inspect long runs for week " + run.week,
+    exact: true,
+  });
+  await longest.press("Enter");
+  const details = overview.getByRole("region", {
+    name: "Long runs for week " + run.week,
+    exact: true,
+  });
+  await expect(details.getByRole("listitem")).toHaveCount(2);
+  await expect(details.getByRole("listitem").first()).not.toContainText(
+    "Longest",
+  );
+  await expect(details.getByRole("listitem").last()).toContainText(
+    "8.25 mi · Longest",
+  );
+  await expect(details.getByRole("button")).toHaveCount(1);
+  await details.getByRole("button", { name: /View in History/ }).press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: /8.25 mi/, pressed: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
   await page
     .getByRole("navigation", { name: "Analytics views" })
     .getByRole("button", { name: "Training" })
@@ -747,4 +786,66 @@ test("workout details use current dates and the confirmed outcome for a moved se
   await expect(
     page.getByRole("button", { name: /5.75 mi/, pressed: true }),
   ).toBeVisible();
+});
+
+test("Overview distinguishes tied long runs, missing distances and unscheduled weeks", async ({
+  page,
+}) => {
+  const data = createInitialData();
+  const run = data.sessions.find((s) => s.kind === "long")!;
+  data.sessions = [1, 1, 1, 2, 3].map((week, i) => {
+    const date = [
+      "2026-11-02",
+      "2026-11-04",
+      "2026-11-07",
+      "2026-11-09",
+      "2026-11-16",
+    ][i];
+    return {
+      ...run,
+      id: "session-" + i,
+      title: "Session " + i,
+      scheduledDate: date,
+      originalDate: date,
+      week,
+      kind: i === 4 ? ("easy" as const) : ("long" as const),
+    };
+  });
+  data.journals = data.sessions.slice(0, 2).map((s) => ({
+    id: "entry-" + s.id,
+    date: s.scheduledDate,
+    sessionId: s.id,
+    actualDistanceMiles: 9.5,
+    updatedAt: s.scheduledDate + "T12:00:00Z",
+  }));
+  await page.addInitScript(
+    (snapshot) => localStorage.setItem("stride-plan:data:v1", snapshot),
+    JSON.stringify(data),
+  );
+  await page.setViewportSize({ width: 640, height: 800 });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+  const runs = page.getByRole("region", { name: "Weekly run details" });
+  const tied = runs.getByRole("button", {
+    name: "9.50 mi · Inspect long runs for week 1",
+  });
+  await tied.press("Enter");
+  const first = runs.getByRole("region", { name: "Long runs for week 1" });
+  await expect(first.getByText(/Tied for longest/)).toHaveCount(2);
+  await expect(first.getByRole("listitem").last()).toContainText(
+    "No distance recorded",
+  );
+  await expect(first.getByRole("button")).toHaveCount(0);
+  await tied.press("Space");
+  await expect(first).toHaveCount(0);
+  await expect(tied).toBeFocused();
+  await runs
+    .getByRole("button", {
+      name: "No distance recorded · Inspect long runs for week 2",
+    })
+    .press("Enter");
+  const second = runs.getByRole("region", { name: "Long runs for week 2" });
+  await expect(second).toContainText("Session 3");
+  await expect(second).not.toContainText("Longest");
+  await expect(runs.getByText("No long run scheduled")).toHaveCount(1);
 });
