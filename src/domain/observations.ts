@@ -1,4 +1,7 @@
-import { logicalSessionStatus } from "./logical-activity-accounting";
+import {
+  logicalActivityCredits,
+  logicalSessionStatus,
+} from "./logical-activity-accounting";
 import { calculateWeeklyMetrics } from "./metrics";
 import type { LogicalActivityState } from "./logical-activity";
 import type {
@@ -25,9 +28,33 @@ export function buildObservations(
       status: logicalSessionStatus(s.id, s.status, logical),
     }));
   const ids = new Set(weeklySessions.map((session) => session.id));
-  const weeklyJournals = journals.filter(
-    (entry) => entry.sessionId && ids.has(entry.sessionId),
-  );
+  const credits = logicalActivityCredits(logical);
+  const owned = new Set(credits.flatMap((c) => c.manualSourceIds));
+  const feedback = [
+    ...journals.filter(
+      (entry) =>
+        entry.sessionId && ids.has(entry.sessionId) && !owned.has(entry.id),
+    ),
+    ...credits.flatMap(
+      ({ logicalActivityId, plannedSessionId, assignedDate, recorded }) => {
+        if (!plannedSessionId || !ids.has(plannedSessionId)) return [];
+        const entry = recorded.manualEntry;
+        const rpe = recorded.fitReview
+          ? (recorded.fitReview.rpe ?? undefined)
+          : entry?.rpe;
+        if (!entry && rpe == null) return [];
+        return [
+          {
+            ...entry,
+            id: logicalActivityId,
+            sessionId: plannedSessionId,
+            date: assignedDate,
+            rpe,
+          },
+        ];
+      },
+    ),
+  ].sort((a, b) => a.date.localeCompare(b.date));
   const metrics = calculateWeeklyMetrics(
     week,
     sessions,
@@ -57,7 +84,7 @@ export function buildObservations(
     });
   }
 
-  const soreness = weeklyJournals.filter(
+  const soreness = feedback.filter(
     (entry) => entry.soreness && entry.soreness !== "none",
   );
   if (soreness.length >= 2) {
@@ -65,10 +92,10 @@ export function buildObservations(
       id: `recurring-soreness-${week}`,
       title: "Recurring soreness to review",
       summary:
-        "Soreness was recorded on two or more journal entries. This is a review prompt, not a diagnosis.",
+        "Soreness was recorded in two or more feedback entries. This is a review prompt, not a diagnosis.",
       evidence: [
         {
-          label: "Journal entries",
+          label: "Recorded feedback",
           recordIds: soreness.map((entry) => entry.id),
           detail: soreness
             .map(
@@ -78,13 +105,13 @@ export function buildObservations(
             .join("; "),
         },
       ],
-      missingData: weeklyJournals.some((entry) => !entry.sorenessLocation)
+      missingData: soreness.some((entry) => !entry.sorenessLocation)
         ? ["Location is missing for at least one entry."]
         : [],
     });
   }
 
-  const highEasyRpe = weeklyJournals.filter((entry) => {
+  const highEasyRpe = feedback.filter((entry) => {
     const target = weeklySessions.find(
       (session) => session.id === entry.sessionId,
     );
@@ -101,7 +128,7 @@ export function buildObservations(
       summary: "An easy or recovery session was rated 7/10 or higher.",
       evidence: [
         {
-          label: "Journal entries",
+          label: "Recorded feedback",
           recordIds: highEasyRpe.map((entry) => entry.id),
           detail: highEasyRpe
             .map((entry) => `${entry.date}: RPE ${entry.rpe}/10`)
@@ -187,7 +214,7 @@ export function buildObservations(
     }
   }
 
-  const strainEntries = weeklyJournals.filter(
+  const strainEntries = feedback.filter(
     (entry) =>
       (entry.rpe ?? 0) >= 7 ||
       entry.sleep === "limited" ||
@@ -203,7 +230,7 @@ export function buildObservations(
         "Three or more entries recorded high effort, limited sleep, or moderate/severe soreness.",
       evidence: [
         {
-          label: "Journal entries",
+          label: "Recorded feedback",
           recordIds: strainEntries.map((entry) => entry.id),
           detail: strainEntries
             .map(
@@ -213,7 +240,7 @@ export function buildObservations(
             .join("; "),
         },
       ],
-      missingData: weeklyJournals
+      missingData: strainEntries
         .filter(
           (entry) =>
             entry.rpe === undefined ||

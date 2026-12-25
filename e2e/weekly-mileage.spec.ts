@@ -23,6 +23,7 @@ function weeklyFixture(missing?: "all" | "partial") {
     const time = date + "T12:00:00Z";
     const original = {
       id: "entry-" + index,
+      rpe: 8,
       date,
       sessionId: sessionId ?? undefined,
       ...(missing === "all" || (missing === "partial" && index === 1)
@@ -258,6 +259,11 @@ for (const mode of ["all", "partial"] as const) {
       await expect(summary).not.toContainText("% mileage adherence");
       await expect(summary).toContainText("Missing run distance");
       await expect(summary).toContainText("Core complete");
+      const effort = page
+        .locator("details")
+        .filter({ hasText: "High effort on an easy run" });
+      await effort.locator("summary").press("Enter");
+      await expect(effort.getByText(/RPE 8\/10/)).toBeVisible();
     },
   );
 }
