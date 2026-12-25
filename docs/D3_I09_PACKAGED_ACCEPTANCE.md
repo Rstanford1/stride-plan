@@ -130,3 +130,16 @@ draft DDL through the same checked safety-copy and activation transaction.
 [Same-installer portable recovery pass](https://github.com/Rstanford1/stride-plan/actions/runs/50241901802/job/154959481669) ·
 [Native-date activation failure](https://github.com/Rstanford1/stride-plan/actions/runs/50243845900/job/154962594984) ·
 [Activation-only SQLite evidence](https://github.com/Rstanford1/stride-plan/actions/runs/50244103426/job/154963449286).
+
+## Independent integrity audit closure
+
+The isolated Windows installer built from `e53b40c` passed hosted and
+dedicated VirtualBox recovery acceptance. Two interrupted publications
+preserved the manifest identity and FIT bytes. A third attempt restored
+the snapshot and survived restart. The installed tests used normal restarts
+after injected failures. Physical power loss remains untested.
+
+[PR #78](https://github.com/Rstanford1/stride-plan/pull/78) merged `2078896`
+as `f959a4d` with unchanged application code. See the
+[installer hashes, VM evidence and test boundaries](ACTIVE_TASK.md#verified-audit-candidate).
+Release acceptance remains on hold.

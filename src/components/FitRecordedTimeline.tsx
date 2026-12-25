@@ -3,6 +3,7 @@ import {
   Line,
   LineChart,
   ReferenceArea,
+  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -13,6 +14,7 @@ import {
   compactFitElapsed,
   paceAverageWindowSeconds,
   recordedFitTimeline,
+  recordedLapContains,
   recordedLapWindow,
   trailingPaceAverage,
 } from "../domain/fit-recorded-timeline";
@@ -87,11 +89,8 @@ export function FitRecordedTimeline({
       : { points, offset: 0 };
   }, [points, selected, zoomOnLap]);
   const paceAverage = useMemo(
-    () =>
-      showPaceAverage
-        ? trailingPaceAverage(points, recording.pauses)
-        : undefined,
-    [points, recording.pauses, showPaceAverage],
+    () => (showPaceAverage ? trailingPaceAverage(points) : undefined),
+    [points, showPaceAverage],
   );
   const axisTime = useMemo(
     () => (elapsed: number) =>
@@ -101,29 +100,17 @@ export function FitRecordedTimeline({
     [compactPauses, recording.pauses],
   );
   const plot = useMemo(() => {
-    const pauses = recording.pauses ?? [];
-    let pauseIndex = 0;
     return chart.points.flatMap((point, index) => {
-      const previous = chart.points[index - 1]?.elapsed;
       const current = {
         ...point,
         axisElapsed: axisTime(point.elapsed),
         sampleIndex: chart.offset + index,
         averagePace: paceAverage?.[chart.offset + index] ?? null,
       };
-      if (previous === undefined) return [current];
-      while (
-        pauses[pauseIndex] &&
-        pauses[pauseIndex].endElapsedSeconds <= previous
-      ) {
-        pauseIndex += 1;
-      }
-      const pause = pauses[pauseIndex];
-      if (!pause || pause.startElapsedSeconds >= point.elapsed)
-        return [current];
+      if (index === 0 || point.pauseBefore === undefined) return [current];
       return [
         {
-          axisElapsed: axisTime(pause.startElapsedSeconds),
+          axisElapsed: axisTime(point.pauseBefore),
           pace: null,
           averagePace: null,
           heartRate: null,
@@ -136,7 +123,7 @@ export function FitRecordedTimeline({
         current,
       ];
     });
-  }, [axisTime, chart, paceAverage, recording.pauses]);
+  }, [axisTime, chart, paceAverage]);
   const visibleSampleIndex = Math.min(
     Math.max(sampleIndex - chart.offset, 0),
     chart.points.length - 1,
@@ -155,22 +142,77 @@ export function FitRecordedTimeline({
     [points],
   );
   const overlay = availableOverlays.find(({ key }) => key === overlayKey);
-  const singleOverlayPoint = useMemo(
-    () =>
-      overlay &&
-      chart.points.filter((point) => point[overlay.key] !== null).length === 1,
-    [chart.points, overlay],
-  );
+  const isolatedMarkers = useMemo(() => {
+    function markers(
+      key: "pace" | "averagePace" | (typeof recordedOverlays)[number]["key"],
+      color: string,
+      axis: number | string = 0,
+    ) {
+      return plot.flatMap((point, index) => {
+        const value = point[key];
+        if (
+          value == null ||
+          plot[index - 1]?.[key] != null ||
+          plot[index + 1]?.[key] != null
+        )
+          return [];
+        return [
+          <ReferenceDot
+            key={key + "-" + index}
+            className={"fit-isolated-" + key}
+            x={point.axisElapsed}
+            y={value}
+            yAxisId={axis}
+            r={key === "pace" ? 3 : key === "averagePace" ? 5 : 7}
+            fill={key === "pace" ? color : "none"}
+            stroke={key === "pace" ? "none" : color}
+            strokeWidth={2}
+          />,
+        ];
+      });
+    }
+    return [
+      ...markers("pace", "var(--accent)"),
+      ...(showPaceAverage ? markers("averagePace", "var(--ink)") : []),
+      ...(overlay ? markers(overlay.key, overlay.color, "overlay") : []),
+    ];
+  }, [plot, overlay, showPaceAverage]);
   const overlayValue = sample && overlay ? sample[overlay.key] : null;
 
-  function selectAt(elapsed: number) {
-    const matches = laps.filter(
-      ({ start, end }) =>
-        start !== undefined &&
-        (end === undefined
-          ? elapsed === start
-          : elapsed >= start && elapsed < end),
+  const outsideLap =
+    zoomOnLap &&
+    sample &&
+    selected?.start !== undefined &&
+    selected.end !== undefined &&
+    !recordedLapContains(selected, sample.elapsed);
+  const sampleReadout = sample
+    ? [
+        `Elapsed ${timeText(sample.elapsed)}`,
+        `Pace ${sample.pace === null ? "Not recorded" : timeText(sample.pace) + "/" + distanceUnit}`,
+        showPaceAverage &&
+          `${paceAverageWindowSeconds}-second average ${averageSample == null ? "Unavailable" : timeText(averageSample) + "/" + distanceUnit}`,
+        overlay &&
+          `${overlay.label} ${overlayValue === null ? "Not recorded" : overlayValue + " " + overlay.unit}`,
+        outsideLap && "Outside selected lap",
+        hasRoute && !sample.position && "GPS position unavailable",
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : undefined;
+
+  function chooseLap(lap: (typeof laps)[number] | undefined) {
+    setSelection(lap?.id);
+    if (!zoomOnLap || !lap) return;
+    const { start, end } = lap;
+    if (start === undefined || end === undefined) return;
+    const first = points.findIndex(({ elapsed }) =>
+      recordedLapContains(lap, elapsed),
     );
+    if (first >= 0) setSampleIndex(first);
+  }
+
+  function selectAt(elapsed: number) {
+    const matches = laps.filter((lap) => recordedLapContains(lap, elapsed));
     setSelection(matches.length === 1 ? matches[0].id : undefined);
   }
 
@@ -200,8 +242,26 @@ export function FitRecordedTimeline({
               </select>
             </label>
           )}
-          {open && zoomOnLap && laps.some(({ end }) => end !== undefined) && (
+          {open && zoomOnLap && laps.length > 0 && (
             <div className="button-row">
+              <label className="header-select">
+                Recorded lap
+                <select
+                  value={selected?.id ?? ""}
+                  onChange={(event) =>
+                    chooseLap(
+                      laps.find((lap) => lap.id === event.currentTarget.value),
+                    )
+                  }
+                >
+                  <option value="">All laps</option>
+                  {laps.map((lap) => (
+                    <option key={lap.id} value={lap.id}>
+                      Lap {lap.number} · {timeText(lap.start)}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <button
                 type="button"
                 className="button secondary"
@@ -209,6 +269,9 @@ export function FitRecordedTimeline({
               >
                 Show full recording
               </button>
+              {selected && !chart.window && (
+                <p>Lap zoom unavailable. Showing the full recording.</p>
+              )}
               {chart.window && (
                 <p>
                   Zoomed to lap {selected?.number} · {timeText(chart.window[0])}{" "}
@@ -239,7 +302,7 @@ export function FitRecordedTimeline({
                   max={chart.points.length - 1}
                   value={visibleSampleIndex}
                   disabled={chart.points.length === 1}
-                  aria-valuetext={timeText(sample.elapsed)}
+                  aria-valuetext={sampleReadout}
                   onChange={(event) =>
                     setSampleIndex(
                       chart.offset + event.currentTarget.valueAsNumber,
@@ -247,30 +310,7 @@ export function FitRecordedTimeline({
                   }
                 />
               </label>
-              <p>
-                Elapsed {timeText(sample.elapsed)} · Pace{" "}
-                {sample.pace === null
-                  ? "Not recorded"
-                  : timeText(sample.pace) + "/" + distanceUnit}
-                {showPaceAverage && (
-                  <>
-                    {" "}
-                    · {paceAverageWindowSeconds}-second average{" "}
-                    {averageSample == null
-                      ? "Unavailable"
-                      : timeText(averageSample) + "/" + distanceUnit}
-                  </>
-                )}
-                {overlay && (
-                  <>
-                    {" "}
-                    · {overlay.label}{" "}
-                    {overlayValue === null
-                      ? "Not recorded"
-                      : overlayValue + " " + overlay.unit}
-                  </>
-                )}
-              </p>
+              <p>{sampleReadout}</p>
             </div>
           )}
           {open && !!recording.pauses?.length && (
@@ -420,7 +460,7 @@ export function FitRecordedTimeline({
                         name="Pace"
                         stroke="var(--accent)"
                         strokeWidth={2}
-                        dot={singleOverlayPoint === true}
+                        dot={false}
                         connectNulls={false}
                         isAnimationActive={false}
                       />
@@ -434,7 +474,7 @@ export function FitRecordedTimeline({
                           stroke="var(--ink)"
                           strokeDasharray="5 3"
                           strokeWidth={2}
-                          dot={chart.points.length <= 2}
+                          dot={false}
                           connectNulls={false}
                           isAnimationActive={false}
                         />
@@ -445,13 +485,14 @@ export function FitRecordedTimeline({
                           dataKey={overlay.key}
                           name={overlay.label}
                           stroke={overlay.color}
-                          strokeDasharray="5 3"
+                          strokeDasharray="2 4"
                           strokeWidth={2}
-                          dot={chart.points.length <= 2}
+                          dot={false}
                           connectNulls={false}
                           isAnimationActive={false}
                         />
                       )}
+                      {isolatedMarkers}
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -468,7 +509,7 @@ export function FitRecordedTimeline({
           <FitRecordedRoute
             points={points}
             lap={selected}
-            sampleElapsed={sample?.elapsed}
+            sampleIndex={sample ? chart.offset + visibleSampleIndex : undefined}
           />
         )}
       </div>
@@ -511,7 +552,7 @@ export function FitRecordedTimeline({
                         className="text-button"
                         type="button"
                         aria-pressed={lap.id === selection}
-                        onClick={() => setSelection(lap.id)}
+                        onClick={() => chooseLap(lap)}
                       >
                         Lap {lap.number}
                       </button>

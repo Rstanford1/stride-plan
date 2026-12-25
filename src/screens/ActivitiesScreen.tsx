@@ -14,6 +14,7 @@ import {
   manualRunTypeLabels,
 } from "../domain/run-entry";
 import { FitFeedbackCorrection } from "../components/FitFeedbackCorrection";
+import { FitRecordingSummary } from "../components/FitRecordingSummary";
 import { FitRecordedTimeline } from "../components/FitRecordedTimeline";
 import { Modal } from "../components/Modal";
 import { RunEntryWorkflow } from "../components/RunEntryWorkflow";
@@ -196,12 +197,14 @@ function ActivityHistory({
   if (analysisOpen && recordings.length > 0) {
     const currentRecording =
       recordings.find(({ id }) => id === analysisRecordingId) ?? recordings[0];
-    const roles = new Map(
-      recorded.fitReview?.recordings.map(({ activityId, role }) => [
-        activityId,
-        role,
-      ]),
+    const reviews = new Map(
+      recorded.fitReview?.recordings.map((entry) => [entry.activityId, entry]),
     );
+    const review = reviews.get(currentRecording.id);
+    const file = data.fitSources.find(
+      ({ id }) => id === currentRecording.sourceId,
+    );
+    const shoe = data.shoes.find(({ id }) => id === review?.shoeId);
     return (
       <section
         className="screen activity-history"
@@ -233,7 +236,7 @@ function ActivityHistory({
               }
             >
               {recordings.map(({ id }, index) => {
-                const role = roles.get(id);
+                const role = reviews.get(id)?.role;
                 return (
                   <option key={id} value={id}>
                     Recording {index + 1}
@@ -244,6 +247,15 @@ function ActivityHistory({
             </select>
           </label>
         )}
+        <FitRecordingSummary
+          recording={currentRecording}
+          distanceUnit={data.settings.distanceUnit}
+          fileName={file?.originalFileName}
+          role={review?.role}
+          shoeName={
+            review?.shoeId ? (shoe?.name ?? "Shoe unavailable") : undefined
+          }
+        />
         <FitRecordedTimeline
           key={currentRecording.id}
           recording={currentRecording}

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { applyConfirmation } from "../src/domain/logical-activity";
 import { createInitialData } from "../src/domain/seed";
 
 test("Analytics separates known mileage from core completion and omits unscheduled weeks", async ({
@@ -135,7 +136,51 @@ test("Upcoming context uses scheduled dates and excludes past sessions and rest 
   const progression = page.getByRole("region", {
     name: "Long-run progression",
   });
+  const selector = progression.getByRole("combobox", {
+    name: "Inspect long-run week",
+  });
+  const readout = progression.getByLabel("Selected long run");
+  const volume = page.getByRole("combobox", {
+    name: "Inspect week",
+    exact: true,
+  });
+  const originalWeek = await volume.inputValue();
+  await expect(selector).toHaveValue("W1");
+  await expect(readout).toHaveText("W1 · Longest recorded long run · 7.25 mi");
+  await selector.press("End");
+  await expect(selector).toBeFocused();
+  await expect(readout).toHaveText(
+    "W2 · Longest recorded long run · No distance recorded",
+  );
+  await expect(volume).toHaveValue(originalWeek);
+  await progression
+    .getByRole("button", { name: "Reset long run" })
+    .press("Enter");
+  await expect(selector).toHaveValue("W1");
+  const axis = progression.locator(
+    ".recharts-xAxis .recharts-cartesian-axis-line",
+  );
+  await axis.scrollIntoViewIfNeeded();
+  const bounds = await axis.boundingBox();
+  if (!bounds) throw new Error("Expected a visible week axis");
+  await page.mouse.move(bounds.x + bounds.width * 0.75, bounds.y - 30);
+  await expect(selector).toHaveValue("W2");
+  await expect(readout).toContainText("No distance recorded");
+  await page.mouse.click(bounds.x + bounds.width * 0.25, bounds.y - 30);
+  await expect(selector).toHaveValue("W1");
   await progression.getByText("View as table").press("Enter");
+  const missingWeek = progression.getByRole("button", {
+    name: "W2",
+    exact: true,
+  });
+  await missingWeek.press("Enter");
+  await expect(missingWeek).toHaveAttribute("aria-pressed", "true");
+  await progression.getByText("Long runs in W2").press("Enter");
+  await expect(
+    progression.getByText("No long runs scheduled this week."),
+  ).toBeVisible();
+  await expect(selector).toHaveValue("W2");
+  await expect(readout).toContainText("No distance recorded");
   await expect(progression.getByRole("row", { name: /^W1/ })).toContainText(
     "7.25 mi",
   );
@@ -159,6 +204,7 @@ test("Workout execution counts due scheduled workouts and keeps missing outcomes
   data.sessions = records.map(([status, scheduledDate], index) => ({
     ...workout,
     id: "synthetic-workout-" + index,
+    title: "Scheduled workout " + index,
     originalDate: scheduledDate,
     scheduledDate,
     status,
@@ -198,6 +244,27 @@ test("Workout execution counts due scheduled workouts and keeps missing outcomes
       execution.getByText(label, { exact: true }).locator("+ dd"),
     ).toHaveText(count);
   }
+  const countButton = (label: string) =>
+    execution.getByRole("button", { name: new RegExp("^" + label) });
+  await countButton("Workouts scheduled").press("Enter");
+  const rows = execution.getByRole("listitem");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first()).toContainText("Scheduled workout 2");
+  await expect(execution.getByText("Scheduled workout 3")).toHaveCount(0);
+  await countButton("No recorded outcome").press("Enter");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("Scheduled workout 2");
+  await expect(rows).not.toContainText("Skipped");
+  await countButton("Skipped").click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("Scheduled workout 1");
+  await expect(countButton("Modified")).toHaveCount(0);
+  await countButton("Completed").press("Enter");
+  await expect(rows).toContainText("Scheduled workout 0");
+  await expect(rows.getByRole("button")).toHaveCount(0);
+  await countButton("Completed").press("Space");
+  await expect(countButton("Completed")).toBeFocused();
+  await expect(execution.getByRole("list")).toHaveCount(0);
 });
 
 test("future mileage stays missing until the scheduled date", async ({
@@ -283,4 +350,329 @@ test("future mileage stays missing until the scheduled date", async ({
       day === 15 ? "Not yet started" : "0 mi",
     );
   }
+});
+
+test("inspects journal effort by pointer and keyboard without inventing History links", async ({
+  page,
+}) => {
+  const data = createInitialData();
+  data.journals = [
+    {
+      id: "rating-old",
+      date: "2026-11-16",
+      rpe: 3,
+      actualDistanceMiles: 4.25,
+      averageHr: 127,
+      updatedAt: "2026-11-16T10:00:00Z",
+    },
+    {
+      id: "rating-new",
+      date: "2026-11-20",
+      rpe: 8,
+      updatedAt: "2026-11-20T10:00:00Z",
+    },
+  ];
+  await page.addInitScript((snapshot) => {
+    localStorage.setItem("stride-plan:data:v1", snapshot);
+  }, JSON.stringify(data));
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+  await page
+    .getByRole("navigation", { name: "Analytics views" })
+    .getByRole("button", { name: "Training" })
+    .press("Enter");
+  const effort = page.getByRole("region", { name: "Recorded RPE" });
+  const readout = effort.getByLabel("Selected effort");
+  const picker = effort.getByRole("combobox", { name: "Inspect effort" });
+  await expect(readout).toContainText(
+    "RPE 8/10 · No distance recorded · Average HR unavailable",
+  );
+  await picker.press("Home");
+  await expect(readout).toContainText(
+    "RPE 3/10 · 4.25 mi · Average HR 127 bpm",
+  );
+  await effort.getByRole("button", { name: "Reset effort" }).press("Enter");
+  await expect(readout).toContainText("RPE 8/10");
+  const points = effort.locator(".recharts-scatter-symbol");
+  await expect(points).toHaveCount(2);
+  await points.first().hover();
+  await expect(readout).toContainText("RPE 3/10");
+  await expect(picker).toHaveValue("journal:rating-old");
+  await points.last().click();
+  await expect(readout).toContainText("RPE 8/10");
+  await effort.getByText("View as table").press("Enter");
+  await expect(effort.getByRole("cell", { name: "Journal only" })).toHaveCount(
+    2,
+  );
+  await expect(
+    effort.getByRole("button", { name: /View in History/ }),
+  ).toHaveCount(0);
+});
+
+test("long-run inspection separates scheduled sessions and follows only confirmed History links", async ({
+  page,
+}) => {
+  const data = createInitialData();
+  const run = data.sessions.find((session) => session.kind === "long")!;
+  const earlier = data.sessions.find(
+    (session) => session.week === run.week && session.kind === "easy",
+  )!;
+  earlier.kind = "long";
+  earlier.title = "Earlier long run";
+  data.journals.push({
+    id: "legacy-long",
+    date: earlier.scheduledDate,
+    sessionId: earlier.id,
+    actualDistanceMiles: 6.75,
+    updatedAt: earlier.scheduledDate + "T12:00:00Z",
+  });
+  await page.clock.setFixedTime(new Date(run.scheduledDate + "T12:00:00"));
+  await page.setViewportSize({ width: 680, height: 768 });
+  await page.addInitScript((snapshot) => {
+    if (!localStorage.getItem("stride-plan:data:v1"))
+      localStorage.setItem("stride-plan:data:v1", snapshot);
+  }, JSON.stringify(data));
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: /^Expand / })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Log this run" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog
+    .getByRole("spinbutton", { name: /Actual distance/ })
+    .fill("8.25");
+  await dialog.getByRole("textbox", { name: /^Duration/ }).fill("1:12:30");
+  await dialog.getByRole("button", { name: "Review entry" }).click();
+  await dialog.getByRole("button", { name: "Confirm and save" }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+  await page
+    .getByRole("navigation", { name: "Analytics views" })
+    .getByRole("button", { name: "Training" })
+    .press("Enter");
+  const panel = page.getByRole("region", { name: "Long-run progression" });
+  await expect(panel.getByLabel("Selected long run")).toContainText("8.25 mi");
+  await panel
+    .getByText("Long runs in W" + run.week, { exact: true })
+    .press("Enter");
+  const sessions = panel.getByRole("listitem");
+  await expect(sessions).toHaveCount(2);
+  await expect(sessions.first()).toContainText("6.75 mi");
+  await expect(sessions.first().getByRole("button")).toHaveCount(0);
+  await expect(sessions.last().locator("time")).toHaveAttribute(
+    "datetime",
+    run.scheduledDate,
+  );
+  await expect(sessions.last()).toContainText("8.25 mi");
+  expect(
+    await panel.evaluate(
+      (node) => node.getBoundingClientRect().right <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await panel.getByRole("button", { name: /View in History/ }).press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: /8.25 mi/, pressed: true }),
+  ).toBeVisible();
+});
+
+test("run-type bar reflects activity counts and keeps missing classifications visible", async ({
+  page,
+}) => {
+  const data = createInitialData();
+  data.schemaVersion = 7;
+  const types = ["easy", "easy", "recovery", undefined] as const;
+  for (const [index, runType] of types.entries()) {
+    const date = "2026-11-" + (12 + 3 * index);
+    const time = date + "T12:00:00Z";
+    const original = {
+      id: "entry-" + index,
+      date,
+      runType,
+      actualDistanceMiles: index + 2,
+      updatedAt: time,
+    };
+    const result = applyConfirmation(
+      data.logicalActivities ?? { activities: [], commands: [] },
+      {
+        commandId: "command-" + index,
+        activityId: "activity-" + index,
+        eventId: "event-" + index,
+        expectedRevision: null,
+        assignedDate: date,
+        plannedSessionId: null,
+        duplicateDecisions: [],
+        sources: [
+          {
+            kind: "manual",
+            sourceId: original.id,
+            original,
+            occurredAt: time,
+            localDate: date,
+            timezone: null,
+          },
+        ],
+        recorded: {
+          distanceMiles: original.actualDistanceMiles,
+          durationSeconds: null,
+          averageHr: null,
+          outcome: "unplanned",
+          note: null,
+          manualEntry: original,
+          shoeAllocations: [],
+        },
+      },
+      time,
+    );
+    if (result.status !== "confirmed")
+      throw new Error("Synthetic run confirmation failed: " + result.status);
+    data.logicalActivities = result.state;
+  }
+  await page.addInitScript(
+    (snapshot) => localStorage.setItem("stride-plan:data:v1", snapshot),
+    JSON.stringify(data),
+  );
+  await page.setViewportSize({ width: 680, height: 768 });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+  await page
+    .getByRole("navigation", { name: "Analytics views" })
+    .getByRole("button", { name: "Training" })
+    .press("Enter");
+  const mix = page.getByRole("region", { name: "Run-type mix" });
+  const output = mix.getByLabel("Run-type counts");
+  await expect(output).toHaveText("3 of 4 classified");
+  const segments = mix.locator(".mix-bar span");
+  await expect(segments).toHaveCount(3);
+  const widths = await segments.evaluateAll((nodes) =>
+    nodes.map((node) => node.getBoundingClientRect().width),
+  );
+  expect(widths[1]).toBeGreaterThan(0);
+  expect(Math.abs(widths[0] - 2 * widths[1])).toBeLessThan(1);
+  expect(Math.abs(widths[2] - widths[1])).toBeLessThan(1);
+  await segments.first().hover();
+  await expect(output).toHaveText("Easy · 2 of 4 confirmed");
+  await expect(mix.getByRole("listitem")).toHaveCount(2);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await segments.last().click();
+  await expect(output).toHaveText("Unclassified · 1 of 4 confirmed");
+  await expect(mix.getByRole("listitem")).toContainText("5.00 mi");
+  await mix
+    .getByRole("button", { name: "Recovery", exact: true })
+    .press("Enter");
+  await expect(mix.getByRole("listitem")).toContainText("4.00 mi");
+  await expect(segments.nth(1)).toHaveAttribute("data-selected", "true");
+});
+
+test("workout details use current dates and the confirmed outcome for a moved session", async ({
+  page,
+}) => {
+  const data = createInitialData();
+  const workout = data.sessions.find(({ kind }) => kind === "workout")!;
+  const date = "2026-11-18";
+  const time = date + "T12:00:00Z";
+  data.sessions = [
+    {
+      ...workout,
+      id: "moved-past",
+      title: "Moved intervals",
+      status: "moved",
+      originalDate: "2026-11-21",
+      scheduledDate: date,
+    },
+    {
+      ...workout,
+      id: "moved-later",
+      title: "Future intervals",
+      status: "moved",
+      originalDate: "2026-11-15",
+      scheduledDate: "2026-11-22",
+    },
+    {
+      ...workout,
+      id: "pending",
+      title: "Pending workout",
+      status: "moved",
+      originalDate: "2026-11-16",
+      scheduledDate: "2026-11-17",
+    },
+  ];
+  const original = {
+    id: "modified-entry",
+    sessionId: "moved-past",
+    date,
+    actualDistanceMiles: 5.75,
+    updatedAt: time,
+  };
+  const result = applyConfirmation(
+    { activities: [], commands: [] },
+    {
+      commandId: "modified-workout",
+      activityId: "workout-run",
+      eventId: "workout-event",
+      expectedRevision: null,
+      assignedDate: date,
+      plannedSessionId: original.sessionId,
+      duplicateDecisions: [],
+      sources: [
+        {
+          kind: "manual",
+          sourceId: original.id,
+          original,
+          occurredAt: time,
+          localDate: date,
+          timezone: null,
+        },
+      ],
+      recorded: {
+        distanceMiles: 5.75,
+        durationSeconds: null,
+        averageHr: null,
+        outcome: "modified",
+        note: "Synthetic workout note",
+        manualEntry: original,
+        shoeAllocations: [],
+      },
+    },
+    time,
+  );
+  if (result.status !== "confirmed")
+    throw new Error("Expected confirmed modified workout");
+  data.logicalActivities = result.state;
+  data.schemaVersion = 7;
+  await page.clock.setFixedTime(new Date(date + "T12:00:00"));
+  await page.setViewportSize({ width: 680, height: 768 });
+  await page.addInitScript(
+    (snapshot) => localStorage.setItem("stride-plan:data:v1", snapshot),
+    JSON.stringify(data),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+  await page
+    .getByRole("navigation", { name: "Analytics views" })
+    .getByRole("button", { name: "Training" })
+    .press("Enter");
+  const panel = page.getByRole("region", { name: "Workout execution" });
+  await panel
+    .getByRole("button", { name: "Workouts scheduled through today · 2" })
+    .press("Enter");
+  await expect(panel.getByRole("listitem")).toHaveCount(2);
+  await expect(panel.getByText("Future intervals")).toHaveCount(0);
+  await panel
+    .getByRole("button", { name: "No recorded outcome · 1" })
+    .press("Enter");
+  await expect(panel.getByRole("listitem")).toContainText("Pending workout");
+  await panel.getByRole("button", { name: "Modified · 1" }).press("Enter");
+  const row = panel.getByRole("listitem");
+  await expect(row).toContainText("Moved intervals");
+  await expect(row.locator("time")).toHaveAttribute("datetime", date);
+  await expect(row).toContainText("originally Nov 21, 2026");
+  await row
+    .getByRole("button", { name: /View in History.*5.75 mi/ })
+    .press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: /5.75 mi/, pressed: true }),
+  ).toBeVisible();
 });
