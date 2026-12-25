@@ -142,3 +142,42 @@ it("identifies the component a separate recovery block follows", () => {
     screen.getByText("Recovery after work set 1 repetition 2: 2 min walk"),
   ).toBeInTheDocument();
 });
+
+it("resolves recovery references and retains exact seconds for sub-second ranges", () => {
+  const result = validateTrainingPlan(fixture);
+  if (!result.ok) throw Error("Invalid fixture");
+  const workout = structuredClone(
+    result.plan.weeks[0].days[0].sessions[0].workout!,
+  );
+  const block = workout.blocks.find((item) => item.role === "work")!;
+  if (block.role === "recovery") throw Error("Expected work");
+  const rest = block.sets[0].repetitions[0].recoveryAfter!;
+  if ("components" in rest) throw Error("Expected interval");
+  rest.targets = [
+    { kind: "pace-reference", referenceId: "easy" },
+    { kind: "pace", min: 319.8, max: 320.1, unit: "s/km" },
+  ];
+  render(
+    <StructuredWorkout
+      workout={workout}
+      references={[
+        {
+          id: "easy",
+          label: "Recovery jog",
+          kind: "zone",
+          zone: "easy",
+          coachText: [],
+          pace: { kind: "pace", min: 480, max: 510, unit: "s/mi" },
+        },
+      ]}
+    />,
+  );
+  expect(
+    screen.getByText(
+      "Recovery target: Recovery jog · 8:00–8:30/mi (480–510 s/mi), 319.8–320.1 s/km",
+    ),
+  ).toBeVisible();
+  expect(
+    screen.getAllByText(/Pace reference unavailable/).length,
+  ).toBeGreaterThan(0);
+});

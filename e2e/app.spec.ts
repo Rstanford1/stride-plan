@@ -1,3 +1,4 @@
+import { workoutWithPaces } from "./workout-with-paces";
 import { test, expect } from "@playwright/test";
 import { applyConfirmation } from "../src/domain/logical-activity";
 import { createInitialData } from "../src/domain/seed";
@@ -1691,4 +1692,28 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
   await expect
     .poll(async () => Number(await denseSample.inputValue()))
     .toBeGreaterThan(5400);
+});
+
+test("draft review shows direct and named pace prescriptions before activation", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Settings, Alt+6" }).click();
+  await page.getByRole("tab", { name: "Import", exact: true }).click();
+  await page
+    .getByLabel("JSON training-plan file")
+    .setInputFiles({
+      name: "synthetic-paces.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(workoutWithPaces())),
+    });
+  await page
+    .getByRole("region", { name: "Draft schedule" })
+    .getByRole("button", { name: "Synthetic workout", exact: true })
+    .press("Enter");
+  await expect(
+    page.getByText("Session target: 5:00/km (300 s/km)"),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Interval · 7:00–7:30\/mi \(420–450 s\/mi\)/).first(),
+  ).toBeVisible();
 });

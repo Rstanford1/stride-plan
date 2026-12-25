@@ -30,6 +30,7 @@ import type { TrainingPlan } from "../domain/training-plan-contract";
 import type { ProjectedSession } from "../domain/active-plan-projection";
 import {
   StructuredWorkout,
+  SessionTargets,
   StructuredWorkoutSummary,
 } from "../components/StructuredWorkout";
 
@@ -251,6 +252,10 @@ function WorkoutCard({
     );
   const planDetails = expanded ? (
     <>
+      <SessionTargets
+        items={projected?.source?.targets}
+        references={sourcePlan?.paceReferences}
+      />
       {projected?.source?.workout && (
         <StructuredWorkout
           workout={projected.source.workout}

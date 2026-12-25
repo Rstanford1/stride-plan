@@ -1,4 +1,4 @@
-import type { Quantity } from "../domain/training-plan-contract";
+import type { Quantity, Target } from "../domain/training-plan-contract";
 import type { PlanQuantity } from "../domain/types";
 
 export function formatMiles(value: number | null): string {
@@ -77,4 +77,28 @@ export function paceFrom(
   if (!durationSeconds || distanceMiles <= 0) return "—";
   const seconds = Math.round(durationSeconds / distanceMiles);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}/mi`;
+}
+
+/** Keep the supplied seconds available even when the clock display rounds. */
+export function paceTargetText(pace: Extract<Target, { kind: "pace" }>) {
+  const { min, max, unit } = pace;
+  const raw = (min === max ? min : min + "–" + max) + " " + unit;
+  function clock(value: number) {
+    const seconds = Math.round(value);
+    return (
+      Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
+    );
+  }
+  if (min < 1 || (min !== max && clock(min) === clock(max)))
+    return { raw, clockPace: null };
+  const approximate =
+    Number.isInteger(min) && Number.isInteger(max) ? "" : "≈ ";
+  return {
+    raw,
+    clockPace:
+      approximate +
+      clock(min) +
+      (min === max ? "" : "–" + clock(max)) +
+      (unit === "s/mi" ? "/mi" : "/km"),
+  };
 }
