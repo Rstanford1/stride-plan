@@ -262,3 +262,27 @@
 .run-day-details button {
   min-block-size: var(--control-height);
 }
+
+.training-paces {
+  overflow-wrap: anywhere;
+}
+.training-paces dl > div {
+  display: grid;
+  grid-template-columns: minmax(6rem, 25%) 1fr;
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+.training-paces dt {
+  font-weight: 600;
+}
+.training-paces dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.pace-reference + .pace-reference {
+  margin-top: var(--space-3);
+}
+.pace-reference summary {
+  cursor: pointer;
+  padding-block: var(--space-2);
+}

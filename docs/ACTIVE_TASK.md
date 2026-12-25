@@ -342,6 +342,18 @@ component and library needs when those features start.
 
 ### Analytics Overview
 
+Training paces on codex/pace-reference-details follows visual handoff 7.5.
+The read-only view shows the five contract zones, source units, clock paces,
+coach wording and active session dates. Explicit references on sessions,
+sets, repetitions and recoveries count once per scheduled session. Race and
+coach references stay separate. Local verification passed 525 tests, the
+production build with the existing bundle warning and 42 Chromium workflows.
+The FIT duplicate test failed once, then passed in isolation and on full rerun.
+Next inspect contextual access from structured workout targets. Benchmark
+changes, historical profiles and zone distribution remain separate work.
+Installed Windows and owner visual review are open. Trial and release stay
+on hold.
+
 Long-run details on codex/longest-run-details share one session list between
 Overview and Training. Each scheduled run shows its date and recorded mileage.
 Ties use the underlying distance. Only confirmed runs link to History.
@@ -349,8 +361,7 @@ Local checks passed 523 tests, the production build with its existing bundle
 warning and 41 Chromium workflows. Keyboard checks include alternating between
 run days and long runs, ties, missing distances and History at narrow widths.
 Installed Windows interaction and owner visual review remain open. Personal
-trial and release remain on hold. Next inspect the Training pace references
-against the approved Analytics handoff and available source data.
+trial and release remain on hold. See Training paces above.
 
 Run-day inspection on codex/run-day-inspection expands nonzero counts by
 date. It preserves session week assignment and uses current confirmed dates
