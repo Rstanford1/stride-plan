@@ -3,9 +3,10 @@ import { useMemo, useState } from "react";
 import { LongRunProgression } from "../components/LongRunProgression";
 import { useAppData } from "../data/app-context";
 import {
-  calculateWeeklyMetrics,
+  calculateWeeklyReport,
   recordedMilesForSession,
 } from "../domain/metrics";
+import { WeeklyMileageDetails } from "./WeeklyMileageDetails";
 import {
   formatDate,
   formatDuration,
@@ -21,6 +22,58 @@ import { isoDate } from "./TodayDashboard";
 import { RecordedEffort } from "../components/RecordedEffort";
 import { WorkoutExecution } from "../components/WorkoutExecution";
 import "./TrendsScreen.css";
+
+function recordedTotal(miles: number | null, incomplete: boolean) {
+  if (miles === null)
+    return incomplete ? "Distance unknown" : "Not yet started";
+  return formatMiles(miles) + (incomplete ? " (partial)" : "");
+}
+
+function weeklyActual(
+  metrics: ReturnType<typeof calculateWeeklyReport> & { future: boolean },
+) {
+  const incomplete = metrics.contributions.some((entry) => entry.incomplete);
+  const known = metrics.contributions.some((entry) => entry.miles !== null);
+  const actual =
+    !known && (metrics.future || incomplete) ? null : metrics.actualMiles;
+  return {
+    actual,
+    incomplete,
+    known,
+    actualLabel: recordedTotal(actual, incomplete),
+  };
+}
+
+function mileageComparison(
+  actual: number | null,
+  range: { min: number; max: number } | null,
+  past: boolean,
+) {
+  if (actual === null || !range || range.max === 0) return "";
+  const { min, max } = range;
+  const exact = min === max;
+  const prefix = exact
+    ? " · " + Math.round((100 * actual) / max) + "% of core · "
+    : " · ";
+  const delta = actual - Math.min(max, Math.max(min, actual));
+  if (Math.abs(delta) < 1e-9)
+    return prefix + (exact ? "On plan" : "Within core range");
+  const difference =
+    Math.abs(delta) < 0.05 ? "<0.05 mi" : formatMiles(Math.abs(delta));
+  if (delta > 0)
+    return prefix + difference + (exact ? " above plan" : " above range");
+  return (
+    prefix +
+    difference +
+    (past
+      ? exact
+        ? " below plan"
+        : " below range"
+      : exact
+        ? " remaining"
+        : " to range minimum")
+  );
+}
 
 export function TrendsScreen({
   openConfirmedActivity,
@@ -87,7 +140,7 @@ export function TrendsScreen({
           due: dueCoreProgress(weekSessions, today),
           future: (calendar?.startDate ?? dates[0]) > today,
           end: calendar?.endDate ?? dates.at(-1),
-          ...calculateWeeklyMetrics(
+          ...calculateWeeklyReport(
             week,
             planSessions,
             data.activities,
@@ -104,6 +157,7 @@ export function TrendsScreen({
   }, [data, activePlan, planSessions, today]);
   const chartData = weeklyMetrics.map((metrics) => ({
     week: `W${metrics.week}`,
+    contributions: metrics.contributions,
     state: metrics.future
       ? "Upcoming"
       : metrics.end && metrics.end < today
@@ -115,7 +169,7 @@ export function TrendsScreen({
     ),
     planned: metrics.corePlannedMiles,
     plannedRange: metrics.corePlannedRange,
-    actual: metrics.future && !metrics.actualMiles ? null : metrics.actualMiles,
+    ...weeklyActual(metrics),
     recordedLongRun: metrics.recordedLongRun,
     longRuns: metrics.longRuns,
     due: metrics.due.coreTotal
@@ -127,7 +181,7 @@ export function TrendsScreen({
         : `${metrics.coreCompleted} of ${metrics.coreTotal}`,
   }));
   const peak = chartData.reduce(
-    (max, row) => Math.max(max, row.planned ?? 0, row.actual ?? 0),
+    (max, row) => Math.max(max, row.plannedRange?.max ?? 0, row.actual ?? 0),
     1,
   );
   const height = (miles: number) => String((100 * miles) / peak) + "%";
@@ -137,6 +191,7 @@ export function TrendsScreen({
     chartData[0];
   const inspected =
     chartData.find((row) => row.week === inspectedWeek) ?? defaultWeek;
+  const partialSummary = chartData.some((row) => row.incomplete);
   const summary = weeklyMetrics.reduce(
     (total, week) => ({
       miles: total.miles + week.actualMiles,
@@ -201,7 +256,14 @@ export function TrendsScreen({
               <dl className="analytics-summary-metrics">
                 <div>
                   <dt>Known recorded mileage</dt>
-                  <dd>{formatMiles(summary.miles)}</dd>
+                  <dd>
+                    {recordedTotal(
+                      partialSummary && !chartData.some((row) => row.known)
+                        ? null
+                        : summary.miles,
+                      partialSummary,
+                    )}
+                  </dd>
                 </div>
                 <div>
                   <dt>Due core sessions completed through today</dt>
@@ -382,28 +444,13 @@ export function TrendsScreen({
               <output aria-label="Weekly mileage">
                 Core planned{" "}
                 {formatPlannedMiles(inspected.planned, inspected.plannedRange)}{" "}
-                · Actual{" "}
-                {inspected.actual === null
-                  ? "Not yet started"
-                  : formatMiles(inspected.actual)}
-                · {inspected.state} · Flexible {inspected.flexible}
-                {inspected.actual !== null &&
-                  inspected.planned !== null &&
-                  inspected.planned > 0 && (
-                    <>
-                      {" "}
-                      ·{" "}
-                      {Math.round((100 * inspected.actual) / inspected.planned)}
-                      % of core ·{" "}
-                      {formatMiles(
-                        Math.abs(inspected.planned - inspected.actual),
-                      )}{" "}
-                      {inspected.actual > inspected.planned
-                        ? "above"
-                        : inspected.state === "Past"
-                          ? "below plan"
-                          : "remaining"}
-                    </>
+                · Actual {inspected.actualLabel} · {inspected.state} · Flexible{" "}
+                {inspected.flexible}
+                {!inspected.incomplete &&
+                  mileageComparison(
+                    inspected.actual,
+                    inspected.plannedRange,
+                    inspected.state === "Past",
                   )}
               </output>
             </div>
@@ -413,6 +460,9 @@ export function TrendsScreen({
               <p className="mileage-key">
                 <strong>Blue · Actual</strong> / Line · Core planned / Gray ·
                 Upcoming plan (mi)
+                {chartData.some(
+                  (row) => row.planned === null && row.plannedRange,
+                ) && " / Dashed limits · Core range"}
               </p>
               <div
                 className="weekly-columns"
@@ -433,25 +483,34 @@ export function TrendsScreen({
                         ", core planned " +
                         formatPlannedMiles(row.planned, row.plannedRange) +
                         ", actual " +
-                        (row.actual === null
-                          ? "unavailable"
-                          : formatMiles(row.actual))
+                        row.actualLabel
                       }
                       onClick={() => setInspectedWeek(row.week)}
                     >
                       <span className="weekly-track">
-                        {row.planned !== null && row.state !== "Past" && (
+                        {row.plannedRange && row.state !== "Past" && (
                           <span
                             className={
                               row.state === "Upcoming" ? "upcoming" : "current"
                             }
-                            style={{ height: height(row.planned) }}
+                            style={{ height: height(row.plannedRange.max) }}
                           />
                         )}
                         {row.actual !== null && (
                           <span
                             className="actual"
                             style={{ height: height(row.actual) }}
+                          />
+                        )}
+                        {row.planned === null && row.plannedRange && (
+                          <span
+                            className="target-range"
+                            style={{
+                              bottom: height(row.plannedRange.min),
+                              height: height(
+                                row.plannedRange.max - row.plannedRange.min,
+                              ),
+                            }}
                           />
                         )}
                         {row.planned !== null && row.planned > 0 && (
@@ -465,13 +524,26 @@ export function TrendsScreen({
                       <span
                         className={row.state === "Past" ? "recorded-value" : ""}
                       >
-                        {label === null ? "—" : formatMiles(label)}
+                        {row.state === "Past" && row.incomplete
+                          ? row.actualLabel
+                          : label !== null
+                            ? formatMiles(label)
+                            : row.plannedRange
+                              ? formatPlannedMiles(null, row.plannedRange)
+                              : "—"}
                       </span>
                     </button>
                   );
                 })}
               </div>
             </>
+          )}
+          {inspected && (
+            <WeeklyMileageDetails
+              week={inspected.week}
+              contributions={inspected.contributions}
+              openConfirmedActivity={openConfirmedActivity}
+            />
           )}
           <details className="table-alternative">
             <summary>View as table</summary>
@@ -490,11 +562,7 @@ export function TrendsScreen({
                   <tr key={row.week}>
                     <td>{row.week}</td>
                     <td>{formatPlannedMiles(row.planned, row.plannedRange)}</td>
-                    <td>
-                      {row.actual === null
-                        ? "Not yet started"
-                        : formatMiles(row.actual)}
-                    </td>
+                    <td>{row.actualLabel}</td>
                     <td>{row.completion}</td>
                     <td>{row.due}</td>
                   </tr>

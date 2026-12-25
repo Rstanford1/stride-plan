@@ -287,7 +287,18 @@ test("future mileage stays missing until the scheduled date", async ({
     },
     {
       ...session,
+      id: "second-core",
+      title: "Core run",
+      week: 2,
+      scheduledDate: "2026-11-24",
+      originalDate: "2026-11-24",
+    },
+    {
+      ...session,
       id: "second-week",
+      title: "Revised easy run",
+      flexible: true,
+      plannedDistanceMiles: 3,
       week: 2,
       scheduledDate: "2026-11-23",
       originalDate: "2026-11-23",
@@ -311,7 +322,22 @@ test("future mileage stays missing until the scheduled date", async ({
     await expect(chart.locator(".actual")).toHaveCount(day === 15 ? 0 : 1);
     await chart.getByRole("button", { name: /W2 Upcoming/ }).click();
     await expect(picker).toHaveValue("W2");
+    const breakdown = page.getByText("W2 mileage breakdown");
+    await breakdown.press("Enter");
+    const details = page.getByRole("table", { name: "W2 mileage details" });
+    await expect(
+      details.getByRole("row", { name: /Revised easy run/ }).getByRole("cell"),
+    ).toHaveText([
+      "Revised easy run",
+      "Flexible",
+      "5.0 mi",
+      "3.0 mi",
+      "No distance recorded",
+    ]);
     await picker.press("ArrowUp");
+    await expect(
+      page.getByRole("table", { name: "W1 mileage details" }),
+    ).toBeVisible();
     await picker.press("ArrowDown");
     await expect(picker).toHaveValue("W2");
     await expect(

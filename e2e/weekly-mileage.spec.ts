@@ -1,0 +1,217 @@
+import { expect, test } from "@playwright/test";
+import { applyConfirmation } from "../src/domain/logical-activity";
+import { createInitialData } from "../src/domain/seed";
+
+function weeklyFixture(missing?: "all" | "partial") {
+  const data = createInitialData();
+  data.schemaVersion = 7;
+  const runs = data.sessions.filter((s) => s.week === 1 && s.kind !== "rest");
+  const date = runs[0].scheduledDate;
+  data.journals = missing
+    ? []
+    : [
+        {
+          id: "legacy",
+          sessionId: runs[1].id,
+          date: runs[1].scheduledDate,
+          actualDistanceMiles: 4.75,
+          updatedAt: runs[1].scheduledDate + "T12:00:00Z",
+        },
+      ];
+  for (const [index, sessionId] of [runs[0].id, null].entries()) {
+    const date = runs[index === 0 ? 0 : runs.length - 1].scheduledDate;
+    const time = date + "T12:00:00Z";
+    const original = {
+      id: "entry-" + index,
+      date,
+      sessionId: sessionId ?? undefined,
+      ...(missing === "all" || (missing === "partial" && index === 1)
+        ? { durationSeconds: 1200 }
+        : { actualDistanceMiles: index + 2.25 }),
+      updatedAt: time,
+    };
+    const result = applyConfirmation(
+      data.logicalActivities ?? { activities: [], commands: [] },
+      {
+        commandId: "command-" + index,
+        activityId: "activity-" + index,
+        eventId: "event-" + index,
+        expectedRevision: null,
+        assignedDate: date,
+        plannedSessionId: sessionId,
+        duplicateDecisions: [],
+        sources: [
+          {
+            kind: "manual",
+            sourceId: original.id,
+            original,
+            occurredAt: time,
+            localDate: date,
+            timezone: null,
+          },
+        ],
+        recorded: {
+          distanceMiles: original.actualDistanceMiles ?? null,
+          durationSeconds: original.durationSeconds ?? null,
+          averageHr: null,
+          outcome: sessionId ? "completed" : "unplanned",
+          note: null,
+          manualEntry: original,
+          shoeAllocations: [],
+        },
+      },
+      time,
+    );
+    if (result.status !== "confirmed")
+      throw new Error("Synthetic run confirmation failed: " + result.status);
+    data.logicalActivities = result.state;
+  }
+  return { data, date };
+}
+
+test("weekly mileage opens each confirmed run and leaves legacy mileage unlinked", async ({
+  page,
+}) => {
+  const { data, date } = weeklyFixture();
+  await page.addInitScript(
+    (snapshot) => localStorage.setItem("stride-plan:data:v1", snapshot),
+    JSON.stringify(data),
+  );
+
+  await page.clock.setFixedTime(new Date(date + "T12:00:00"));
+  await page.setViewportSize({ width: 640, height: 800 });
+  for (const miles of ["2.25 mi", "3.25 mi"]) {
+    await page.goto("/");
+    await page.getByRole("button", { name: /^Analytics,/ }).click();
+    await page.getByText("W1 mileage breakdown").press("Enter");
+    const table = page.getByRole("table", { name: "W1 mileage details" });
+    await expect(table.getByRole("button")).toHaveCount(2);
+    await expect(
+      table.getByRole("row").filter({ hasText: "4.75 mi" }).getByRole("button"),
+    ).toHaveCount(0);
+    await expect(table.getByText("4.75 mi")).toBeVisible();
+    await expect(
+      table.getByRole("row").filter({ hasText: "Unplanned run" }),
+    ).toContainText("3.25 mi");
+    await table
+      .getByRole("button", { name: "View in History", exact: false })
+      .filter({ hasText: miles })
+      .press("Enter");
+    await expect(page.getByRole("main")).toBeFocused();
+    await expect(
+      page.getByRole("button", { pressed: true }).filter({ hasText: miles }),
+    ).toBeVisible();
+  }
+});
+
+test("weekly targets distinguish exact matches, ranges and missing plans", async ({
+  page,
+}) => {
+  const data = createInitialData();
+  const run = data.sessions.find((s) => s.kind === "easy")!;
+  data.schemaVersion = 7;
+  data.logicalActivities = { activities: [], commands: [] };
+  const distances = [5, 3, 5, 7, 2, null];
+  data.sessions = distances.map((_, index) => {
+    const date = "2026-11-" + String(1 + index * 5).padStart(2, "0");
+    return {
+      ...run,
+      id: "run-" + index,
+      week: index + 1,
+      flexible: false,
+      scheduledDate: date,
+      originalDate: date,
+      plannedDistanceMiles: index === 0 ? 5 : null,
+      plannedDistance:
+        index === 0 || index === 4
+          ? undefined
+          : {
+              kind: "range" as const,
+              unit: "mi" as const,
+              min: 4,
+              max: index === 5 ? 10 : 6,
+            },
+    };
+  });
+  data.journals = data.sessions.flatMap((s, i) =>
+    distances[i] === null
+      ? []
+      : [
+          {
+            id: "journal-" + i,
+            sessionId: s.id,
+            date: s.scheduledDate,
+            actualDistanceMiles: distances[i]!,
+            updatedAt: s.scheduledDate + "T12:00:00Z",
+          },
+        ],
+  );
+  await page.clock.setFixedTime(new Date(2026, 10, 23, 12));
+  await page.addInitScript(
+    (snapshot) => localStorage.setItem("stride-plan:data:v1", snapshot),
+    JSON.stringify(data),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+  const chart = page.getByRole("group", { name: "Weekly mileage chart" });
+  const output = page.getByLabel("Weekly mileage", { exact: true });
+  const picker = page.getByLabel("Inspect week");
+  for (const [i, label] of [
+    "100% of core · On plan",
+    "1 mi below range",
+    "Within core range",
+    "1 mi above range",
+    "Distance not prescribed",
+    "Not yet started",
+  ].entries()) {
+    await picker.selectOption("W" + (i + 1));
+    await expect(output).toContainText(label);
+    if (i > 0) await expect(output).not.toContainText("%");
+  }
+  await expect(chart.locator(".target-range")).toHaveCount(4);
+  const future = chart.getByRole("button", { name: /W6 Upcoming/ });
+  await expect(future).toContainText("4.0–10.0 mi");
+
+  const track = await future.locator(".weekly-track").boundingBox();
+  const band = await future.locator(".target-range").boundingBox();
+  expect(band!.y).toBeCloseTo(track!.y, 0);
+  expect(band!.height / track!.height).toBeCloseTo(0.6, 2);
+});
+
+for (const mode of ["all", "partial"] as const) {
+  test(
+    "weekly mileage labels " +
+      mode +
+      " missing distances without a false shortfall",
+    async ({ page }) => {
+      const { data, date } = weeklyFixture(mode);
+      await page.addInitScript(
+        (snapshot) => localStorage.setItem("stride-plan:data:v1", snapshot),
+        JSON.stringify(data),
+      );
+      await page.clock.setFixedTime(new Date(date + "T12:00:00"));
+      await page.goto("/");
+      await page.getByRole("button", { name: /^Analytics,/ }).click();
+      const label = mode === "all" ? "Distance unknown" : "2.3 mi (partial)";
+      const output = page.getByLabel("Weekly mileage", { exact: true });
+      await expect(output).toContainText(label);
+      await expect(output).not.toContainText("% of core");
+      await expect(
+        page.getByRole("region", { name: "Plan summary" }),
+      ).toContainText(label);
+      const week = page.getByRole("button", { name: /W1 In progress/ });
+      await expect(week).toHaveAccessibleName(
+        new RegExp(mode === "all" ? "Distance unknown" : "partial"),
+      );
+      await expect(week.locator(".actual")).toHaveCount(mode === "all" ? 0 : 1);
+      await page.getByText("View as table").first().click();
+      await expect(
+        page
+          .getByRole("row", { name: /^W1 / })
+          .first()
+          .getByRole("cell")
+          .nth(2),
+      ).toHaveText(label);
+    },
+  );
+}
