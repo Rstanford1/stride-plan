@@ -342,14 +342,23 @@ component and library needs when those features start.
 
 ### Analytics Overview
 
+Long-run details on codex/longest-run-details share one session list between
+Overview and Training. Each scheduled run shows its date and recorded mileage.
+Ties use the underlying distance. Only confirmed runs link to History.
+Local checks passed 523 tests, the production build with its existing bundle
+warning and 41 Chromium workflows. Keyboard checks include alternating between
+run days and long runs, ties, missing distances and History at narrow widths.
+Installed Windows interaction and owner visual review remain open. Personal
+trial and release remain on hold. Next inspect the Training pace references
+against the approved Analytics handoff and available source data.
+
 Run-day inspection on codex/run-day-inspection expands nonzero counts by
 date. It preserves session week assignment and uses current confirmed dates
 or the recording date of unowned FIT activities. Multiple runs on one date
 count once. Only confirmed entries link to History. Local checks covered
 523 tests, the production build and 40 Chromium workflows including keyboard
 navigation at 640px. Installed Windows interaction and owner visual review
-remain open. Trial and release stay on hold. Next check access to the
-longest recorded long run from Overview.
+remain open. Trial and release stay on hold. Long-run details are covered above.
 
 Core completion on codex/core-completion-details follows visual handoff
 section 7.5. Select a count in Plan summary to inspect core sessions through

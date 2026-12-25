@@ -1,18 +1,26 @@
+import { LongRunSessions, type LongRunSession } from "./LongRunSessions";
+import type { LogicalActivityCredit } from "../domain/logical-activity-accounting";
 import { useState } from "react";
 import type { calculateWeeklyReport } from "../domain/metrics";
 import { formatDate, formatRecordedMiles } from "../utils/format";
 
 export function RunDayRow({
   report,
+  confirmed,
   openConfirmedActivity,
 }: {
   report: Pick<
     ReturnType<typeof calculateWeeklyReport>,
     "week" | "runDaySources"
-  > & { recordedLongRun: number | null; future: boolean };
+  > & {
+    longRuns: LongRunSession[];
+    recordedLongRun: number | null;
+    future: boolean;
+  };
+  confirmed: LogicalActivityCredit[];
   openConfirmedActivity?: (id: string) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [panel, setPanel] = useState<"days" | "long">();
   const { week, runDaySources, recordedLongRun, future } = report;
   const count = runDaySources.size;
   const name =
@@ -31,8 +39,8 @@ export function RunDayRow({
               className="text-button run-day-count"
               type="button"
               aria-label={name}
-              aria-expanded={expanded}
-              onClick={() => setExpanded(!expanded)}
+              aria-expanded={panel === "days"}
+              onClick={() => setPanel(panel === "days" ? undefined : "days")}
             >
               {count}
             </button>
@@ -42,9 +50,44 @@ export function RunDayRow({
             0
           )}
         </td>
-        <td>{formatRecordedMiles(recordedLongRun)}</td>
+        <td>
+          {report.longRuns.length ? (
+            <button
+              type="button"
+              className="text-button run-day-count"
+              aria-expanded={panel === "long"}
+              aria-label={
+                formatRecordedMiles(recordedLongRun) +
+                " · Inspect long runs for week " +
+                week
+              }
+              onClick={() => setPanel(panel === "long" ? undefined : "long")}
+            >
+              {formatRecordedMiles(recordedLongRun)}
+            </button>
+          ) : (
+            "No long run scheduled"
+          )}
+        </td>
       </tr>
-      {expanded && count > 0 && (
+      {panel === "long" && report.longRuns.length > 0 && (
+        <tr>
+          <td colSpan={3}>
+            <section
+              className="run-day-details"
+              aria-label={"Long runs for week " + week}
+            >
+              <LongRunSessions
+                longRuns={report.longRuns}
+                recordedLongRun={recordedLongRun}
+                confirmed={confirmed}
+                openConfirmedActivity={openConfirmedActivity}
+              />
+            </section>
+          </td>
+        </tr>
+      )}
+      {panel === "days" && count > 0 && (
         <tr>
           <td colSpan={3}>
             <section className="run-day-details" aria-label={name}>

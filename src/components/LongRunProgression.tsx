@@ -1,4 +1,4 @@
-import { SessionHistoryLinks } from "./SessionHistoryLinks";
+import { LongRunSessions, type LongRunSession } from "./LongRunSessions";
 import { useState } from "react";
 import {
   Bar,
@@ -11,17 +11,12 @@ import {
   YAxis,
 } from "recharts";
 import type { LogicalActivityCredit } from "../domain/logical-activity-accounting";
-import { formatDate, formatRecordedMiles } from "../utils/format";
+import { formatRecordedMiles } from "../utils/format";
 
 interface LongRunWeek {
   week: string;
   recordedLongRun: number | null;
-  longRuns: {
-    id: string;
-    title: string;
-    scheduledDate: string;
-    miles: number | null;
-  }[];
+  longRuns: LongRunSession[];
 }
 
 export function LongRunProgression({
@@ -107,22 +102,12 @@ export function LongRunProgression({
             {!inspected.longRuns.length ? (
               <p>No long runs scheduled this week.</p>
             ) : (
-              <ul className="analytics-sessions">
-                {inspected.longRuns.map((run) => (
-                  <li key={run.id}>
-                    <strong>{run.title}</strong> · Scheduled{" "}
-                    <time dateTime={run.scheduledDate}>
-                      {formatDate(run.scheduledDate, { year: "numeric" })}
-                    </time>{" "}
-                    · {formatRecordedMiles(run.miles)}
-                    <SessionHistoryLinks
-                      sessionId={run.id}
-                      confirmed={confirmed}
-                      openConfirmedActivity={openConfirmedActivity}
-                    />
-                  </li>
-                ))}
-              </ul>
+              <LongRunSessions
+                longRuns={inspected.longRuns}
+                recordedLongRun={inspected.recordedLongRun}
+                confirmed={confirmed}
+                openConfirmedActivity={openConfirmedActivity}
+              />
             )}
           </details>
           <details className="table-alternative">

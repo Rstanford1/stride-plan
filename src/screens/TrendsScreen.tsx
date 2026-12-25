@@ -288,6 +288,7 @@ export function TrendsScreen({
                       <RunDayRow
                         key={report.week}
                         report={report}
+                        confirmed={confirmed}
                         openConfirmedActivity={openConfirmedActivity}
                       />
                     ))}
