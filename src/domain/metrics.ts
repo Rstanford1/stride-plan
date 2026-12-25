@@ -205,9 +205,6 @@ export function calculateWeeklyReport(
   const coreCompleted = core.filter((session) =>
     countsAsFullyCompleted(outcome(session)),
   ).length;
-  const longSessions = weeklySessions.filter(
-    (session) => session.kind === "long",
-  );
   const unplannedCredits =
     !weekStart || !weekEnd
       ? []
@@ -279,6 +276,8 @@ export function calculateWeeklyReport(
       record(source.date, source.id, true, session?.id, source.miles);
   }
   const metrics: WeeklyMetrics = {
+    hasRecordedDistance: contributions.some((entry) => entry.miles !== null),
+    hasMissingDistance: contributions.some((entry) => entry.incomplete),
     week,
     corePlannedMiles: knownPlannedMiles(core),
     flexiblePlannedMiles: knownPlannedMiles(flexible),
@@ -288,12 +287,9 @@ export function calculateWeeklyReport(
     coreCompleted,
     coreTotal: core.length,
     coreCompletionRate: core.length ? coreCompleted / core.length : null,
-    longRunMiles: longSessions.reduce(
-      (max, session) =>
-        Math.max(
-          max,
-          actualMilesForSession(session.id, activities, journals, logical),
-        ),
+    longRunMiles: entries.reduce(
+      (max, entry) =>
+        entry.session.kind === "long" ? Math.max(max, entry.miles ?? 0) : max,
       0,
     ),
     runDays: runDaySources.size,
@@ -303,7 +299,9 @@ export function calculateWeeklyReport(
 }
 
 export function mileageAdherence(metrics: WeeklyMetrics): number | null {
-  return metrics.corePlannedMiles === null || metrics.corePlannedMiles === 0
+  return metrics.hasMissingDistance ||
+    metrics.corePlannedMiles === null ||
+    metrics.corePlannedMiles === 0
     ? null
     : metrics.actualMiles / metrics.corePlannedMiles;
 }

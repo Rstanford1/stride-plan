@@ -35,8 +35,8 @@ function recordedTotal(miles: number | null, incomplete: boolean) {
 function weeklyActual(
   metrics: ReturnType<typeof calculateWeeklyReport> & { future: boolean },
 ) {
-  const incomplete = metrics.contributions.some((entry) => entry.incomplete);
-  const known = metrics.contributions.some((entry) => entry.miles !== null);
+  const { hasMissingDistance: incomplete, hasRecordedDistance: known } =
+    metrics;
   const actual =
     !known && (metrics.future || incomplete) ? null : metrics.actualMiles;
   return {

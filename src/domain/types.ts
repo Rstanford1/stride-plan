@@ -278,6 +278,8 @@ export interface WeeklyMetrics {
   corePlannedRange: { min: number; max: number } | null;
   flexiblePlannedRange: { min: number; max: number } | null;
   actualMiles: number;
+  hasRecordedDistance: boolean;
+  hasMissingDistance: boolean;
   coreCompleted: number;
   coreTotal: number;
   coreCompletionRate: number | null;

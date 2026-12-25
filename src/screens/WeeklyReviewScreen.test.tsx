@@ -63,6 +63,13 @@ it("compares each completed-week long run with its own recorded distance", () =>
       updatedAt: "2026-11-08T12:00:00Z",
     },
   ];
+  data.journals.push({
+    id: "timed-entry",
+    sessionId: "timed",
+    date: base.scheduledDate,
+    durationSeconds: 2400,
+    updatedAt: "2026-11-08T12:00:00Z",
+  });
   state.data = data;
   const weekSummary = summarizeScheduleWeek(
     { start: "2026-11-02", end: "2026-11-08" },
@@ -79,6 +86,11 @@ it("compares each completed-week long run with its own recorded distance", () =>
     />,
   );
 
+  const summary = within(screen.getByRole("region", { name: "Week summary" }));
+  expect(summary.getByText("9 mi (partial)")).toBeVisible();
+  expect(summary.getByText("Missing long-run distance")).toBeVisible();
+  expect(summary.getByText("9.00 mi")).toBeVisible();
+  expect(summary.queryByText(/% mileage adherence/)).toBeNull();
   const results = within(screen.getByRole("table"));
   expect(
     results.getByRole("columnheader", { name: "Recorded distance" }),

@@ -8,6 +8,38 @@ import {
 import { createInitialData } from "./seed";
 
 describe("weekly metrics", () => {
+  it("withholds adherence for incomplete distances but accepts a measured zero", () => {
+    const { sessions } = createInitialData();
+    const core = sessions.filter(
+      (session) =>
+        session.week === 1 && session.kind !== "rest" && !session.flexible,
+    );
+    const entries = core.slice(0, 2).map((session, i) => ({
+      id: "run-" + i,
+      sessionId: session.id,
+      date: session.scheduledDate,
+      durationSeconds: 1800,
+      updatedAt: session.scheduledDate + "T12:00:00Z",
+    }));
+    const missing = calculateWeeklyMetrics(1, sessions, [], entries);
+    expect(mileageAdherence(missing)).toBeNull();
+    const partial = calculateWeeklyMetrics(
+      1,
+      sessions,
+      [],
+      [{ ...entries[0], actualDistanceMiles: 3 }, entries[1]],
+    );
+    expect(partial.actualMiles).toBe(3);
+    expect(mileageAdherence(partial)).toBeNull();
+    const zero = calculateWeeklyMetrics(
+      1,
+      sessions,
+      [],
+      [{ ...entries[0], actualDistanceMiles: 0 }],
+    );
+    expect(mileageAdherence(zero)).toBe(0);
+  });
+
   it("distinguishes duration-only journal mileage from a note or a measured zero", () => {
     const session = createInitialData().sessions.find(
       (s) => s.kind === "easy",
