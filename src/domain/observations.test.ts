@@ -1,3 +1,4 @@
+import { comparableRuns } from "./comparable-runs";
 import { applyConfirmation } from "./logical-activity";
 import { describe, expect, it } from "vitest";
 import { buildObservations } from "./observations";
@@ -111,6 +112,102 @@ describe("explainable observations", () => {
     recorded.manualEntry = original;
     recorded.fitReview.rpe = null;
     expect(evidence("high-easy-rpe-2")?.recordIds).toEqual(["other"]);
+  });
+  it("compares the selected week's latest easy run only to earlier usable runs", () => {
+    const data = createInitialData();
+    const easy = (week: number) =>
+      data.sessions.filter((s) => s.week === week && s.kind === "easy");
+    const runs = [...easy(1).slice(0, 2), easy(2)[0], easy(3)[0]].map(
+      (s, i) => ({
+        id: "run" + i,
+        plannedSessionId: s.id,
+        occurredAt: s.scheduledDate + "T08:00:00Z",
+        distanceMiles: 4,
+        durationSeconds: i === 2 ? 2100 : 2000,
+        averageHr: i === 2 ? 145 : 140,
+        role: "primary-easy" as const,
+        isPrimary: true,
+        sourceHash: "hash" + i,
+        fileName: i + ".fit",
+        importedAt: s.scheduledDate + "T09:00:00Z",
+        laps: [],
+      }),
+    );
+    const observations = (week: number, activities = runs) =>
+      buildObservations(week, data.sessions, activities, []).find((o) =>
+        o.id.startsWith("hr-pace-mismatch"),
+      );
+    expect(observations(1, runs.slice(0, 3))).toBeUndefined();
+    expect(observations(2)?.evidence[0].recordIds).toEqual([
+      "run0",
+      "run1",
+      "run2",
+    ]);
+    expect(observations(3, runs.slice(0, 3))).toBeUndefined();
+    expect(
+      observations(2, [...runs, { ...runs[2], id: "tie" }]),
+    ).toBeUndefined();
+    runs[2].distanceMiles = 0;
+    expect(observations(2, runs.slice(0, 3))).toBeUndefined();
+  });
+  it("counts a linked recording once and retains separately confirmed journals", () => {
+    const session = createInitialData().sessions.find(
+      (s) => s.kind === "easy",
+    )!;
+    const date = session.scheduledDate;
+    const entry = {
+      sessionId: session.id,
+      id: "separate",
+      date,
+      actualDistanceMiles: 5,
+      durationSeconds: 2200,
+      averageHr: 140,
+      updatedAt: date + "T12:00:00Z",
+    };
+    const result = comparableRuns(
+      [session],
+      [
+        {
+          id: "file",
+          fileName: "run.fit",
+          sourceHash: "hash",
+          occurredAt: entry.updatedAt,
+          importedAt: entry.updatedAt,
+          distanceMiles: 5,
+          durationSeconds: 2200,
+          averageHr: 140,
+          role: "primary-easy",
+          isPrimary: true,
+          plannedSessionId: session.id,
+          laps: [],
+        },
+      ],
+      [entry, { ...entry, id: "owned" }],
+      [
+        {
+          logicalActivityId: "confirmed",
+          plannedSessionId: session.id,
+          assignedDate: date,
+          recorded: {
+            distanceMiles: 5,
+            durationSeconds: 2300,
+            averageHr: 141,
+            note: null,
+            outcome: "completed",
+            shoeAllocations: [],
+          },
+          fitActivityIds: ["file"],
+          manualSourceIds: ["owned"],
+          legacyDuplicateDecisions: [
+            { candidateId: "journal:separate", decision: "keep-both" },
+          ],
+        },
+      ],
+    );
+    expect(result.runs.map((r) => [r.id, r.pace])).toEqual([
+      ["confirmed", 460],
+      ["separate", 440],
+    ]);
   });
   it("shows triggering records and missing-data explanations", () => {
     const data = createInitialData();

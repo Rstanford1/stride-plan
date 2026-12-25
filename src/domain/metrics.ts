@@ -7,6 +7,7 @@ import type {
 } from "./types";
 import type { LogicalActivityState } from "./logical-activity";
 import {
+  keptJournalIds,
   logicalActivityCredits,
   logicalSessionStatus,
 } from "./logical-activity-accounting";
@@ -74,17 +75,7 @@ function sessionMileage(
   const ownedJournals = new Set(
     credits.flatMap((credit) => credit.manualSourceIds),
   );
-  const keptJournals = new Set(
-    credits.flatMap((credit) =>
-      credit.legacyDuplicateDecisions
-        .filter(
-          (decision) =>
-            decision.decision === "keep-both" &&
-            decision.candidateId.startsWith("journal:"),
-        )
-        .map((decision) => decision.candidateId.slice("journal:".length)),
-    ),
-  );
+  const keptJournals = keptJournalIds(credits);
   const attached = activities.filter(
     (activity) =>
       activity.plannedSessionId === sessionId && activity.role !== "unrelated",

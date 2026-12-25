@@ -1,8 +1,16 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
 import { createInitialData } from "../domain/seed";
 import workoutPlan from "../domain/__fixtures__/training-plan/valid-workout.json";
 import { TrendsScreen } from "./TrendsScreen";
+
+afterEach(cleanup);
 
 vi.mock("../data/app-context", () => ({ useAppData: () => app }));
 vi.mock("recharts", async (importOriginal) => ({
@@ -44,4 +52,11 @@ it("shows active-plan pace references with their supplied ranges and wording", (
   expect(paces.getByText(/420–450 s\/mi/)).toBeVisible();
   expect(paces.getByText("Synthetic coach wording.")).toBeVisible();
   expect(paces.getByText("No pace range supplied")).toBeVisible();
+});
+
+it("keeps an empty Performance view separate from mileage", () => {
+  render(<TrendsScreen />);
+  fireEvent.click(screen.getByRole("button", { name: "Performance" }));
+  expect(screen.getByText("No comparable easy runs yet.")).toBeVisible();
+  expect(screen.queryByText("Volume over time")).toBeNull();
 });

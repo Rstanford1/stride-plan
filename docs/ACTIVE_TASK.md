@@ -383,8 +383,16 @@ Weekly Review on codex/weekly-feedback now uses current confirmed effort,
 sleep and soreness alongside independent journals. The regression reproduced
 a stale 9/10 after correction to 3/10. Verification passed 530 tests, the
 build with its existing bundle warning and 46 Chromium workflows including
-keyboard access to the effort evidence. Next check whether later activities
-can trigger a comparable-run observation in an earlier week.
+keyboard access to the effort evidence.
+
+Performance on codex/comparable-runs follows handoff 7.5. The easy-run
+scatter, keyboard inspector, table and confirmed History links share
+eligibility with Weekly Review. Week 2 previously triggered Week 1 warnings.
+Review now requires a latest run in the selected week and skips ambiguous
+same-day ordering. Local verification passed 533 tests and the build with
+its existing bundle warning. All 47 Chromium workflows passed, including
+640 px inspection. FIT invalidation timed out once and passed alone and in
+the full rerun. Next inspect workout repetition evidence for Performance.
 Owner visual and installed Windows acceptance remain open.
 Personal trial and release remain on hold.
 

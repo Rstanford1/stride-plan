@@ -186,3 +186,17 @@ export function projectShoeMileage(data: AppData): {
   }
   return { totals, unresolved, remainingBaseline, contributions };
 }
+
+export function keptJournalIds(credits: LogicalActivityCredit[]) {
+  return new Set(
+    credits.flatMap((credit) =>
+      credit.legacyDuplicateDecisions
+        .filter(
+          (decision) =>
+            decision.decision === "keep-both" &&
+            decision.candidateId.startsWith("journal:"),
+        )
+        .map((decision) => decision.candidateId.slice("journal:".length)),
+    ),
+  );
+}

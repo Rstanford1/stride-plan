@@ -1,3 +1,4 @@
+import { ComparableRuns } from "../components/ComparableRuns";
 import { TrainingPaces } from "../components/TrainingPaces";
 import { RunDayRow } from "../components/RunDayRow";
 import { PlanSummary } from "../components/PlanSummary";
@@ -84,7 +85,9 @@ export function TrendsScreen({
   openConfirmedActivity?: (id: string) => void;
 }) {
   const { data, activePlan } = useAppData();
-  const [view, setView] = useState<"overview" | "training">("overview");
+  const [view, setView] = useState<"overview" | "training" | "performance">(
+    "overview",
+  );
   const today = isoDate(useLocalDate());
   const planSessions = useMemo(
     () =>
@@ -216,30 +219,53 @@ export function TrendsScreen({
         title: titles.get(activity.plannedSessionId ?? "") ?? "Recorded run",
       }));
   }, [confirmed, data.sessions]);
+  const header = (
+    <header className="training-nav page-header">
+      <div>
+        <p className="eyebrow">Only useful signals</p>
+        <h1>Analytics</h1>
+      </div>
+      <nav aria-label="Analytics views">
+        <button
+          className={view === "overview" ? "active" : ""}
+          aria-current={view === "overview" ? "page" : undefined}
+          onClick={() => setView("overview")}
+        >
+          Overview
+        </button>
+        <button
+          className={view === "training" ? "active" : ""}
+          aria-current={view === "training" ? "page" : undefined}
+          onClick={() => setView("training")}
+        >
+          Training
+        </button>
+        <button
+          className={view === "performance" ? "active" : ""}
+          aria-current={view === "performance" ? "page" : undefined}
+          onClick={() => setView("performance")}
+        >
+          Performance
+        </button>
+      </nav>
+    </header>
+  );
+  if (view === "performance")
+    return (
+      <div className="screen">
+        {header}
+        <ComparableRuns
+          sessions={planSessions}
+          activities={data.activities}
+          journals={data.journals}
+          credits={confirmed}
+          open={openConfirmedActivity}
+        />
+      </div>
+    );
   return (
     <div className="screen">
-      <header className="training-nav page-header">
-        <div>
-          <p className="eyebrow">Only useful signals</p>
-          <h1>Analytics</h1>
-        </div>
-        <nav aria-label="Analytics views">
-          <button
-            className={view === "overview" ? "active" : ""}
-            aria-current={view === "overview" ? "page" : undefined}
-            onClick={() => setView("overview")}
-          >
-            Overview
-          </button>
-          <button
-            className={view === "training" ? "active" : ""}
-            aria-current={view === "training" ? "page" : undefined}
-            onClick={() => setView("training")}
-          >
-            Training
-          </button>
-        </nav>
-      </header>
+      {header}
       {view === "overview" && (
         <>
           <section

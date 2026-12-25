@@ -2,10 +2,11 @@ import { expect, test } from "@playwright/test";
 import { applyConfirmation } from "../src/domain/logical-activity";
 import { createInitialData } from "../src/domain/seed";
 
-function weeklyFixture(missing?: "all" | "partial") {
+function weeklyFixture(missing?: "all" | "partial", efficiency = false) {
   const data = createInitialData();
   data.schemaVersion = 7;
   const runs = data.sessions.filter((s) => s.week === 1 && s.kind !== "rest");
+  if (efficiency) runs[0].kind = "easy";
   const date = runs[0].scheduledDate;
   data.journals = missing
     ? []
@@ -24,6 +25,7 @@ function weeklyFixture(missing?: "all" | "partial") {
     const original = {
       id: "entry-" + index,
       rpe: 8,
+      ...(efficiency ? { durationSeconds: 1080, averageHr: 140 } : {}),
       date,
       sessionId: sessionId ?? undefined,
       ...(missing === "all" || (missing === "partial" && index === 1)
@@ -54,7 +56,7 @@ function weeklyFixture(missing?: "all" | "partial") {
         recorded: {
           distanceMiles: original.actualDistanceMiles ?? null,
           durationSeconds: original.durationSeconds ?? null,
-          averageHr: null,
+          averageHr: efficiency ? 140 : null,
           outcome: sessionId ? "completed" : "unplanned",
           note: null,
           manualEntry: original,
@@ -267,3 +269,52 @@ for (const mode of ["all", "partial"] as const) {
     },
   );
 }
+
+test("Performance inspects comparable runs and opens the confirmed source", async ({
+  page,
+}) => {
+  const { data, date } = weeklyFixture(undefined, true);
+  const next = data.sessions.find((s) => s.week === 2 && s.kind === "easy")!;
+  data.journals.push({
+    id: "second",
+    sessionId: next.id,
+    date: next.scheduledDate,
+    actualDistanceMiles: 5,
+    durationSeconds: 2550,
+    averageHr: 148,
+    updatedAt: next.scheduledDate + "T12:00:00Z",
+  });
+  await page.addInitScript(
+    (snapshot) => localStorage.setItem("stride-plan:data:v1", snapshot),
+    JSON.stringify(data),
+  );
+  await page.setViewportSize({ width: 640, height: 800 });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+  await page
+    .getByRole("button", { name: "Performance", exact: true })
+    .press("Enter");
+  const panel = page.getByRole("region", { name: "Comparable-run efficiency" });
+  await expect(panel).toContainText("2 eligible · 1 missing");
+  const output = panel.getByLabel("Selected easy run");
+  await expect(output).toContainText("8:30/mi · 148 bpm");
+  await expect(panel.locator(".recharts-scatter-symbol")).toHaveCount(2);
+  const picker = panel.getByRole("combobox", { name: "Inspect easy run" });
+  await picker.press("Home");
+  await expect(output).toContainText(date);
+  await expect(output).toContainText("8:00/mi · 140 bpm");
+  await panel.getByText("View as table").press("Enter");
+  await expect(panel.getByRole("row")).toHaveCount(3);
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    )
+    .toBe(true);
+  await panel
+    .getByRole("button", { name: "View in History" })
+    .first()
+    .press("Enter");
+  await expect(
+    page.getByRole("button", { pressed: true }).filter({ hasText: "2.25 mi" }),
+  ).toBeVisible();
+});
