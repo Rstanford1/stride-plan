@@ -226,3 +226,18 @@
   justify-content: center;
   border-radius: var(--radius-control);
 }
+
+.core-details ul {
+  margin-block: var(--space-2);
+  list-style: none;
+  padding: 0;
+  overflow-y: auto;
+  max-block-size: 20rem;
+}
+.core-details li {
+  padding-block: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.core-details li + li {
+  border-block-start: 1px solid var(--line);
+}

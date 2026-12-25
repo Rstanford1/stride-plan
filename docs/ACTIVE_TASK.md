@@ -342,6 +342,16 @@ component and library needs when those features start.
 
 ### Analytics Overview
 
+Core completion on codex/core-completion-details follows visual handoff
+section 7.5. Select a count in Plan summary to inspect core sessions through
+today or across the plan. Outcome filters use the active schedule and current
+confirmed records. Local checks passed 523 tests, the production build with
+the existing bundle warning and 39 Chromium workflows. Keyboard checks cover
+empty filters, changes of scope, focus and confirmed History navigation at
+640px. Installed Windows interaction and owner visual review remain open.
+Personal trial and release remain on hold. Next inspect the source dates
+behind recorded run days without changing week attribution.
+
 Resume weekly mileage in weekly-mileage-details on codex/weekly-mileage-details.
 At 03697d3 the inspected week shows original and current prescriptions, core
 and flexible runs, recorded distances and unplanned runs. Confirmed sources
