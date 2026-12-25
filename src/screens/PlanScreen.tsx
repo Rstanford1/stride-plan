@@ -1,3 +1,7 @@
+import {
+  SessionTargets,
+  StructuredWorkout,
+} from "../components/StructuredWorkout";
 import { ClipboardCheck, History, MoveRight, Pencil, Plus } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { useAppData } from "../data/app-context";
@@ -219,6 +223,9 @@ export function PlanScreen({
                 ) : (
                   daySessions.map((session, index) => {
                     const projected = projectedSessions.get(session.id);
+                    const source = projected?.source;
+                    const references =
+                      activeProjection?.sourcePlan?.paceReferences;
                     const original = prescription(
                       session.originalDistanceMiles,
                       session.originalDistance,
@@ -230,7 +237,7 @@ export function PlanScreen({
                       session.plannedDuration,
                     );
                     const originalInstructions =
-                      projected?.source?.coachText.join("\n") ??
+                      source?.coachText.join("\n") ??
                       session.revisions.find(
                         (revision) => revision.field === "instructions",
                       )?.from;
@@ -277,9 +284,15 @@ export function PlanScreen({
                           )}
                           {(session.guidance ||
                             session.instructions ||
-                            originalInstructions) && (
+                            originalInstructions ||
+                            source?.workout ||
+                            !!source?.targets?.length) && (
                             <details>
                               <summary>Instructions</summary>
+                              <SessionTargets
+                                items={source?.targets}
+                                references={references}
+                              />
                               {session.guidance && <p>{session.guidance}</p>}
                               {typeof originalInstructions === "string" &&
                                 originalInstructions !== session.instructions &&
@@ -291,6 +304,12 @@ export function PlanScreen({
                                 )}
                               {session.instructions && (
                                 <p>{session.instructions}</p>
+                              )}
+                              {source?.workout && (
+                                <StructuredWorkout
+                                  workout={source.workout}
+                                  references={references}
+                                />
                               )}
                             </details>
                           )}
