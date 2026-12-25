@@ -356,8 +356,16 @@ is absent. A moved target-only session reproduced the missing control before
 the fix. Local verification passed 527 tests, the production build with its
 existing bundle warning and 45 Chromium workflows. Keyboard checks at 680px
 and 1366px cover linked sessions, overrides and recovery details. Installed
-Windows and owner visual review remain open. Next check pace context in
-Weekly Review. Personal trial and release remain on hold.
+Windows and owner visual review remain open. Weekly Review follows below. Personal trial and release remain on hold.
+
+Weekly Review on codex/weekly-review-prescriptions shares Instructions and
+planned distance and duration formatting with Schedule. A 40-minute session
+had no visible duration before this fix. Local verification passed 527 tests,
+the production build with the existing bundle warning and 46 Chromium
+workflows. At 680px the same active workout was inspected before, during and
+after its week. Installed Windows interaction and owner visual review remain
+open. Next check incomplete mileage and adherence in completed weeks against
+Analytics. Personal trial and release remain on hold.
 
 Training paces on codex/pace-reference-details follows visual handoff 7.5.
 The read-only view shows the five contract zones, source units, clock paces,

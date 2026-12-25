@@ -239,3 +239,42 @@ test("Training schedule expands prescribed targets for the selected session only
     await expect(row.getByText(/Session target:/)).toBeHidden();
   }
 });
+
+test("Weekly Review keeps prescribed paces separate from recorded outcomes across week boundaries", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 680, height: 768 });
+  for (const day of [15, 16, 23]) {
+    await page.clock.setFixedTime(new Date(2026, 10, day, 12));
+    await page.goto("/e2e/today-fixture.html?plan-only&paces");
+    await page.getByRole("button", { name: /^Training,/ }).click();
+    await page.getByRole("button", { name: "Weekly Review" }).click();
+    const table = page
+      .getByRole("table")
+      .filter({ has: page.getByRole("columnheader", { name: "Outcome" }) });
+    const row = table.getByRole("row", { name: /Synthetic workout/ }).first();
+    const toggle = row.getByText("Instructions", { exact: true });
+    await toggle.press("Enter");
+    await expect(
+      row.getByText("Session target: 5:00/km (300 s/km)"),
+    ).toBeVisible();
+    await expect(
+      row.getByText(/Interval · 7:00–7:30\/mi \(420–450 s\/mi\)/).first(),
+    ).toBeVisible();
+    await expect(
+      table.getByRole("columnheader", { name: "Recorded distance" }),
+    ).toHaveCount(day === 23 ? 1 : 0);
+    if (day === 23)
+      await expect(row.getByText("No distance recorded")).toBeVisible();
+    await expect(
+      table.getByRole("row", { name: /Synthetic optional second run/ }).first(),
+    ).not.toContainText("7:00–7:30/mi");
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    await toggle.press("Space");
+    await expect(toggle).toBeFocused();
+  }
+});

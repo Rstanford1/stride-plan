@@ -1,0 +1,28 @@
+.session-instructions {
+  margin-top: 0.25rem;
+}
+
+.session-instructions summary {
+  cursor: pointer;
+  width: fit-content;
+}
+
+.session-instructions p {
+  margin: 0.5rem 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+tr:has(.session-instructions[open]) td {
+  vertical-align: top;
+}
+.session-instructions .f2-structure {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.session-instructions .f2-structure ul {
+  padding-inline-start: 1.25rem;
+}
+.session-instructions .f2-structure li + li {
+  margin-block-start: var(--space-2);
+}

@@ -1,3 +1,5 @@
+import { SessionInstructions } from "../components/SessionInstructions";
+import { projectedSessionsById } from "../domain/active-plan-projection";
 import { AlertCircle, CheckCircle2, Info, ListTree } from "lucide-react";
 import type { ReactNode } from "react";
 import { useAppData } from "../data/app-context";
@@ -10,7 +12,7 @@ import { buildObservations } from "../domain/observations";
 import {
   formatAggregateMiles,
   formatMileageRange as mileage,
-  formatPrescription,
+  formatSessionPrescription,
   formatRecordedMiles,
 } from "../utils/format";
 import { Metric } from "../components/Metric";
@@ -33,7 +35,8 @@ export function WeeklyReviewScreen({
   weekSummary: ScheduleWeekSummary | null;
   weekSelector: ReactNode;
 }) {
-  const { data } = useAppData();
+  const { data, activeProjection } = useAppData();
+  const projectedSessions = projectedSessionsById(activeProjection);
   const state = weekSummary?.state;
   const atCompletion = state === "completed";
   const current = weekSummary?.state === "current" ? weekSummary : null;
@@ -210,11 +213,19 @@ export function WeeklyReviewScreen({
                       {session.title}
                       {session.kind === "long" && <small>Long run</small>}
                       {session.flexible && <small>Flexible</small>}
+                      <SessionInstructions
+                        session={session}
+                        source={projectedSessions.get(session.id)?.source}
+                        references={
+                          activeProjection?.sourcePlan?.paceReferences
+                        }
+                      />
                     </td>
                     <td>
-                      {formatPrescription(
+                      {formatSessionPrescription(
                         session.plannedDistanceMiles,
                         session.plannedDistance,
+                        session.plannedDuration,
                       )}
                     </td>
                     {recordedDistances && (

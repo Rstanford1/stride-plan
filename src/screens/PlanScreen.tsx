@@ -1,7 +1,5 @@
-import {
-  SessionTargets,
-  StructuredWorkout,
-} from "../components/StructuredWorkout";
+import { SessionInstructions } from "../components/SessionInstructions";
+import { projectedSessionsById } from "../domain/active-plan-projection";
 import { ClipboardCheck, History, MoveRight, Pencil, Plus } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { useAppData } from "../data/app-context";
@@ -9,7 +7,7 @@ import type { PlannedSession } from "../domain/types";
 import {
   formatDate,
   formatMileageRange as summaryMiles,
-  formatPrescription,
+  formatSessionPrescription,
   formatRecordedMiles,
 } from "../utils/format";
 import { Modal } from "../components/Modal";
@@ -26,18 +24,6 @@ import type {
 } from "../domain/schedule-week";
 
 import "./PlanScreen.css";
-
-function prescription(
-  miles: number | null,
-  distance?: PlannedSession["plannedDistance"],
-  duration?: PlannedSession["plannedDuration"],
-) {
-  const parts = [];
-  if (distance || miles !== null)
-    parts.push(formatPrescription(miles, distance));
-  if (duration) parts.push(formatPrescription(null, duration));
-  return parts.join(" · ") || "—";
-}
 
 export function PlanScreen({
   week,
@@ -72,11 +58,7 @@ export function PlanScreen({
   const sourceDays = new Map(
     (activeProjection?.days ?? []).map((day) => [day.originalDate, day]),
   );
-  const projectedSessions = new Map(
-    (activeProjection?.days ?? []).flatMap((day) =>
-      day.sessions.map((session) => [session.id, session] as const),
-    ),
-  );
+  const projectedSessions = projectedSessionsById(activeProjection);
   const orderedDates = [
     ...new Set([
       ...weekDates,
@@ -226,21 +208,16 @@ export function PlanScreen({
                     const source = projected?.source;
                     const references =
                       activeProjection?.sourcePlan?.paceReferences;
-                    const original = prescription(
+                    const original = formatSessionPrescription(
                       session.originalDistanceMiles,
                       session.originalDistance,
                       session.originalDuration,
                     );
-                    const scheduled = prescription(
+                    const scheduled = formatSessionPrescription(
                       session.plannedDistanceMiles,
                       session.plannedDistance,
                       session.plannedDuration,
                     );
-                    const originalInstructions =
-                      source?.coachText.join("\n") ??
-                      session.revisions.find(
-                        (revision) => revision.field === "instructions",
-                      )?.from;
                     const recordedMiles = recordedMilesForSession(
                       session.id,
                       data.activities,
@@ -282,37 +259,11 @@ export function PlanScreen({
                           {projected?.role === "double" && (
                             <small>Linked double</small>
                           )}
-                          {(session.guidance ||
-                            session.instructions ||
-                            originalInstructions ||
-                            source?.workout ||
-                            !!source?.targets?.length) && (
-                            <details>
-                              <summary>Instructions</summary>
-                              <SessionTargets
-                                items={source?.targets}
-                                references={references}
-                              />
-                              {session.guidance && <p>{session.guidance}</p>}
-                              {typeof originalInstructions === "string" &&
-                                originalInstructions !== session.instructions &&
-                                originalInstructions && (
-                                  <p>
-                                    Original instructions:{" "}
-                                    {originalInstructions}
-                                  </p>
-                                )}
-                              {session.instructions && (
-                                <p>{session.instructions}</p>
-                              )}
-                              {source?.workout && (
-                                <StructuredWorkout
-                                  workout={source.workout}
-                                  references={references}
-                                />
-                              )}
-                            </details>
-                          )}
+                          <SessionInstructions
+                            session={session}
+                            source={source}
+                            references={references}
+                          />
                         </td>
                         <td>
                           {session.kind !== "rest" && <span>{scheduled}</span>}
