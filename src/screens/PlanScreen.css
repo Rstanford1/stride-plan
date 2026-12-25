@@ -45,3 +45,17 @@
 .swap-preview {
   padding: var(--space-4);
 }
+
+.training-schedule tr:has(details[open]) td {
+  vertical-align: top;
+}
+.training-schedule .f2-structure {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.training-schedule .f2-structure ul {
+  padding-inline-start: 1.25rem;
+}
+.training-schedule .f2-structure li + li {
+  margin-block-start: var(--space-2);
+}

@@ -199,3 +199,43 @@ test("Today keeps the supplied pace beside each target and preserves overrides",
     ),
   ).toBe(true);
 });
+
+test("Training schedule expands prescribed targets for the selected session only", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(2026, 10, 16, 12));
+  await page.goto("/e2e/today-fixture.html?plan-only&paces");
+  await page.getByRole("button", { name: /^Training,/ }).click();
+  const schedule = page.getByRole("region", { name: "Schedule table" });
+  const row = schedule.getByRole("row", { name: /Synthetic workout/ }).first();
+  const toggle = row.getByText("Instructions", { exact: true });
+  for (const width of [1366, 680]) {
+    await page.setViewportSize({ width, height: 768 });
+    await toggle.press("Enter");
+    await expect(
+      row.getByText("Session target: 5:00/km (300 s/km)"),
+    ).toBeVisible();
+    await expect(
+      row.getByText(/Interval · 7:00–7:30\/mi \(420–450 s\/mi\)/).first(),
+    ).toBeVisible();
+    await expect(
+      row.getByText(/Synthetic controlled effort/).first(),
+    ).not.toContainText("Interval");
+    await expect(
+      row.getByText(/Recovery after set: 30 s walk then 200 m jog/).first(),
+    ).toBeVisible();
+    await expect(
+      schedule
+        .getByRole("row", { name: /Synthetic optional second run/ })
+        .first(),
+    ).not.toContainText("7:00–7:30/mi");
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    await toggle.press("Space");
+    await expect(toggle).toBeFocused();
+    await expect(row.getByText(/Session target:/)).toBeHidden();
+  }
+});

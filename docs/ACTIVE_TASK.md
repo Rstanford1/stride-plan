@@ -347,9 +347,17 @@ Today and draft review. Direct and referenced paces share the Analytics
 formatter. Expanded details retain original seconds and units. Overridden
 repetitions and recovery targets stay separate. Local verification passed
 526 tests, the build with its existing bundle warning and 44 Chromium
-workflows. Installed Windows and owner visual review remain open. Next
-inspect pace targets in Training schedule details. Personal trial and
+workflows. Installed Windows and owner visual review remain open. See schedule details below. Personal trial and
 release stay on hold.
+
+Schedule details on codex/schedule-pace-details display the active session's
+targets and structured workout under Instructions, including when coach text
+is absent. A moved target-only session reproduced the missing control before
+the fix. Local verification passed 527 tests, the production build with its
+existing bundle warning and 45 Chromium workflows. Keyboard checks at 680px
+and 1366px cover linked sessions, overrides and recovery details. Installed
+Windows and owner visual review remain open. Next check pace context in
+Weekly Review. Personal trial and release remain on hold.
 
 Training paces on codex/pace-reference-details follows visual handoff 7.5.
 The read-only view shows the five contract zones, source units, clock paces,

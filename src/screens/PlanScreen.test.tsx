@@ -201,3 +201,43 @@ it("keeps padding dates distinct from the dates of a partial coach week", () => 
   fireEvent.focus(window);
   expect(screen.getByText("Completed week")).toBeInTheDocument();
 });
+
+it("keeps target-only instructions attached to a moved session without coach wording", () => {
+  const validation = validateTrainingPlan(structuredClone(fixture));
+  if (!validation.ok) throw Error("Invalid source fixture");
+  const source = validation.plan;
+  const session = source.weeks[0].days
+    .flatMap((day) => day.sessions)
+    .find((item) => item.id === "session-3")!;
+  session.coachText = [];
+  session.targets = [{ kind: "pace", min: 435, max: 435, unit: "s/mi" }];
+  const activationId = "target-only",
+    effectiveDate = "2026-11-16";
+  state.activePlan = { source, activationId, effectiveDate };
+  state.data = activationCandidate(
+    source,
+    createInitialData(),
+    activationId,
+    effectiveDate,
+    "2026-11-16T12:00:00Z",
+  );
+  const moved = state.data.sessions.find(
+    (item) => item.sourceSessionId === session.id,
+  )!;
+  moved.scheduledDate = "2026-11-20";
+  moved.guidance = "";
+  moved.instructions = "";
+  state.activeProjection = projectActivePlan(
+    state.data,
+    source,
+    effectiveDate,
+    activationId,
+  );
+  render(<TrainingScreen view="plan" onViewChange={vi.fn()} />);
+  const row = within(screen.getByText("Originally Nov 18").closest("tr")!);
+  fireEvent.click(row.getByText("Instructions"));
+  expect(
+    row.getByText("Session target: 7:15/mi (435 s/mi)"),
+  ).toBeInTheDocument();
+  expect(screen.getAllByText(/Session target: 7:15/)).toHaveLength(1);
+});
