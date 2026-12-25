@@ -293,12 +293,14 @@ and flexible runs, recorded distances and unplanned runs. Confirmed sources
 open History. Journal-only mileage stays unlinked. Exact matches read On plan.
 Range limits share the chart scale without an inferred midpoint or percentage.
 
-The isolated weekly-combined-check at 2bfa3f7 includes #80 at 1c53c39.
-Local verification passed 522 tests, the production build with its existing
-bundle warning and all 37 Chromium tests. Next check how recorded runs without
-a distance affect weekly coverage and the plan summary. Publication, installed
-Windows interaction and owner visual review remain open for weekly mileage.
-Personal trial and release remain on hold.
+At 937c6fe, a run without distance makes the total unknown or partial.
+Analytics omits comparisons against incomplete mileage. A note alone does
+not establish a run. The isolated weekly-combined-check at 3b84a0c passed
+523 tests, the production build with its existing bundle warning and all 39
+Chromium workflows. Its application and test files match the combined tree
+with #80 at 58c1032. Next verify the weekly breakdown in the installed
+Windows app using isolated synthetic data when appropriate. Owner visual
+review remains open. Personal trial and release remain on hold.
 
 Core completion on codex/core-due follows the weekly mileage handoff. Shared schedule logic separates core due through today from full-plan counts. Four Chromium tests passed including 1 of 3 due versus 1 of 4 scheduled with a completed flexible run. Local verify passed 502 tests and production build.
 
