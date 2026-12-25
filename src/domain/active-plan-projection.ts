@@ -216,3 +216,13 @@ export function projectActivePlan(
     historicalSessions,
   };
 }
+
+export function projectedSessionsById(
+  activeProjection: ActivePlanProjection | null | undefined,
+) {
+  return new Map(
+    (activeProjection?.days ?? []).flatMap((day) =>
+      day.sessions.map((session) => [session.id, session] as const),
+    ),
+  );
+}

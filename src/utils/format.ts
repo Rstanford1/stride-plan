@@ -102,3 +102,15 @@ export function paceTargetText(pace: Extract<Target, { kind: "pace" }>) {
       (unit === "s/mi" ? "/mi" : "/km"),
   };
 }
+
+export function formatSessionPrescription(
+  miles: number | null,
+  distance?: PlanQuantity,
+  duration?: PlanQuantity,
+) {
+  const parts = [];
+  if (distance || miles !== null)
+    parts.push(formatPrescription(miles, distance));
+  if (duration) parts.push(formatPrescription(null, duration));
+  return parts.join(" · ") || "—";
+}

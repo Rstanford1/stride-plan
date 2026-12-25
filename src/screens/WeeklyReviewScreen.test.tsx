@@ -26,6 +26,25 @@ it("compares each completed-week long run with its own recorded distance", () =>
     },
     { ...base, id: "zero", title: "Recorded zero" },
     { ...base, id: "missing", title: "Missing distance" },
+    {
+      ...base,
+      id: "timed",
+      title: "Timed run",
+      plannedDistanceMiles: null,
+      plannedDuration: { kind: "exact", value: 40, unit: "min" } as const,
+    },
+    {
+      ...base,
+      id: "both",
+      title: "Combined prescription",
+      plannedDistanceMiles: 5,
+      plannedDuration: {
+        kind: "range",
+        min: 40,
+        max: 45,
+        unit: "min",
+      } as const,
+    },
   ];
   data.sessions = sessions;
   data.journals = [
@@ -63,6 +82,16 @@ it("compares each completed-week long run with its own recorded distance", () =>
   const results = within(screen.getByRole("table"));
   expect(
     results.getByRole("columnheader", { name: "Recorded distance" }),
+  ).toBeVisible();
+  expect(
+    within(results.getByRole("row", { name: /Timed run/ })).getByRole("cell", {
+      name: "40 min",
+    }),
+  ).toBeVisible();
+  expect(
+    within(
+      results.getByRole("row", { name: /Combined prescription/ }),
+    ).getByRole("cell", { name: "5 mi · 40–45 min" }),
   ).toBeVisible();
   const ranged = within(results.getByRole("row", { name: /Distance range/ }));
   expect(ranged.getByRole("cell", { name: "8–10 mi" })).toBeVisible();
