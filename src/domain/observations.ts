@@ -1,3 +1,4 @@
+import { logicalSessionStatus } from "./logical-activity-accounting";
 import { calculateWeeklyMetrics } from "./metrics";
 import type { LogicalActivityState } from "./logical-activity";
 import type {
@@ -17,6 +18,12 @@ export function buildObservations(
 ): Observation[] {
   const observations: Observation[] = [];
   const weeklySessions = sessions.filter((session) => session.week === week);
+  const core = weeklySessions
+    .filter((s) => !s.retiredAt && !s.flexible && s.kind !== "rest")
+    .map((s) => ({
+      ...s,
+      status: logicalSessionStatus(s.id, s.status, logical),
+    }));
   const ids = new Set(weeklySessions.map((session) => session.id));
   const weeklyJournals = journals.filter(
     (entry) => entry.sessionId && ids.has(entry.sessionId),
@@ -42,9 +49,7 @@ export function buildObservations(
       evidence: [
         {
           label: "Core sessions",
-          recordIds: weeklySessions
-            .filter((s) => !s.flexible && s.kind !== "rest")
-            .map((s) => s.id),
+          recordIds: core.map((s) => s.id),
           detail: `${metrics.coreCompleted} of ${metrics.coreTotal} completed`,
         },
       ],
@@ -107,7 +112,7 @@ export function buildObservations(
     });
   }
 
-  const diverged = weeklySessions.filter((session) =>
+  const diverged = core.filter((session) =>
     ["modified", "skipped"].includes(session.status),
   );
   if (diverged.length >= 2) {
@@ -130,14 +135,12 @@ export function buildObservations(
     });
   }
 
-  const workLapActivities = weeklyActivities.filter(
-    (activity) =>
-      activity.laps.filter((lap) => lap.role === "work").length >= 3,
-  );
-  for (const activity of workLapActivities) {
+  for (const activity of weeklyActivities) {
     const laps = activity.laps.filter(
-      (lap) => lap.role === "work" && lap.distanceMiles > 0,
+      (lap) =>
+        lap.role === "work" && lap.distanceMiles > 0 && lap.durationSeconds > 0,
     );
+    if (laps.length < 3) continue;
     const paces = laps.map((lap) => lap.durationSeconds / lap.distanceMiles);
     const average = paces.reduce((sum, pace) => sum + pace, 0) / paces.length;
     const spread = Math.max(...paces) - Math.min(...paces);
