@@ -1,3 +1,4 @@
+import { comparableRuns } from "./comparable-runs";
 import {
   logicalActivityCredits,
   logicalSessionStatus,
@@ -253,44 +254,37 @@ export function buildObservations(
     });
   }
 
-  const comparable = activities
-    .filter(
-      (activity) =>
-        activity.durationSeconds &&
-        activity.averageHr &&
-        activity.plannedSessionId,
-    )
-    .map((activity) => ({
-      activity,
-      session: sessions.find(
-        (session) => session.id === activity.plannedSessionId,
-      ),
-      pace: activity.durationSeconds! / activity.distanceMiles,
-    }))
-    .filter((item) => item.session?.kind === "easy")
-    .sort((a, b) => a.activity.occurredAt.localeCompare(b.activity.occurredAt));
-  if (comparable.length >= 3) {
-    const latest = comparable.at(-1)!;
+  const { runs } = comparableRuns(sessions, activities, journals, credits);
+  const comparable = runs.filter(
+    (run) =>
+      run.week <= week && (!weekCalendar || run.date <= weekCalendar.endDate),
+  );
+  const latest = comparable.at(-1);
+  // An assigned date alone cannot order tied runs at either selection boundary.
+  if (
+    latest &&
+    comparable.length >= 3 &&
+    latest.week === week &&
+    (!weekCalendar || latest.date >= weekCalendar.startDate) &&
+    latest.date !== comparable.at(-2)?.date &&
+    comparable.at(-3)?.date !== comparable.at(-4)?.date
+  ) {
     const baseline = comparable.slice(-3, -1);
     const baselinePace =
       baseline.reduce((sum, item) => sum + item.pace, 0) / baseline.length;
     const baselineHr =
-      baseline.reduce((sum, item) => sum + (item.activity.averageHr ?? 0), 0) /
-      baseline.length;
-    if (
-      latest.pace >= baselinePace * 1.05 &&
-      (latest.activity.averageHr ?? 0) >= baselineHr + 5
-    ) {
+      baseline.reduce((sum, item) => sum + item.hr, 0) / baseline.length;
+    if (latest.pace >= baselinePace * 1.05 && latest.hr >= baselineHr + 5) {
       observations.push({
-        id: `hr-pace-mismatch-${latest.activity.id}`,
+        id: `hr-pace-mismatch-${latest.id}`,
         title: "Comparable-run HR/pace mismatch",
         summary:
           "The latest comparable easy run was at least 5% slower with heart rate at least 5 bpm higher.",
         evidence: [
           {
             label: "Activities",
-            recordIds: [...baseline, latest].map((item) => item.activity.id),
-            detail: `Latest ${Math.round(latest.pace)} sec/mi at ${latest.activity.averageHr} bpm; prior average ${Math.round(baselinePace)} sec/mi at ${Math.round(baselineHr)} bpm.`,
+            recordIds: [...baseline, latest].map((item) => item.id),
+            detail: `${latest.date}: ${Math.round(latest.pace)} sec/mi at ${latest.hr} bpm; average for ${baseline.map((run) => run.date).join(" and ")} ${Math.round(baselinePace)} sec/mi at ${Math.round(baselineHr)} bpm.`,
           },
         ],
         missingData: [],
