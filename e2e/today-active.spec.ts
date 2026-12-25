@@ -145,3 +145,29 @@ test("fits a completed main workout and its linked double in both themes", async
     }
   }
 });
+
+test("Training paces count a repeated workout reference once and expose its scheduled date", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 640, height: 768 });
+  await page.goto("/e2e/today-fixture.html?plan-only");
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+  await page
+    .getByRole("navigation", { name: "Analytics views" })
+    .getByRole("button", { name: "Training" })
+    .press("Enter");
+  const paces = page.getByRole("region", { name: "Training paces" });
+  await expect(paces.getByText("Not supplied", { exact: true })).toHaveCount(4);
+  await expect(paces.getByText("No pace range supplied")).toBeVisible();
+  const toggle = paces.getByText("1 scheduled session using Interval");
+  await toggle.press("Enter");
+  await expect(paces.getByRole("listitem")).toHaveCount(1);
+  await expect(paces.getByRole("listitem")).toContainText("Synthetic workout");
+  await expect(paces.locator("time")).toHaveAttribute("datetime", "2026-11-16");
+  expect(await paces.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  await toggle.press("Space");
+  await expect(toggle).toBeFocused();
+  await expect(paces.getByRole("listitem")).toHaveCount(0);
+});
