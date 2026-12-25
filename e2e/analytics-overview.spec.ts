@@ -227,6 +227,42 @@ test("Workout execution counts due scheduled workouts and keeps missing outcomes
   await expect(
     page.getByText("Core sessions completed across the plan").locator("+ dd"),
   ).toHaveText("1 of 4");
+  const due = page.getByRole("button", {
+    name: /Due core sessions completed through today · 1 of 3/,
+  });
+  await due.press("Enter");
+  const details = page.getByRole("region", { name: "Core completion" });
+  await expect(details.getByRole("listitem")).toHaveCount(3);
+  await expect(details.getByText("Scheduled workout 3")).toHaveCount(0);
+  await expect(details.getByText("Scheduled workout 0")).toHaveCount(1);
+  const outcome = details.getByLabel("Outcome");
+  await outcome.selectOption("Modified");
+  await expect(
+    details.getByText("No core sessions match this outcome."),
+  ).toBeVisible();
+  await outcome.selectOption("No recorded outcome");
+  await expect(details.getByRole("listitem")).toContainText(
+    "Scheduled workout 2",
+  );
+  await outcome.press("Tab");
+  await expect(details.getByRole("list")).toBeFocused();
+  await outcome.selectOption("Skipped");
+  await expect(details.getByRole("listitem")).toHaveCount(1);
+  await expect(details.getByRole("listitem")).toContainText(
+    "Scheduled workout 1",
+  );
+  const plan = page.getByRole("button", {
+    name: /Core sessions completed across the plan · 1 of 4/,
+  });
+  await plan.press("Enter");
+  await expect(details.getByRole("listitem")).toHaveCount(4);
+  await details.getByLabel("Outcome").selectOption("Upcoming");
+  await expect(details.getByRole("listitem")).toContainText(
+    "Scheduled workout 3",
+  );
+  await plan.press("Enter");
+  await expect(details).toHaveCount(0);
+  await expect(plan).toBeFocused();
   await page
     .getByRole("navigation", { name: "Analytics views" })
     .getByRole("button", { name: "Training", exact: true })
@@ -649,6 +685,26 @@ test("workout details use current dates and the confirmed outcome for a moved se
   );
   await page.goto("/");
   await page.getByRole("button", { name: /^Analytics,/ }).click();
+  await page.setViewportSize({ width: 640, height: 768 });
+  await page
+    .getByRole("button", {
+      name: /Due core sessions completed through today · 0 of 2/,
+    })
+    .press("Enter");
+  const details = page.getByRole("region", { name: "Core completion" });
+  await details.getByLabel("Outcome").selectOption("Modified");
+  await expect(details.getByRole("listitem")).toContainText("Moved intervals");
+  await expect(details.getByRole("listitem")).toContainText(
+    "originally Nov 21, 2026",
+  );
+  await details
+    .getByRole("button", { name: /View in History.*5.75 mi/ })
+    .press("Enter");
+  await expect(
+    page.getByRole("button", { name: /5.75 mi/, pressed: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+
   await page
     .getByRole("navigation", { name: "Analytics views" })
     .getByRole("button", { name: "Training" })

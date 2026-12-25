@@ -1,3 +1,4 @@
+import { PlanSummary } from "../components/PlanSummary";
 import { dueCoreProgress } from "../domain/schedule-week";
 import { useMemo, useState } from "react";
 import { LongRunProgression } from "../components/LongRunProgression";
@@ -192,15 +193,9 @@ export function TrendsScreen({
   const inspected =
     chartData.find((row) => row.week === inspectedWeek) ?? defaultWeek;
   const partialSummary = chartData.some((row) => row.incomplete);
-  const summary = weeklyMetrics.reduce(
-    (total, week) => ({
-      miles: total.miles + week.actualMiles,
-      dueTotal: total.dueTotal + week.due.coreTotal,
-      dueCompleted: total.dueCompleted + week.due.coreCompleted,
-      coreCompleted: total.coreCompleted + week.coreCompleted,
-      coreTotal: total.coreTotal + week.coreTotal,
-    }),
-    { dueTotal: 0, dueCompleted: 0, miles: 0, coreCompleted: 0, coreTotal: 0 },
+  const totalMiles = weeklyMetrics.reduce(
+    (sum, week) => sum + week.actualMiles,
+    0,
   );
   const confirmed = useMemo(
     () => logicalActivityCredits(data.logicalActivities),
@@ -253,39 +248,19 @@ export function TrendsScreen({
             {weeklyMetrics.length === 0 ? (
               <p>No plan weeks are available.</p>
             ) : (
-              <dl className="analytics-summary-metrics">
-                <div>
-                  <dt>Known recorded mileage</dt>
-                  <dd>
-                    {recordedTotal(
-                      partialSummary && !chartData.some((row) => row.known)
-                        ? null
-                        : summary.miles,
-                      partialSummary,
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Due core sessions completed through today</dt>
-                  <dd>
-                    {summary.dueTotal
-                      ? summary.dueCompleted + " of " + summary.dueTotal
-                      : "None due"}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Core sessions completed across the plan</dt>
-                  <dd>
-                    {summary.coreTotal
-                      ? `${summary.coreCompleted} of ${summary.coreTotal}`
-                      : "Not applicable"}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Plan weeks</dt>
-                  <dd>{weeklyMetrics.length}</dd>
-                </div>
-              </dl>
+              <PlanSummary
+                sessions={planSessions}
+                today={today}
+                confirmed={confirmed}
+                openConfirmedActivity={openConfirmedActivity}
+                mileage={recordedTotal(
+                  partialSummary && !chartData.some((row) => row.known)
+                    ? null
+                    : totalMiles,
+                  partialSummary,
+                )}
+                weeks={weeklyMetrics.length}
+              />
             )}
           </section>
           <section aria-labelledby="analytics-run-days-title">
