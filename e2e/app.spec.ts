@@ -1699,13 +1699,11 @@ test("draft review shows direct and named pace prescriptions before activation",
 }) => {
   await page.getByRole("button", { name: "Settings, Alt+6" }).click();
   await page.getByRole("tab", { name: "Import", exact: true }).click();
-  await page
-    .getByLabel("JSON training-plan file")
-    .setInputFiles({
-      name: "synthetic-paces.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(workoutWithPaces())),
-    });
+  await page.getByLabel("JSON training-plan file").setInputFiles({
+    name: "synthetic-paces.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(workoutWithPaces())),
+  });
   await page
     .getByRole("region", { name: "Draft schedule" })
     .getByRole("button", { name: "Synthetic workout", exact: true })
