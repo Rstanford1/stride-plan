@@ -372,8 +372,15 @@ previously produced false zero adherence. The fix preserves measured zero,
 labels partial mileage and withholds incomplete comparisons. Local checks
 passed 528 tests, the build with the existing bundle warning and 46 Chromium
 workflows. Installed Windows interaction and owner visual review remain open.
-Next check whether the plan divergence observation excludes flexible sessions
-when counting core decisions. Personal trial and release remain on hold.
+
+Weekly Review observations on codex/core-observation-evidence follow handoff
+7.2. Core evidence uses active mandatory runs and confirmed outcomes. Pace
+observations require three work laps with positive distance and duration.
+Both regressions reproduced before the fix. Local verification passed 529
+tests, the build with its existing bundle warning and 46 Chromium workflows.
+Next check observation evidence for linked activities after corrections.
+Owner visual and installed Windows acceptance remain open.
+Personal trial and release remain on hold.
 
 Training paces on codex/pace-reference-details follows visual handoff 7.5.
 The read-only view shows the five contract zones, source units, clock paces,

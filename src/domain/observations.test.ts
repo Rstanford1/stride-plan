@@ -3,6 +3,35 @@ import { buildObservations } from "./observations";
 import { createInitialData } from "./seed";
 
 describe("explainable observations", () => {
+  it("counts only current core decisions and cites only those sessions", () => {
+    const base = createInitialData().sessions.find(
+      (s) => s.week === 2 && s.kind === "easy",
+    )!;
+    const skipped = { ...base, flexible: false, status: "skipped" as const };
+    const excluded = [
+      { ...skipped, id: "optional", flexible: true },
+      { ...skipped, id: "rest", kind: "rest" as const },
+      { ...skipped, id: "old", retiredAt: "2026-11-10T00:00:00Z" },
+    ];
+    const sessions = [skipped, ...excluded];
+    const divergence = () =>
+      buildObservations(2, sessions, [], []).find(
+        (o) => o.id === "plan-divergence-2",
+      );
+    expect(divergence()).toBeUndefined();
+    sessions.push({ ...skipped, id: "second" });
+    expect(divergence()?.evidence[0].recordIds).toEqual([base.id, "second"]);
+    const complete = buildObservations(
+      2,
+      [{ ...skipped, status: "completed" }, ...excluded],
+      [],
+      [],
+    );
+    expect(
+      complete.find((o) => o.id === "completed-core-2")?.evidence[0].recordIds,
+    ).toEqual([base.id]);
+  });
+
   it("shows triggering records and missing-data explanations", () => {
     const data = createInitialData();
     const weekTwoSessions = data.sessions.filter(
@@ -90,5 +119,16 @@ describe("explainable observations", () => {
       item.id.startsWith("consistent-work-laps"),
     );
     expect(consistent?.evidence[0].recordIds).toEqual(["w1", "w2", "w3"]);
+    const activity = data.activities.find((a) => a.id === "workout-activity")!;
+    for (const field of ["distanceMiles", "durationSeconds"] as const) {
+      const laps = activity.laps.map((lap, index) =>
+        index ? { ...lap, [field]: 0 } : lap,
+      );
+      expect(
+        buildObservations(2, data.sessions, [{ ...activity, laps }], []).filter(
+          (o) => o.id.includes("work-laps"),
+        ),
+      ).toEqual([]);
+    }
   });
 });
