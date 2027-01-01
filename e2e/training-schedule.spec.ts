@@ -1,3 +1,4 @@
+import { checkAccessibility } from "./accessibility";
 import { expect, test } from "@playwright/test";
 
 test("previews keyboard and pointer swaps, saves whole days, and undoes the swap", async ({
@@ -173,7 +174,7 @@ test("uses the schedule table at desktop and narrow widths with keyboard access"
   ).toBeVisible();
 });
 
-test("the Training underline follows rapid keyboard selection and resize", async ({
+test("@a11y the Training underline follows rapid keyboard selection and resize", async ({
   page,
 }) => {
   await page.goto("/");
@@ -209,6 +210,7 @@ test("the Training underline follows rapid keyboard selection and resize", async
   await page.setViewportSize({ width: 480, height: 768 });
   await expect.poll(underlineTracksSelection).toBe(true);
 
+  await checkAccessibility(views);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await plan.press("Enter");
   await expect(plan).toBeFocused();

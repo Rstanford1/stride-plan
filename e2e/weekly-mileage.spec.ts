@@ -1,3 +1,4 @@
+import { checkAccessibility } from "./accessibility";
 import { expect, test } from "@playwright/test";
 import { applyConfirmation } from "../src/domain/logical-activity";
 import { createInitialData } from "../src/domain/seed";
@@ -319,7 +320,7 @@ test("Performance inspects comparable runs and opens the confirmed source", asyn
   ).toBeVisible();
 });
 
-test("Performance keeps original work lap numbers and weights pace by distance", async ({
+test("@a11y Performance keeps original work lap numbers and weights pace by distance", async ({
   page,
 }) => {
   const { data } = weeklyFixture();
@@ -380,4 +381,9 @@ test("Performance keeps original work lap numbers and weights pace by distance",
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await checkAccessibility(panel);
+  }
 });

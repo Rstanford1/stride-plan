@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+reviews:
+  profile: chill
+  auto_approvals:
+    enabled: false
+  request_changes_workflow: false
+  commit_status: false
+  poem: false
+  auto_review:
+    enabled: true
+    drafts: false
+    auto_incremental_review: false
+  path_filters:
+    - "!.agents/skills/**"
+  path_instructions:
+    - path: "src/**"
+      instructions: "Prioritize reproducible data loss, double counting, recovery, accessibility and offline regressions. Avoid cosmetic preferences."
+chat:
+  auto_reply: false
+knowledge_base:
+  opt_out: true
