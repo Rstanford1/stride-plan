@@ -35,9 +35,11 @@ Overview on codex/overview-layout implements handoff section 7 visibility,
 pinning, order and reset for all six modules. Only module IDs and flags
 persist locally, separate from running records. Chromium verified 480 px,
 keyboard movement past hidden items, restart and both themes with axe.
-Next inspect explicit training pace zone coverage against the plan contract.
-Benchmark formulas and historical profiles lack
-approved inputs. Preserve race work at 76d1010 and b5318ee for the later
+The Training paces view counts each active plan run once per explicit zone,
+including recovery references. Core and flexible denominators stay separate.
+Recorded time in zone is unavailable. See PR #97 for revision checks.
+Confirm season boundaries before filtering across Analytics views.
+Benchmark formulas and historical profiles lack approved inputs. Preserve race work at 76d1010 and b5318ee for the later
 race milestone. Installed acceptance stays separate.
 
 - Use `pnpm test:a11y` for isolated Chromium checks or
