@@ -7,6 +7,28 @@ If a listed PR has merged or closed, use its record as evidence and move to the
 next open authorized task. If no entry applies, inspect the open drafts and then
 select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
+## Current Analytics checkpoint
+
+Performance on codex/performance-check follows frontend handoff 7.5 after
+#92. Primary workout history shows labeled work laps with source numbers
+and combined pace. Raw FIT laps lack work labels. Never infer logical
+repetitions from them. Next check benchmark history against approved sources.
+Installed Windows and owner visual acceptance remain open. Personal trial
+and release remain on hold.
+
+For routine UI work reuse native controls and the visual spec. The
+[craft review](https://github.com/jakubkrehel/make-interfaces-feel-better)
+translated to tabular figures, wrapping filenames and keyboard checks at
+640 px here. Keep full logs outside the checkout and read failures or totals.
+Use focused Playwright during iteration and retain full verification for review.
+Reserve axe checks for shared controls and motion audits for observed issues.
+
+[Astryx](https://github.com/meta/astryx) is a React 19 beta with typed
+components and prebuilt theme CSS. Before adopting a complex control compare
+against native or React Aria for keyboard behavior, WebView2 density, both
+themes and production bundle cost. Keep charts and existing tables.
+No additional skills, MCP servers or dependencies needed here.
+
 ## Independent integrity audit closed
 
 The owner closed the checkpoint on 2026-12-24 UTC. After the audit pause
@@ -392,7 +414,7 @@ Review now requires a latest run in the selected week and skips ambiguous
 same-day ordering. Local verification passed 533 tests and the build with
 its existing bundle warning. All 47 Chromium workflows passed, including
 640 px inspection. FIT invalidation timed out once and passed alone and in
-the full rerun. Next inspect workout repetition evidence for Performance.
+the full rerun. Work lap evidence follows in the current checkpoint.
 Owner visual and installed Windows acceptance remain open.
 Personal trial and release remain on hold.
 
