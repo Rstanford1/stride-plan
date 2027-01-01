@@ -24,20 +24,16 @@ function outcome(session: PlannedSession, today: string) {
       return session.scheduledDate > today ? "Upcoming" : "No recorded outcome";
   }
 }
-export function PlanSummary({
+export function CoreCompletion({
   sessions,
   today,
   confirmed,
   openConfirmedActivity,
-  mileage,
-  weeks,
 }: {
   sessions: PlannedSession[];
   today: string;
   confirmed: LogicalActivityCredit[];
   openConfirmedActivity?: (id: string) => void;
-  mileage: string;
-  weeks: number;
 }) {
   const [scope, setScope] = useState<Scope>();
   const [filter, setFilter] = useState("All");
@@ -86,16 +82,8 @@ export function PlanSummary({
   return (
     <>
       <dl className="analytics-summary-metrics execution-counts">
-        <div>
-          <dt>Known recorded mileage</dt>
-          <dd>{mileage}</dd>
-        </div>
         {count("due")}
         {count("plan")}
-        <div>
-          <dt>Plan weeks</dt>
-          <dd>{weeks}</dd>
-        </div>
       </dl>
       {scope && selected.length > 0 && (
         <section aria-label="Core completion" className="core-details">
@@ -166,5 +154,26 @@ export function PlanSummary({
         </section>
       )}
     </>
+  );
+}
+
+export function PlanSummary({
+  mileage,
+  weeks,
+}: {
+  mileage: string;
+  weeks: number;
+}) {
+  return (
+    <dl className="analytics-summary-metrics">
+      <div>
+        <dt>Known recorded mileage</dt>
+        <dd>{mileage}</dd>
+      </div>
+      <div>
+        <dt>Plan weeks</dt>
+        <dd>{weeks}</dd>
+      </div>
+    </dl>
   );
 }

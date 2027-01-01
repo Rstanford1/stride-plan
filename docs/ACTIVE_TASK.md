@@ -31,8 +31,12 @@ The isolated small button added 39 kB gzip entry JS and 60 kB gzip CSS over a na
 
 ### Development tools and next work
 
-Resume Overview module visibility, ordering, pinning and reset under
-frontend handoff section 7. Benchmark formulas and historical profiles lack
+Overview on codex/overview-layout implements handoff section 7 visibility,
+pinning, order and reset for all six modules. Only module IDs and flags
+persist locally, separate from running records. Chromium verified 480 px,
+keyboard movement past hidden items, restart and both themes with axe.
+Next inspect explicit training pace zone coverage against the plan contract.
+Benchmark formulas and historical profiles lack
 approved inputs. Preserve race work at 76d1010 and b5318ee for the later
 race milestone. Installed acceptance stays separate.
 
@@ -45,7 +49,7 @@ race milestone. Installed acceptance stays separate.
   `$better-accessibility` for keyboard or semantics review and
   `$improve-animations` for interruptions, lag or unnecessary motion.
   Use the approved visual spec and synthetic fixtures. No global install.
-- PR #94 refreshed Vite, Vitest, ws and js-yaml. Dependabot alerts are on.
+- PR #94 refreshed Vite, Vitest, ws and js-yaml. Dependabot alerts and default CodeQL scans are on.
   Check GitHub for native alerts and run `pnpm audit` for the JS lockfile.
   CodeRabbit config is advisory only and needs a separate owner-authorized
   GitHub App installation restricted to this repository.
