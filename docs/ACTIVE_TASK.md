@@ -12,7 +12,7 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 Performance on codex/performance-check follows frontend handoff 7.5 after
 #92. Primary workout history shows labeled work laps with source numbers
 and combined pace. Raw FIT laps lack work labels. Never infer logical
-repetitions from them. Next check benchmark history against approved sources.
+repetitions from them. See next work below.
 Installed Windows and owner visual acceptance remain open. Personal trial
 and release remain on hold.
 
@@ -27,7 +27,28 @@ Reserve axe checks for shared controls and motion audits for observed issues.
 components and prebuilt theme CSS. Before adopting a complex control compare
 against native or React Aria for keyboard behavior, WebView2 density, both
 themes and production bundle cost. Keep charts and existing tables.
-No additional skills, MCP servers or dependencies needed here.
+The isolated small button added 39 kB gzip entry JS and 60 kB gzip CSS over a native React control.
+
+### Development tools and next work
+
+Resume Overview module visibility, ordering, pinning and reset under
+frontend handoff section 7. Benchmark formulas and historical profiles lack
+approved inputs. Preserve race work at 76d1010 and b5318ee for the later
+race milestone. Installed acceptance stays separate.
+
+- Use `pnpm test:a11y` for isolated Chromium checks or
+  `pnpm exec playwright test -g "test title"` during iteration. Tag a focused
+  workflow `@a11y` and call `checkAccessibility` on its visible region.
+  Inspect axe attachments for incomplete checks and violations. Verify focus,
+  keyboard behavior, clipping and both themes separately.
+- Invoke `$make-interfaces-feel-better` for a specific visual issue,
+  `$better-accessibility` for keyboard or semantics review and
+  `$improve-animations` for interruptions, lag or unnecessary motion.
+  Use the approved visual spec and synthetic fixtures. No global install.
+- PR #94 refreshed Vite, Vitest, ws and js-yaml. Dependabot alerts are on.
+  Check GitHub for native alerts and run `pnpm audit` for the JS lockfile.
+  CodeRabbit config is advisory only and needs a separate owner-authorized
+  GitHub App installation restricted to this repository.
 
 ## Independent integrity audit closed
 
