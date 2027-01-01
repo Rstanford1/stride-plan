@@ -65,6 +65,27 @@ export function TrainingPaces({
       group.sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate));
     return byReference;
   }, [plan, sessions]);
+  const scheduled = sessions.filter(
+    (s) => s.sourceSessionId && !s.retiredAt && s.kind !== "rest",
+  );
+  const coreTotal = scheduled.filter((s) => !s.flexible).length;
+  const flexibleTotal = scheduled.length - coreTotal;
+  const covered = new Set<string>();
+  const distribution = zones.map((zone) => {
+    const refs =
+      plan?.paceReferences.filter(
+        (item) => item.kind === "zone" && item.zone === zone,
+      ) ?? [];
+    const ids = new Set<string>();
+    for (const ref of refs)
+      for (const session of usage.get(ref.id) ?? []) {
+        if (session.kind === "rest") continue;
+        ids.add(session.id);
+        covered.add(session.id);
+      }
+    const core = scheduled.filter((s) => ids.has(s.id) && !s.flexible).length;
+    return { zone, refs, core, flexible: ids.size - core };
+  });
   function reference(item: Reference) {
     const linked = usage.get(item.id) ?? [];
     return (
@@ -91,7 +112,7 @@ export function TrainingPaces({
                   <time dateTime={session.scheduledDate}>
                     {formatDate(session.scheduledDate, { year: "numeric" })}
                   </time>{" "}
-                  · {session.title}
+                  · {session.title} · {session.flexible ? "Flexible" : "Core"}
                 </li>
               ))}
             </ul>
@@ -121,15 +142,48 @@ export function TrainingPaces({
               {formatDate(effectiveDate, { year: "numeric" })}
             </p>
           )}
+          {scheduled.length > 0 && (
+            <p>
+              {covered.size} of {scheduled.length} scheduled runs reference a
+              zone. Each run counts once per referenced zone, including recovery
+              targets. Recorded time in zone is unavailable.
+            </p>
+          )}
           <dl>
-            {zones.map((zone) => {
-              const refs = plan.paceReferences.filter(
-                (item) => item.kind === "zone" && item.zone === zone,
-              );
+            {distribution.map(({ zone, refs, core, flexible }) => {
               return (
                 <div key={zone}>
                   <dt>{zone[0].toUpperCase() + zone.slice(1)}</dt>
-                  <dd>{refs.length ? refs.map(reference) : "Not supplied"}</dd>
+                  <dd>
+                    {refs.length > 0 && scheduled.length > 0 && (
+                      <div className="zone-coverage">
+                        {(
+                          [
+                            ["Core", core, coreTotal],
+                            ["Flexible", flexible, flexibleTotal],
+                          ] as const
+                        ).map(
+                          ([label, count, total]) =>
+                            total > 0 && (
+                              <div key={label}>
+                                <span>
+                                  {label} {count} of {total}
+                                </span>
+                                <meter
+                                  aria-label={
+                                    zone + " " + label + " scheduled runs"
+                                  }
+                                  min={0}
+                                  max={total}
+                                  value={count}
+                                />
+                              </div>
+                            ),
+                        )}
+                      </div>
+                    )}
+                    {refs.length ? refs.map(reference) : "Not supplied"}
+                  </dd>
                 </div>
               );
             })}

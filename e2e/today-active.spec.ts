@@ -1,3 +1,4 @@
+import { checkAccessibility } from "./accessibility";
 import { test, expect, type Page } from "@playwright/test";
 
 test.beforeEach(async ({ page, context }) => {
@@ -146,7 +147,7 @@ test("fits a completed main workout and its linked double in both themes", async
   }
 });
 
-test("Training paces count a repeated workout reference once and expose its scheduled date", async ({
+test("@a11y Training paces count a repeated workout reference once and expose its scheduled date", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 640, height: 768 });
@@ -167,6 +168,10 @@ test("Training paces count a repeated workout reference once and expose its sche
   expect(await paces.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
     true,
   );
+  await expect(
+    paces.getByRole("meter", { name: "interval Core scheduled runs" }),
+  ).toHaveAttribute("value", "1");
+  await checkAccessibility(paces);
   await toggle.press("Space");
   await expect(toggle).toBeFocused();
   await expect(paces.getByRole("listitem")).toHaveCount(0);

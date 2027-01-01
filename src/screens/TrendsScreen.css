@@ -263,6 +263,23 @@
   min-block-size: var(--control-height);
 }
 
+.zone-coverage {
+  margin-bottom: var(--space-2);
+}
+.zone-coverage > div {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.zone-coverage span {
+  min-width: 8rem;
+}
+.zone-coverage meter {
+  flex: 1;
+  min-width: 4rem;
+  max-width: 16rem;
+}
 .training-paces {
   overflow-wrap: anywhere;
 }
