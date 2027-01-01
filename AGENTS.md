@@ -59,6 +59,11 @@ verify promising libraries, components, subsystems, or skills at adoption
 time. Favor verified product progress per unit of coding usage and owner
 effort. Add shared foundations when they materially reduce rework or risk.
 
+For UI changes use `$make-interfaces-feel-better` for layout and feedback,
+`$better-accessibility` for controls and focus, and `$improve-animations`
+only for motion issues. Load relevant references only. Verify with focused
+Playwright and `pnpm test:a11y`. The approved visual spec governs.
+
 ## Debug, verify and checkpoint
 
 - For a familiar failure, search [task history](docs/TASK_HISTORY.md) and
