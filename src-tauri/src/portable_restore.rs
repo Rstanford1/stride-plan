@@ -100,7 +100,7 @@ fn invalid() -> crate::plan_draft_store::DraftError {
     error("portable_restore_invalid")
 }
 
-fn regular(member: &ZipFile<'_>, path: &str, limit: u64) -> bool {
+fn regular<R: Read>(member: &ZipFile<'_, R>, path: &str, limit: u64) -> bool {
     member.name_raw() == path.as_bytes()
         && member.is_file()
         && !member.encrypted()
