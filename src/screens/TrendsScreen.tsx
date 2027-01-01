@@ -1,3 +1,4 @@
+import { WorkoutTrend } from "../components/WorkoutTrend";
 import { ComparableRuns } from "../components/ComparableRuns";
 import { TrainingPaces } from "../components/TrainingPaces";
 import { RunDayRow } from "../components/RunDayRow";
@@ -261,6 +262,7 @@ export function TrendsScreen({
           credits={confirmed}
           open={openConfirmedActivity}
         />
+        <WorkoutTrend activities={data.activities} />
       </div>
     );
   return (

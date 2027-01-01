@@ -318,3 +318,66 @@ test("Performance inspects comparable runs and opens the confirmed source", asyn
     page.getByRole("button", { pressed: true }).filter({ hasText: "2.25 mi" }),
   ).toBeVisible();
 });
+
+test("Performance keeps original work lap numbers and weights pace by distance", async ({
+  page,
+}) => {
+  const { data } = weeklyFixture();
+  const workout = {
+    id: "workout",
+    sourceHash: "a".repeat(64),
+    fileName: "interval".repeat(30) + ".fit",
+    occurredAt: "2026-11-03T12:00:00Z",
+    importedAt: "2026-11-03T14:00:00Z",
+    distanceMiles: 2,
+    role: "primary-workout" as const,
+    isPrimary: true,
+    laps: [
+      {
+        id: "first",
+        role: "work" as const,
+        distanceMiles: 1,
+        durationSeconds: 420,
+      },
+      {
+        id: "rest",
+        role: "recovery" as const,
+        distanceMiles: 0.5,
+        durationSeconds: 300,
+      },
+      {
+        id: "last",
+        role: "work" as const,
+        distanceMiles: 0.5,
+        durationSeconds: 240,
+      },
+      {
+        id: "unknown",
+        role: "work" as const,
+        distanceMiles: 0,
+        durationSeconds: 10,
+      },
+    ],
+  };
+  data.activities = [workout];
+  await page.addInitScript(
+    (snapshot) => localStorage.setItem("stride-plan:data:v1", snapshot),
+    JSON.stringify(data),
+  );
+  await page.setViewportSize({ width: 640, height: 800 });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+  await page
+    .getByRole("button", { name: "Performance", exact: true })
+    .press("Enter");
+  const panel = page.getByRole("region", { name: "Workout repetition trend" });
+  await panel.getByText(/7:20\/mi · 2 of 3/).press("Enter");
+  await expect(panel.getByRole("row")).toHaveCount(4);
+  await expect(panel.getByRole("rowheader")).toHaveText(["1", "3", "4"]);
+  await expect(panel.getByText("8:00/mi")).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});

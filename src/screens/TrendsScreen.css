@@ -286,3 +286,15 @@
   cursor: pointer;
   padding-block: var(--space-2);
 }
+
+.workout-trend {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.workout-trend summary {
+  padding-block: 6px;
+}
+.workout-trend td {
+  white-space: nowrap;
+}
