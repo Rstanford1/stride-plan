@@ -157,6 +157,13 @@ test("@a11y Training paces count a repeated workout reference once and expose it
     .getByRole("navigation", { name: "Analytics views" })
     .getByRole("button", { name: "Training" })
     .press("Enter");
+  const scope = page.getByRole("combobox", { name: "Season" });
+  const preset = scope.locator('optgroup[label="Training plans"] option');
+  await expect(preset).toHaveCount(1);
+  await scope.selectOption((await preset.getAttribute("value")) ?? "missing");
+  await expect(
+    page.getByText("2026-11-16 to 2026-11-17 inclusive"),
+  ).toBeVisible();
   const paces = page.getByRole("region", { name: "Training paces" });
   await expect(paces.getByText("Not supplied", { exact: true })).toHaveCount(4);
   await expect(paces.getByText("No pace range supplied")).toBeVisible();

@@ -60,3 +60,33 @@ it("keeps an empty Performance view separate from mileage", () => {
   expect(screen.getByText("No comparable easy runs yet.")).toBeVisible();
   expect(screen.queryByText("Volume over time")).toBeNull();
 });
+
+it("keeps a season draft available after a failed save and retries without changing the plan", () => {
+  const write = vi
+    .spyOn(window.localStorage, "setItem")
+    .mockImplementationOnce(() => {
+      throw Error("quota");
+    });
+  try {
+    render(<TrendsScreen />);
+    const picker = screen.getByRole("combobox", { name: "Season" });
+    fireEvent.click(screen.getByRole("button", { name: "New season" }));
+    fireEvent.change(screen.getByLabelText("Name"), {
+      target: { value: "Base" },
+    });
+    const save = screen.getByRole("button", { name: "Save season" });
+    fireEvent.click(save);
+    expect(screen.getByRole("alert")).toHaveTextContent("could not be saved");
+    expect(picker).toHaveValue("");
+    expect(screen.getByLabelText("Name")).toHaveValue("Base");
+    fireEvent.click(save);
+    expect(picker).toHaveFocus();
+    expect(picker).not.toHaveValue("");
+    expect(
+      write.mock.calls.every(([key]) => key === "stride-plan:seasons:v1"),
+    ).toBe(true);
+  } finally {
+    write.mockRestore();
+    window.localStorage.removeItem("stride-plan:seasons:v1");
+  }
+});

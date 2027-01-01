@@ -1,3 +1,5 @@
+import { useSeasons } from "../components/useSeasons";
+import { includesDate } from "../domain/seasons";
 import { WorkoutTrend } from "../components/WorkoutTrend";
 import { ComparableRuns } from "../components/ComparableRuns";
 import { TrainingPaces } from "../components/TrainingPaces";
@@ -91,7 +93,8 @@ export function TrendsScreen({
     "overview",
   );
   const today = isoDate(useLocalDate());
-  const planSessions = useMemo(
+  const { season, controls } = useSeasons(data, today, activePlan);
+  const allSessions = useMemo(
     () =>
       currentPlanSessions(
         data,
@@ -99,6 +102,10 @@ export function TrendsScreen({
         activePlan?.effectiveDate ?? null,
       ),
     [data, activePlan],
+  );
+  const planSessions = useMemo(
+    () => allSessions.filter((s) => includesDate(season, s.scheduledDate)),
+    [allSessions, season],
   );
   const upcomingSessions = planSessions
     .filter(
@@ -110,7 +117,10 @@ export function TrendsScreen({
     )
     .slice(0, 3);
   const weeklyMetrics = useMemo(() => {
-    const sourceWeeks = activePlan?.source.weeks ?? [];
+    const sourceWeeks = (activePlan?.source.weeks ?? []).filter(
+      (w) =>
+        !season || (w.startDate <= season.end && w.endDate >= season.start),
+    );
     const weeks = new Set([
       ...sourceWeeks.map(({ number }) => number),
       ...planSessions
@@ -120,7 +130,18 @@ export function TrendsScreen({
     return [...weeks]
       .sort((left, right) => left - right)
       .map((week) => {
-        const calendar = sourceWeeks.find(({ number }) => number === week);
+        const original = sourceWeeks.find(({ number }) => number === week);
+        const calendar =
+          original && season
+            ? {
+                startDate:
+                  original.startDate < season.start
+                    ? season.start
+                    : original.startDate,
+                endDate:
+                  original.endDate > season.end ? season.end : original.endDate,
+              }
+            : original;
         const weekSessions = planSessions.filter(
           (session) => session.week === week,
         );
@@ -136,6 +157,7 @@ export function TrendsScreen({
               data.activities,
               data.journals,
               data.logicalActivities,
+              season,
             ),
           }));
         const recordedLongRuns = longRuns.flatMap(({ miles }) =>
@@ -155,6 +177,7 @@ export function TrendsScreen({
             data.journals,
             data.logicalActivities,
             calendar,
+            season,
           ),
           longRuns,
           recordedLongRun: recordedLongRuns.length
@@ -162,7 +185,7 @@ export function TrendsScreen({
             : null,
         };
       });
-  }, [data, activePlan, planSessions, today]);
+  }, [data, activePlan, planSessions, today, season]);
   const chartData = weeklyMetrics.map((metrics) => ({
     week: `W${metrics.week}`,
     contributions: metrics.contributions,
@@ -199,15 +222,39 @@ export function TrendsScreen({
     chartData[0];
   const inspected =
     chartData.find((row) => row.week === inspectedWeek) ?? defaultWeek;
-  const partialSummary = chartData.some((row) => row.incomplete);
-  const totalMiles = weeklyMetrics.reduce(
-    (sum, week) => sum + week.actualMiles,
-    0,
-  );
-  const confirmed = useMemo(
+  const allCredits = useMemo(
     () => logicalActivityCredits(data.logicalActivities),
     [data.logicalActivities],
   );
+  const confirmed = useMemo(
+    () => allCredits.filter((c) => includesDate(season, c.assignedDate)),
+    [allCredits, season],
+  );
+  // A confirmed run may fall outside the active plan or link to a session
+  // scheduled beyond the selected range. Include its assigned date once.
+  const weeklyIds = new Set(
+    weeklyMetrics.flatMap((w) =>
+      w.contributions.flatMap((row) => row.sources.map((c) => c.id)),
+    ),
+  );
+  const additional = confirmed.filter(
+    (c) => !weeklyIds.has(c.logicalActivityId),
+  );
+  const partialSummary =
+    chartData.some((row) => row.incomplete) ||
+    additional.some((c) => c.recorded.distanceMiles == null);
+  const knownSummary =
+    chartData.some((row) => row.known) ||
+    additional.some((c) => c.recorded.distanceMiles != null);
+  const totalMiles =
+    weeklyMetrics.reduce((sum, w) => sum + w.actualMiles, 0) +
+    additional.reduce((sum, c) => sum + (c.recorded.distanceMiles ?? 0), 0);
+  const effortJournals = useMemo(() => {
+    const owned = new Set(allCredits.flatMap((c) => c.manualSourceIds));
+    return data.journals.filter(
+      (j) => !owned.has(j.id) && includesDate(season, j.date),
+    );
+  }, [allCredits, season, data.journals]);
   const recentActivities = useMemo(() => {
     const titles = new Map(data.sessions.map(({ id, title }) => [id, title]));
     return confirmed
@@ -222,48 +269,56 @@ export function TrendsScreen({
       }));
   }, [confirmed, data.sessions]);
   const header = (
-    <header className="training-nav page-header">
-      <div>
-        <p className="eyebrow">Only useful signals</p>
-        <h1>Analytics</h1>
-      </div>
-      <nav aria-label="Analytics views">
-        <button
-          className={view === "overview" ? "active" : ""}
-          aria-current={view === "overview" ? "page" : undefined}
-          onClick={() => setView("overview")}
-        >
-          Overview
-        </button>
-        <button
-          className={view === "training" ? "active" : ""}
-          aria-current={view === "training" ? "page" : undefined}
-          onClick={() => setView("training")}
-        >
-          Training
-        </button>
-        <button
-          className={view === "performance" ? "active" : ""}
-          aria-current={view === "performance" ? "page" : undefined}
-          onClick={() => setView("performance")}
-        >
-          Performance
-        </button>
-      </nav>
-    </header>
+    <>
+      <header className="training-nav page-header">
+        <div>
+          <p className="eyebrow">Only useful signals</p>
+          <h1>Analytics</h1>
+        </div>
+        <nav aria-label="Analytics views">
+          <button
+            className={view === "overview" ? "active" : ""}
+            aria-current={view === "overview" ? "page" : undefined}
+            onClick={() => setView("overview")}
+          >
+            Overview
+          </button>
+          <button
+            className={view === "training" ? "active" : ""}
+            aria-current={view === "training" ? "page" : undefined}
+            onClick={() => setView("training")}
+          >
+            Training
+          </button>
+          <button
+            className={view === "performance" ? "active" : ""}
+            aria-current={view === "performance" ? "page" : undefined}
+            onClick={() => setView("performance")}
+          >
+            Performance
+          </button>
+        </nav>
+      </header>
+      {controls}
+    </>
   );
   if (view === "performance")
     return (
       <div className="screen">
         {header}
         <ComparableRuns
-          sessions={planSessions}
+          sessions={allSessions}
+          range={season}
           activities={data.activities}
           journals={data.journals}
-          credits={confirmed}
+          credits={allCredits}
           open={openConfirmedActivity}
         />
-        <WorkoutTrend activities={data.activities} />
+        <WorkoutTrend
+          activities={data.activities.filter((a) =>
+            includesDate(season, a.occurredAt.slice(0, 10)),
+          )}
+        />
       </div>
     );
   const mileagePanel = (
@@ -273,6 +328,7 @@ export function TrendsScreen({
           ? "Planned and actual mileage"
           : "Volume over time"}
       </h2>
+      {!inspected && <p>No plan weeks are available for this period.</p>}
       {inspected && (
         <div className="mileage-inspection">
           <label>
@@ -436,18 +492,43 @@ export function TrendsScreen({
                 aria-labelledby="analytics-summary-title"
               >
                 <h2 id="analytics-summary-title">Plan summary</h2>
-                {weeklyMetrics.length === 0 ? (
+                {weeklyMetrics.length === 0 && !additional.length ? (
                   <p>No plan weeks are available.</p>
                 ) : (
                   <PlanSummary
                     mileage={recordedTotal(
-                      partialSummary && !chartData.some((row) => row.known)
-                        ? null
-                        : totalMiles,
+                      partialSummary && !knownSummary ? null : totalMiles,
                       partialSummary,
                     )}
                     weeks={weeklyMetrics.length}
                   />
+                )}
+                {additional.length > 0 && (
+                  <details className="table-alternative">
+                    <summary>
+                      Confirmed runs outside displayed weeks (
+                      {additional.length})
+                    </summary>
+                    <ul className="analytics-sessions">
+                      {additional.map((c) => (
+                        <li key={c.logicalActivityId}>
+                          {c.assignedDate} &middot;{" "}
+                          {formatRecordedMiles(c.recorded.distanceMiles)}{" "}
+                          {openConfirmedActivity && (
+                            <button
+                              className="text-button"
+                              type="button"
+                              onClick={() =>
+                                openConfirmedActivity(c.logicalActivityId)
+                              }
+                            >
+                              View in History
+                            </button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
                 )}
               </section>
             ),
@@ -602,7 +683,7 @@ export function TrendsScreen({
 
           <RecordedEffort
             confirmed={confirmed}
-            journals={data.journals}
+            journals={effortJournals}
             openConfirmedActivity={openConfirmedActivity}
           />
 

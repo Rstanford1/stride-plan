@@ -38,7 +38,14 @@ keyboard movement past hidden items, restart and both themes with axe.
 The Training paces view counts each active plan run once per explicit zone,
 including recovery references. Core and flexible denominators stay separate.
 Recorded time in zone is unavailable. See PR #97 for revision checks.
-Confirm season boundaries before filtering across Analytics views.
+The owner approved overlapping named seasons with inclusive custom dates,
+calendar years, activated plan ranges and All Time across all three views.
+On codex/analytics-seasons the selection and editable ranges persist in
+local UI preferences outside the training snapshot. Plan presets use the
+original activated days. Weekly panels retain the current plan. Confirmed
+runs outside those weeks use assigned dates and a separate summary detail.
+Filtering never reactivates plans or changes recorded evidence.
+The next open Performance decision is the source for benchmark history.
 Benchmark formulas and historical profiles lack approved inputs. Preserve race work at 76d1010 and b5318ee for the later
 race milestone. Installed acceptance stays separate.
 
@@ -53,7 +60,7 @@ race milestone. Installed acceptance stays separate.
   Use the approved visual spec and synthetic fixtures. No global install.
 - PR #94 refreshed Vite, Vitest, ws and js-yaml. Dependabot alerts and default CodeQL scans are on.
   Check GitHub for native alerts and run `pnpm audit` for the JS lockfile.
-  CodeRabbit config is advisory only and needs a separate owner-authorized
+  PR #96 updated the ZIP reader. CodeRabbit config is advisory only and needs a separate owner-authorized
   GitHub App installation restricted to this repository.
 
 ## Independent integrity audit closed
