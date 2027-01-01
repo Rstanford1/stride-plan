@@ -462,7 +462,7 @@ pub fn extract_fit(zip_bytes: &[u8], cancel: &AtomicBool) -> Result<Vec<u8>> {
         return Err(Error::new(Code::InvalidArchive));
     }
     let mut file = archive.by_index(0).map_err(archive_error)?;
-    let name = file.name();
+    let name = file.name().map_err(archive_error)?;
     // No filesystem extraction: accept one flat ASCII .fit filename, reject all
     // path components, alternate streams, links, directories and special files.
     if name.len() > 128
