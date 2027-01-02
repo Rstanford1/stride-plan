@@ -9,21 +9,26 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
 ## Current Analytics checkpoint
 
-Owner resumed approved development. [PR #97](https://github.com/Rstanford1/stride-plan/pull/97)
-merged at f1d5cbb. Worktree seasons-integrated on codex/seasons-integrated
-replayed the three commits after 2aeaed4 through e3f8d32. Only the #96 Rust
-changes differ from 8cae8c1 (538 tests, build and 50 Chromium workflows,
-including five axe checks). At 4d061aa all 50 Chromium workflows passed including recovery-adjacent
-season edits and restart. The read failure and retry regression protects saved
-preferences. At 1e88d40 all 540 tests passed including a confirmed workout
-assigned across New Year. Check the live PR for final build, browser and CI.
-Fresh Codex skills/list found four enabled repository skills without errors.
-After integration recover confirmed race results from 76d1010, cross-check
-b5318ee and use the season-filtered credits in Performance (visual spec 7.5).
-Use [engineering guidance](../.agents/skills/stride-engineering/SKILL.md)
-for the change and final review. Keep VirtualBox for persistent installed
-recovery. Consider disposable Windows Sandbox for isolated single-run checks
-when it reduces setup over the existing harness. No installed season acceptance.
+Owner resumed approved development. #97 merged at f1d5cbb and
+[seasons and repository skills](https://github.com/Rstanford1/stride-plan/pull/98)
+merged at f21c604. Reviewed eb50abe passed all applicable hosted gates,
+540 local tests and five focused Chromium accessibility checks. The merged
+tree matched. Four repository skills were enabled in fresh Codex discovery.
+See [engineering review](../.agents/skills/stride-engineering/SKILL.md).
+
+In validation-update at 65817c4 the v2 migration tests require explicit
+absence support for sleepEntryMode while rejecting newer values. The Zod and
+test-only jsdom updates passed 540 tests, build, 50 browser workflows and
+a clean pnpm audit on rerun. The FIT reset test also failed intermittently
+on the old test stack. Investigate in performance-races before final review.
+Cookie patch #99 merged at e22e229. Windows cargo tree excludes rsa and glib. Keep monitoring upstream alerts.
+
+Resume performance-races on codex/performance-races. At 2049f00 explicit
+race results use season-filtered confirmations (76d1010 and b5318ee).
+At 78ed8d2 the shoe ledger opens History and groups retired shoes. Finish
+verification, reconcile with latest main and integrate. Keep VirtualBox for
+persistent installed recovery. Windows Sandbox is available for disposable
+checks when it reduces setup. No new installed or visual acceptance.
 
 Performance on codex/performance-check follows frontend handoff 7.5 after
 #92. Primary workout history shows labeled work laps with source numbers
