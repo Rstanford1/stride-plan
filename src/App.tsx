@@ -196,7 +196,9 @@ export default function App() {
         {screen === "analytics" && (
           <TrendsScreen openConfirmedActivity={openConfirmedActivity} />
         )}
-        {screen === "shoes" && <ShoesScreen />}
+        {screen === "shoes" && (
+          <ShoesScreen openConfirmedActivity={openConfirmedActivity} />
+        )}
         {screen === "settings" && <DataScreen />}
       </main>
     </div>

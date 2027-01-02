@@ -1890,7 +1890,7 @@ label textarea {
 }
 .shoes-grid {
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  grid-template-columns: minmax(0, 35fr) minmax(0, 65fr);
   gap: 16px;
   align-items: start;
 }
@@ -1982,7 +1982,7 @@ label textarea {
     flex-direction: column;
   }
   .shoes-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 520px) {

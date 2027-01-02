@@ -93,6 +93,9 @@ async function mount(showScreen = false, delaySaves = false) {
     </StrictMode>,
   );
   await waitFor(() => expect(app.ready).toBe(true));
+  // Capture sees readiness during render. Let StrictMode finish the picker
+  // effect setup and cleanup before dispatching a synthetic file change.
+  if (showScreen) await act(async () => {});
 
   function start(files?: FitImportInput[], controller?: AbortController) {
     const bytes = deferred<Uint8Array>();
@@ -470,6 +473,10 @@ describe("FIT context/controller/persistence races (synthetic storage only)", ()
       bytes.resolve(Uint8Array.from(createFitFixture()).buffer);
       await picker.mock.results[0].value;
     });
+    expect(picker.mock.calls).toHaveLength(1);
+    expect(picker.mock.calls[0][0].signal?.aborted, "unexpected abort").toBe(
+      false,
+    );
     expect(await screen.findByText(/FIT import was not added/)).toBeVisible();
     expect(screen.queryByText(/ready to review/)).not.toBeInTheDocument();
     assertRelationships(h.app.data, 0, 0);

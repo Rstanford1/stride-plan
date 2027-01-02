@@ -104,8 +104,8 @@ export function RaceRecords({
     }
   }
   return (
-    <section className="panel race-records" aria-labelledby="race-log-title">
-      <h2 id="race-log-title">My races</h2>
+    <section className="race-records" aria-labelledby="race-log-title">
+      <h3 id="race-log-title">My races</h3>
       <p>Race records keep result times separate from training mileage.</p>
       <button
         ref={add}
@@ -119,7 +119,7 @@ export function RaceRecords({
       {races.length === 0 && <p>No race records in this period.</p>}
       {races.map((r) => (
         <article key={r.id}>
-          <h3>{r.name}</h3>
+          <h4>{r.name}</h4>
           <p>
             <time dateTime={r.date}>
               {formatDate(r.date, { year: "numeric" })}
