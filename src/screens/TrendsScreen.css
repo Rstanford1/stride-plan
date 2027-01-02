@@ -376,3 +376,38 @@
 .overview-controls [role="status"] {
   margin-inline-start: var(--space-2);
 }
+
+.season-picker {
+  min-width: 0;
+  margin-block: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.season-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block: var(--space-2);
+}
+.season-actions label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-width: 0;
+}
+.season-actions input,
+.season-actions select {
+  min-height: var(--control-height);
+  min-width: 0;
+  max-width: 100%;
+  width: auto;
+}
+.season-actions select {
+  width: min(20rem, 50vw);
+  text-overflow: ellipsis;
+}
+.season-actions input[type="date"] {
+  color-scheme: inherit;
+}

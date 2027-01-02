@@ -17,16 +17,18 @@ export function ComparableRuns({
   journals,
   credits,
   open,
+  range,
 }: {
   sessions: Inputs[0];
   activities: Inputs[1];
   journals: Inputs[2];
   credits: Inputs[3];
+  range?: Inputs[4];
   open?: (id: string) => void;
 }) {
   const { runs, missing } = useMemo(
-    () => comparableRuns(sessions, activities, journals, credits),
-    [sessions, activities, journals, credits],
+    () => comparableRuns(sessions, activities, journals, credits, range),
+    [sessions, activities, journals, credits, range],
   );
   const [index, setIndex] = useState<number>();
   const selected = runs[index ?? -1] ?? runs.at(-1);

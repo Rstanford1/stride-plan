@@ -2,9 +2,13 @@
 
 ## Resume and load context
 
-“Continue development” means resume the authorized queue and keep working
+“Resume development or Continue development” means resume the authorized queue and keep working
 through implementation, verification, and recoverable checkpoints. Continue
-independent approved work while a separate decision is pending.
+independent approved work while a separate decision is pending. After each
+verified integration update the checkpoint and start the next eligible slice.
+The owner resumed feature work and authorized routine PR creation, updates,
+review and merges. This supersedes earlier pauses and per-merge approval
+language. Respect explicit holds. Personal trial and release still require approval.
 
 1. Start at [Active work and resumption](docs/ACTIVE_TASK.md). Use its live PRs
    and `git worktree list` to find an existing authorized checkout and its
@@ -58,6 +62,19 @@ Before complex work, consult the roadmap's External Reuse Map entry and
 verify promising libraries, components, subsystems, or skills at adoption
 time. Favor verified product progress per unit of coding usage and owner
 effort. Add shared foundations when they materially reduce rework or risk.
+
+Use `$stride-engineering` for diagnosis, test-first changes and PR review.
+Routine dependencies, tools, skills and MCP setup are authorized. Inspect source,
+scripts, license, maintenance, permissions, dependencies, compatibility and
+network behavior first. Adopt useful scoped tools, verify discovery and use
+them. Prefer Git, gh and existing scripts over duplicate services. Limit context
+and logs, avoid redundant reviewers and retain settled decisions. Require owner
+approval for new account grants, sensitive access or host protection changes.
+
+For UI changes use `$make-interfaces-feel-better` for layout and feedback,
+`$better-accessibility` for controls and focus, and `$improve-animations`
+only for motion issues. Load relevant references only. Verify with focused
+Playwright and `pnpm test:a11y`. The approved visual spec governs.
 
 ## Debug, verify and checkpoint
 
