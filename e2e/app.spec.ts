@@ -696,6 +696,13 @@ test("@a11y logs an unplanned run on a Rest day without changing the plan", asyn
   await expect(
     page.getByRole("button", { pressed: true }).filter({ hasText: "3.75 mi" }),
   ).toBeVisible();
+  await page.getByRole("button", { name: /^Today,/ }).click();
+  await page.getByRole("button", { name: "Log unplanned run" }).click();
+  const shoes = dialog.getByRole("combobox", { name: /^Shoes/ });
+  await expect(shoes).toHaveValue("");
+  await expect(shoes.locator('option[value="shoe-workout"]')).toHaveText(
+    "Blue pair — 3.8 mi",
+  );
 });
 
 test("confirms, retries and corrects one manual run without double-crediting shoes", async ({
@@ -1803,4 +1810,35 @@ test("@a11y Performance lists only confirmed race results across restart", async
   await expect(
     page.getByRole("button", { pressed: true }).filter({ hasText: "3.10 mi" }),
   ).toBeVisible();
+});
+
+test("@a11y adds a shoe without changing defaults or prior mileage", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 480, height: 800 });
+  const shoes = page.getByRole("button", { name: /^Shoes,/ });
+  await shoes.click();
+  const add = page.getByRole("button", { name: "Add shoe" });
+  await add.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Model").fill("Lake");
+  await dialog.getByLabel("Brand").fill("Example");
+  await dialog.getByLabel("Category").selectOption("Daily Trainer");
+  await checkAccessibility(dialog);
+  await dialog.getByRole("button", { name: "Save shoe" }).press("Enter");
+  await expect(add).toBeFocused();
+  const pair = page.getByRole("button", { name: /Lake.*Active/ });
+  await expect(pair).toHaveAttribute("aria-pressed", "true");
+  await expect(pair).toContainText("0 mi");
+  await expect(pair).not.toContainText("Default shoe");
+  await page.reload();
+  await shoes.click();
+  await expect(pair).toHaveCount(1);
+  await page.getByRole("button", { name: /^Today,/ }).click();
+  await page.getByRole("button", { name: "Log unplanned run" }).click();
+  const picker = dialog.getByRole("combobox", { name: /^Shoes/ });
+  await expect(picker).toHaveValue("");
+  await expect(
+    picker.locator("option").filter({ hasText: "Lake" }),
+  ).toHaveCount(1);
 });

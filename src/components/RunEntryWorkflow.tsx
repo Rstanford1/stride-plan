@@ -6,7 +6,10 @@ import {
   legacyCandidates,
   reviewLegacyCandidates,
 } from "../data/legacy-activity-review";
-import { journalForSession } from "../domain/logical-activity-accounting";
+import {
+  journalForSession,
+  projectShoeMileage,
+} from "../domain/logical-activity-accounting";
 import type {
   ConfirmationCommand,
   CorrectionCommand,
@@ -99,6 +102,7 @@ export function RunEntryWorkflow({
 }) {
   const { data, saveRunEntry, confirmLogicalActivity, correctLogicalActivity } =
     useAppData();
+  const shoeMiles = useMemo(() => projectShoeMileage(data).totals, [data]);
   const plannedSessionId = session?.id ?? null;
   const assignedDate = session ? session.scheduledDate : unplannedDate;
   const unplannedJournalId = useRef<string | null>(null);
@@ -1044,7 +1048,9 @@ export function RunEntryWorkflow({
                 )
                 .map((shoe) => (
                   <option key={shoe.id} value={shoe.id}>
-                    {shoe.name} — {shoe.mileageMiles.toFixed(1)} mi
+                    {shoe.name} —{" "}
+                    {(shoeMiles.get(shoe.id) ?? shoe.mileageMiles).toFixed(1)}{" "}
+                    mi
                   </option>
                 ))}
             </select>
