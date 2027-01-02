@@ -459,6 +459,7 @@ fn validate_activation(request: &ActivationRequest) -> Result<(Value, Value, Val
         "journals",
         "settings",
         "importFingerprints",
+        "races",
         "shoes",
         "fitSources",
         "fitSourceActivities",

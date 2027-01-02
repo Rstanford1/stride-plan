@@ -53,6 +53,7 @@ export function seasonPresets(
     years.add(date.slice(0, 4));
   }
   year(today);
+  for (const race of data.races ?? []) year(race.date);
   const plans = new Map<string, Season>();
   function add(id: string, source: string | undefined, date: string) {
     year(date);

@@ -1,3 +1,4 @@
+import type { RaceRecord } from "../domain/types";
 import {
   createContext,
   useCallback,
@@ -78,6 +79,7 @@ interface AppContextValue {
     swap: WeekSwap,
   ) => Promise<{ undo: WeekSwap } | { error: string }>;
   addSession: (session: PlannedSession) => void;
+  saveRace: (race: RaceRecord) => Promise<void>;
   saveJournal: (entry: JournalEntry) => void;
   saveRunEntry: (
     sessionId: string,
@@ -561,6 +563,22 @@ export function AppProvider({
     }));
   }, []);
 
+  const saveRace = useCallback(
+    async (race: RaceRecord) => {
+      const next = setData((current) => ({
+        ...current,
+        races: [...(current.races ?? []).filter((r) => r.id !== race.id), race],
+      }));
+      if (!next)
+        throw new DataIntegrityError(
+          "inaccessible",
+          "Race cannot be saved while data is unresolved.",
+        );
+      await saveSnapshot(next);
+    },
+    [saveSnapshot, setData],
+  );
+
   const saveRunEntry = useCallback(
     async (sessionId: string, update: SessionUpdate, entry: JournalEntry) => {
       const next = setData((current) => {
@@ -692,6 +710,7 @@ export function AppProvider({
       commitWeekSwap,
       addSession,
       saveJournal,
+      saveRace,
       saveRunEntry,
       addShoe,
       updateActivity,
@@ -721,6 +740,7 @@ export function AppProvider({
       commitWeekSwap,
       addSession,
       saveJournal,
+      saveRace,
       saveRunEntry,
       addShoe,
       updateActivity,
