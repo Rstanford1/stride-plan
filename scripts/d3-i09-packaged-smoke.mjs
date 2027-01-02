@@ -310,6 +310,8 @@ async function readSnapshot() {
   await checkOwnedFile(database);
   const db = new DatabaseSync(database, { readOnly: true });
   try {
+    // The running app may still hold the write lock when the import status changes.
+    db.exec("PRAGMA busy_timeout = 1000");
     assert.equal(
       db.prepare("PRAGMA integrity_check").get().integrity_check,
       "ok",
