@@ -44,6 +44,9 @@ test("@a11y race records require link confirmation and keep independent times ac
   await save.click();
   await expect(dialog.getByRole("checkbox")).toBeFocused();
   await dialog.getByRole("checkbox").press("Space");
+  expect(
+    (await dialog.getByRole("checkbox").boundingBox())!.width,
+  ).toBeLessThan(32);
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     await checkAccessibility(dialog);

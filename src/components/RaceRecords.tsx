@@ -106,7 +106,7 @@ export function RaceRecords({
   return (
     <section className="race-records" aria-labelledby="race-log-title">
       <h3 id="race-log-title">My races</h3>
-      <p>Race records keep result times separate from training mileage.</p>
+      <p>Adding a race leaves training mileage unchanged.</p>
       <button
         ref={add}
         className="button secondary"
@@ -213,8 +213,7 @@ export function RaceRecords({
               <input name="location" defaultValue={editing?.location} />
             </label>
             <p className="full" id="race-time-help">
-              Optional times · M:SS or H:MM:SS. Enter each source separately.
-              Garmin times are entered by hand.
+              Optional times · M:SS or H:MM:SS. Enter Garmin times by hand.
             </p>
             {clocks.map(([key, label]) => (
               <label key={key}>
@@ -263,7 +262,7 @@ export function RaceRecords({
               </label>
             )}
             {linked && linked !== editing?.activityId && (
-              <label className="full" key={linked}>
+              <label className="full race-link-confirm" key={linked}>
                 <input type="checkbox" required /> Confirm activity link
               </label>
             )}

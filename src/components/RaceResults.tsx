@@ -23,7 +23,7 @@ export function RaceResults({
         activity records.
       </p>
       {races.length === 0 ? (
-        <p>No confirmed races in this period.</p>
+        <p>No confirmed runs marked as races in this period.</p>
       ) : (
         <div
           className="analytics-scroll-table"

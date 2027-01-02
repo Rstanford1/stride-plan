@@ -1760,7 +1760,7 @@ test("@a11y Performance lists only confirmed race results across restart", async
   }
   await performance();
   await expect(
-    page.getByText("No confirmed races in this period."),
+    page.getByText("No confirmed runs marked as races in this period."),
   ).toBeVisible();
   await page.getByRole("button", { name: /^Today,/ }).click();
   await page.getByRole("button", { name: "Log unplanned run" }).click();
