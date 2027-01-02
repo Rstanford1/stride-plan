@@ -9,6 +9,22 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
 ## Current Analytics checkpoint
 
+Owner resumed approved development. [PR #97](https://github.com/Rstanford1/stride-plan/pull/97)
+merged at f1d5cbb. Worktree seasons-integrated on codex/seasons-integrated
+replayed the three commits after 2aeaed4 through e3f8d32. Only the #96 Rust
+changes differ from 8cae8c1 (538 tests, build and 50 Chromium workflows,
+including five axe checks). At 4d061aa all 50 Chromium workflows passed including recovery-adjacent
+season edits and restart. The read failure and retry regression protects saved
+preferences. At 1e88d40 all 540 tests passed including a confirmed workout
+assigned across New Year. Check the live PR for final build, browser and CI.
+Fresh Codex skills/list found four enabled repository skills without errors.
+After integration recover confirmed race results from 76d1010, cross-check
+b5318ee and use the season-filtered credits in Performance (visual spec 7.5).
+Use [engineering guidance](../.agents/skills/stride-engineering/SKILL.md)
+for the change and final review. Keep VirtualBox for persistent installed
+recovery. Consider disposable Windows Sandbox for isolated single-run checks
+when it reduces setup over the existing harness. No installed season acceptance.
+
 Performance on codex/performance-check follows frontend handoff 7.5 after
 #92. Primary workout history shows labeled work laps with source numbers
 and combined pace. Raw FIT laps lack work labels. Never infer logical
@@ -38,7 +54,14 @@ keyboard movement past hidden items, restart and both themes with axe.
 The Training paces view counts each active plan run once per explicit zone,
 including recovery references. Core and flexible denominators stay separate.
 Recorded time in zone is unavailable. See PR #97 for revision checks.
-Confirm season boundaries before filtering across Analytics views.
+The owner approved overlapping named seasons with inclusive custom dates,
+calendar years, activated plan ranges and All Time across all three views.
+The selection and editable ranges persist in
+local UI preferences outside the training snapshot. Plan presets use the
+original activated days. Weekly panels retain the current plan. Confirmed
+runs outside those weeks use assigned dates and a separate summary detail.
+Filtering never reactivates plans or changes recorded evidence.
+The next open Performance decision is the source for benchmark history.
 Benchmark formulas and historical profiles lack approved inputs. Preserve race work at 76d1010 and b5318ee for the later
 race milestone. Installed acceptance stays separate.
 
@@ -53,7 +76,7 @@ race milestone. Installed acceptance stays separate.
   Use the approved visual spec and synthetic fixtures. No global install.
 - PR #94 refreshed Vite, Vitest, ws and js-yaml. Dependabot alerts and default CodeQL scans are on.
   Check GitHub for native alerts and run `pnpm audit` for the JS lockfile.
-  CodeRabbit config is advisory only and needs a separate owner-authorized
+  PR #96 updated the ZIP reader. CodeRabbit config is advisory only and needs a separate owner-authorized
   GitHub App installation restricted to this repository.
 
 ## Independent integrity audit closed

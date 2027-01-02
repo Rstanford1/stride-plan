@@ -387,3 +387,102 @@ test("@a11y Performance keeps original work lap numbers and weights pace by dist
     await checkAccessibility(panel);
   }
 });
+
+test("@a11y named seasons share inclusive dates across views, edits and restart", async ({
+  page,
+}) => {
+  const { data, date } = weeklyFixture(undefined, true);
+  await page.addInitScript((snapshot) => {
+    if (!localStorage.getItem("stride-plan:data:v1"))
+      localStorage.setItem("stride-plan:data:v1", snapshot);
+  }, JSON.stringify(data));
+  await page.setViewportSize({ width: 480, height: 800 });
+  await page.goto("/");
+  const analytics = page.getByRole("button", { name: /^Analytics,/ });
+  await analytics.click();
+  const records = () =>
+    page.evaluate(() => localStorage.getItem("stride-plan:data:v1"));
+  const before = await records();
+  expect(before).toBeTruthy();
+  const picker = page.locator(".season-picker");
+  const select = picker.getByRole("combobox", { name: "Season" });
+  await expect(select).toHaveValue("");
+  const newButton = picker.getByRole("button", { name: "New season" });
+  await newButton.press("Enter");
+  await expect(picker.getByLabel("Name")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(newButton).toBeFocused();
+  await expect(picker.getByRole("form")).toHaveCount(0);
+  async function create(name: string) {
+    await picker.getByText("New season").press("Enter");
+    await picker.getByLabel("Name").fill(name);
+    await picker.getByLabel("Start date").fill(date);
+    await picker.getByLabel("End date").fill(date);
+    await checkAccessibility(picker);
+    await picker.getByText("Save season").press("Enter");
+    await expect(select).toBeFocused();
+    return select.inputValue();
+  }
+  const first = await create("Build");
+  await expect(
+    page.getByLabel("Weekly mileage", { exact: true }),
+  ).toContainText("2.3 mi");
+  await expect(
+    page
+      .getByRole("region", { name: "Recent activity results" })
+      .getByRole("row"),
+  ).toHaveCount(2);
+  const second = await create("Race week");
+  expect(first).not.toBe(second);
+  await checkAccessibility(picker);
+  const nav = page.getByRole("navigation", { name: "Analytics views" });
+  await nav.getByRole("button", { name: "Training" }).click();
+  await expect(select).toHaveValue(second);
+  await expect(
+    page.getByLabel("Weekly mileage", { exact: true }),
+  ).toContainText("2.3 mi");
+  await nav.getByRole("button", { name: "Performance" }).click();
+  await expect(page.getByLabel("Selected easy run")).toContainText(date);
+  await picker.getByText("Edit season").click();
+  await picker.getByLabel("Name").fill("Off season");
+  await picker.getByLabel("Start date").fill("2020-01-02");
+  await picker.getByLabel("End date").fill("2020-01-01");
+  await expect(picker.getByRole("alert")).toBeVisible();
+  await expect(picker.getByLabel("End date")).toHaveAccessibleDescription(
+    /on or after/,
+  );
+  await expect(picker.getByLabel("End date")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await picker.getByLabel("End date").fill("2020-01-03");
+  await picker.getByText("Save season").click();
+  await expect(page.getByText("No comparable easy runs yet.")).toBeVisible();
+  await page.reload();
+  await analytics.click();
+  await expect(select).toHaveValue(second);
+  await expect(select.locator("option:checked")).toContainText("Off season");
+  await expect(page.getByText("No confirmed activities yet.")).toBeVisible();
+  await picker.getByText("Delete season").click();
+  await expect(picker.getByText("Cancel")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(picker.getByText("Delete season")).toBeFocused();
+  await expect(select).toHaveValue(second);
+  await picker.getByText("Delete season").press("Enter");
+  await picker.getByText("Confirm deletion").click();
+  await expect(select).toHaveValue("");
+  await select.selectOption(first);
+  await expect(select.locator("option:checked")).toContainText("Build");
+  await select.selectOption("year:" + date.slice(0, 4));
+  await expect(
+    page
+      .getByRole("region", { name: "Recent activity results" })
+      .getByRole("row"),
+  ).toHaveCount(3);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  expect(await records()).toBe(before);
+});

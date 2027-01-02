@@ -1,10 +1,27 @@
+import { includesDate, type Range } from "../domain/seasons";
+import type { LogicalActivityCredit } from "../domain/logical-activity-accounting";
 import type { Activity } from "../domain/types";
 import { formatDuration, formatRecordedMiles, paceFrom } from "../utils/format";
 
-export function WorkoutTrend({ activities }: { activities: Activity[] }) {
+export function WorkoutTrend({
+  activities,
+  credits,
+  range,
+}: {
+  activities: Activity[];
+  credits: Pick<LogicalActivityCredit, "assignedDate" | "fitActivityIds">[];
+  range?: Range;
+}) {
+  const assigned = new Map(
+    credits.flatMap((c) =>
+      c.fitActivityIds.map((id) => [id, c.assignedDate] as const),
+    ),
+  );
   const workouts = activities
     .filter((a) => a.isPrimary && a.role === "primary-workout")
     .map((activity) => {
+      const date =
+        assigned.get(activity.id) ?? activity.occurredAt.slice(0, 10);
       const work = activity.laps.flatMap((lap, i) =>
         lap.role === "work" ? [{ lap, number: i + 1 }] : [],
       );
@@ -18,13 +35,18 @@ export function WorkoutTrend({ activities }: { activities: Activity[] }) {
       );
       return {
         activity,
+        date,
         work,
         pace: paceFrom(miles, seconds),
         count: usable.length,
       };
     })
-    .filter((w) => w.work.length)
-    .sort((a, b) => b.activity.occurredAt.localeCompare(a.activity.occurredAt));
+    .filter((w) => w.work.length && includesDate(range, w.date))
+    .sort(
+      (a, b) =>
+        b.date.localeCompare(a.date) ||
+        b.activity.occurredAt.localeCompare(a.activity.occurredAt),
+    );
   return (
     <section
       className="panel workout-trend"
@@ -40,11 +62,11 @@ export function WorkoutTrend({ activities }: { activities: Activity[] }) {
             laps with both values. A lap may cover part of a repetition or
             several repetitions.
           </p>
-          {workouts.map(({ activity, work, pace, count }) => (
+          {workouts.map(({ activity, date, work, pace, count }) => (
             <details className="table-alternative" key={activity.id}>
               <summary>
-                {activity.occurredAt.slice(0, 10)} · {pace} · {count} of{" "}
-                {work.length} work laps timed with distance
+                {date} · {pace} · {count} of {work.length} work laps timed with
+                distance
               </summary>
               <p>{activity.fileName}</p>
               <div
