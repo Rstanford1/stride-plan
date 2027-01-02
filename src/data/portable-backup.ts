@@ -42,7 +42,24 @@ const preview = z
   })
   .strict();
 
-export type PortableBackupPreview = z.infer<typeof preview>;
+function verifiedPreview(checked: z.infer<typeof checkedPreview>) {
+  const data = parseSnapshotJson(checked.snapshot);
+  validateSnapshot(data);
+  const records = z
+    .object({
+      schemaVersion: z.literal(checked.preview.snapshotVersion),
+      shoes: z.array(z.unknown()),
+      races: z.array(z.unknown()).optional(),
+    })
+    .parse(data);
+  return {
+    ...checked.preview,
+    shoeCount: records.shoes.length,
+    raceCount: records.races?.length ?? 0,
+  };
+}
+
+export type PortableBackupPreview = ReturnType<typeof verifiedPreview>;
 
 export async function previewPortableBackup() {
   if (!portableBackupAvailable())
@@ -52,8 +69,7 @@ export async function previewPortableBackup() {
   });
   const checked = checkedPreview.nullable().parse(response);
   if (!checked) return null;
-  validateSnapshot(parseSnapshotJson(checked.snapshot));
-  return checked.preview;
+  return verifiedPreview(checked);
 }
 
 const profile = z.enum(["existing", "empty", "interruptedRestore"]);
@@ -85,8 +101,7 @@ export async function preparePortableRestore() {
   if (response === null) return null;
   try {
     const checked = candidate.parse(response);
-    validateSnapshot(parseSnapshotJson(checked.snapshot));
-    return { ticket: checked.ticket, preview: checked.preview };
+    return { ticket: checked.ticket, preview: verifiedPreview(checked) };
   } catch (failure) {
     await cancelPortableRestore().catch(() => undefined);
     throw failure;

@@ -125,6 +125,8 @@ it("previews a verified portable backup without changing the current journal", a
       fitFiles: 2,
       planFiles: 1,
       garminReceipts: 1,
+      raceCount: 0,
+      shoeCount: 4,
     })
     .mockResolvedValueOnce(null);
   const raw = serializeBackup(createInitialData());
@@ -149,6 +151,8 @@ it("previews a verified portable backup without changing the current journal", a
     name: "Portable backup preview",
   });
   expect(preview).toHaveTextContent("Original FIT files: 2");
+  expect(preview).toHaveTextContent("Race records: 0");
+  expect(preview).toHaveTextContent("Shoes: 4");
   expect(preview).toHaveTextContent("Original plan files: 1");
   expect(preview).toHaveTextContent("Garmin provenance receipts: 1");
   expect(screen.getByText("Portable backup verified.")).toBeVisible();

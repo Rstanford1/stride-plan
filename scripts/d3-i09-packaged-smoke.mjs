@@ -626,9 +626,18 @@ try {
   let choose = page.getByRole("button", { name: "Choose portable backup" });
   await choose.click();
   await chooseBackup("Open", portableArchive);
+  const previewPanel = page.getByRole("region", {
+    name: "Portable backup preview",
+  });
+  await expect(previewPanel).toContainText("Original FIT files: 1", {
+    timeout: 15_000,
+  });
   await expect(
-    page.getByRole("region", { name: "Portable backup preview" }),
-  ).toContainText("Original FIT files: 1", { timeout: 15_000 });
+    previewPanel.getByText("Race records: 1", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    previewPanel.getByText(`Shoes: ${baseline.shoes.length}`, { exact: true }),
+  ).toBeVisible();
   await assert.rejects(access(database), { code: "ENOENT" });
   await page.getByRole("button", { name: "Cancel restore" }).click();
   await expect(choose).toBeVisible();
