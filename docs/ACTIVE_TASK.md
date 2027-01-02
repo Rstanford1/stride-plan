@@ -13,7 +13,13 @@ Owner resumed approved development. [PR #97](https://github.com/Rstanford1/strid
 merged at f1d5cbb. Worktree seasons-integrated on codex/seasons-integrated
 replayed the three commits after 2aeaed4 through e3f8d32. Only the #96 Rust
 changes differ from 8cae8c1 (538 tests, build and 50 Chromium workflows,
-including five axe checks). Verify preference recovery before integration.
+including five axe checks). At 4d061aa all 50 Chromium workflows passed including recovery-adjacent
+season edits and restart. The read failure and retry regression protects saved
+preferences. At 1e88d40 all 540 tests passed including a confirmed workout
+assigned across New Year. Check the live PR for final build, browser and CI.
+Fresh Codex skills/list found four enabled repository skills without errors.
+After integration recover confirmed race results from 76d1010, cross-check
+b5318ee and use the season-filtered credits in Performance (visual spec 7.5).
 Use [engineering guidance](../.agents/skills/stride-engineering/SKILL.md)
 for the change and final review. Keep VirtualBox for persistent installed
 recovery. Consider disposable Windows Sandbox for isolated single-run checks
@@ -50,7 +56,7 @@ including recovery references. Core and flexible denominators stay separate.
 Recorded time in zone is unavailable. See PR #97 for revision checks.
 The owner approved overlapping named seasons with inclusive custom dates,
 calendar years, activated plan ranges and All Time across all three views.
-On codex/analytics-seasons the selection and editable ranges persist in
+The selection and editable ranges persist in
 local UI preferences outside the training snapshot. Plan presets use the
 original activated days. Weekly panels retain the current plan. Confirmed
 runs outside those weeks use assigned dates and a separate summary detail.
