@@ -421,7 +421,7 @@ test("Today controls work by keyboard with visible focus", async ({ page }) => {
   ).toHaveAttribute("aria-expanded", "false");
 });
 
-test("logs an unplanned run on a Rest day without changing the plan", async ({
+test("@a11y logs an unplanned run on a Rest day without changing the plan", async ({
   page,
 }) => {
   await page.clock.setFixedTime(new Date(2026, 10, 20, 12));
@@ -658,7 +658,31 @@ test("logs an unplanned run on a Rest day without changing the plan", async ({
   ).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: /^Shoes,/ }).click();
-  await page.getByRole("button", { name: /Blue pair.*Retired/ }).click();
+  const retired = page.getByText("Retired shoes (1)", { exact: true });
+  const bluePair = page.getByRole("button", { name: /Blue pair.*Retired/ });
+  await expect(bluePair).toBeHidden();
+  await retired.press("Enter");
+  await bluePair.press("Enter");
+  await expect(bluePair).toHaveAttribute("aria-pressed", "true");
+  await page.setViewportSize({ width: 480, height: 800 });
+  await expect(ledger.getByRole("row")).toHaveCount(2);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const list = page.getByRole("region", { name: "Your shoes" });
+  const detail = page.getByRole("region", { name: "Blue pair" });
+  const ratio =
+    (await list.boundingBox())!.width / (await detail.boundingBox())!.width;
+  expect(ratio).toBeGreaterThan(0.5);
+  expect(ratio).toBeLessThan(0.58);
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await checkAccessibility(list);
+    await checkAccessibility(detail);
+  }
   await expect(page.getByText("Trail Shoe", { exact: true })).toBeVisible();
   await expect(page.getByText(/Mileage goal.*400/)).toBeVisible();
   await page.getByRole("button", { name: "Reactivate shoe" }).click();
@@ -667,6 +691,11 @@ test("logs an unplanned run on a Rest day without changing the plan", async ({
   ).toBeVisible();
   await expect(ledger.getByRole("row")).toHaveCount(2);
   await expect(ledger.getByRole("cell", { name: "3.75 mi" })).toBeVisible();
+  await expect(retired).toHaveCount(0);
+  await ledger.getByRole("button", { name: "View in History" }).press("Enter");
+  await expect(
+    page.getByRole("button", { pressed: true }).filter({ hasText: "3.75 mi" }),
+  ).toBeVisible();
 });
 
 test("confirms, retries and corrects one manual run without double-crediting shoes", async ({
@@ -1751,9 +1780,12 @@ test("@a11y Performance lists only confirmed race results across restart", async
   await expect(results.getByText("3.10 mi")).toBeVisible();
   await expect(results.getByText("22:15")).toBeVisible();
   await expect(results.getByText("7:11/mi")).toBeVisible();
-  await checkAccessibility(
-    page.getByRole("region", { name: "Race results", exact: true }),
-  );
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await checkAccessibility(
+      page.getByRole("region", { name: "Race results", exact: true }),
+    );
+  }
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

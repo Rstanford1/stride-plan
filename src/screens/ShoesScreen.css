@@ -14,3 +14,17 @@
   min-width: 0;
   width: 100%;
 }
+
+.retired-shoes summary {
+  cursor: pointer;
+  padding-block: var(--space-3);
+  font-weight: 600;
+}
+.shoe-item span,
+.shoe-detail {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.shoe-item > strong {
+  font-variant-numeric: tabular-nums;
+}
