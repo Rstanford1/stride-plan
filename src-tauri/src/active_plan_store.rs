@@ -726,6 +726,7 @@ impl Store {
         let mut db = self.connect(true).await?;
         let version = check_schema(&mut db).await?;
         if version != 5 {
+            db.close().await?;
             return Ok(ActiveInspection {
                 contract_version: 1,
                 activation_id: None,
@@ -735,6 +736,8 @@ impl Store {
             });
         }
         let rows = sqlx::query("SELECT record_id,source_hash,payload FROM active_plan_records WHERE record_kind='activation' ORDER BY sequence").fetch_all(&mut db).await?;
+        // Release the SQLite worker's Windows file handle before returning to the caller.
+        db.close().await?;
         if rows.is_empty() {
             return Err(error("corrupt"));
         }
