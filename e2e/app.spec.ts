@@ -1287,15 +1287,38 @@ test("corrects verified FIT feedback from History and reopens it with one shoe c
     throw new Error("Expected synthetic confirmation");
   data.schemaVersion = 7;
   data.logicalActivities = confirmed.state;
+  // Only the explicitly labeled workout supplies a work lap.
+  data.activities = [
+    {
+      id: "synthetic-correction-fit",
+      sourceHash,
+      fileName: "synthetic-correction.fit",
+      occurredAt: time,
+      importedAt: time,
+      isPrimary: true,
+      role: "primary-workout",
+      distanceMiles: 5,
+      laps: [
+        {
+          id: "synthetic-lap",
+          role: "work",
+          distanceMiles: 4000 / 1609.344,
+          durationSeconds: 1080,
+        },
+      ],
+    },
+  ];
   await page.evaluate(
     (value) => localStorage.setItem("stride-plan:data:v1", value),
     JSON.stringify(data),
   );
   await page.reload();
 
-  const activity = page.getByRole("button", { name: /^Activities,/ });
-  await activity.click();
-  await page.getByRole("button", { name: "History", exact: true }).click();
+  await page.getByRole("button", { name: /^Analytics,/ }).click();
+  await page.getByRole("button", { name: "Performance", exact: true }).click();
+  const trend = page.getByRole("region", { name: "Workout repetition trend" });
+  await trend.getByText(/1 of 1 work laps/).press("Enter");
+  await trend.getByRole("button", { name: "View in History" }).press("Enter");
   const analysis = page.getByRole("region", {
     name: "Recorded activity analysis",
   });
