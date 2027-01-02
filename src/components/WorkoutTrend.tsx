@@ -18,9 +18,7 @@ export function WorkoutTrend({
   open?: (id: string) => void;
 }) {
   const assigned = new Map(
-    credits.flatMap((c) =>
-      c.fitActivityIds.map((id) => [id, c] as const),
-    ),
+    credits.flatMap((c) => c.fitActivityIds.map((id) => [id, c] as const)),
   );
   const workouts = activities
     .filter((a) => a.isPrimary && a.role === "primary-workout")
