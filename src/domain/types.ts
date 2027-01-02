@@ -256,7 +256,24 @@ export interface AppSettings {
   recoveryHrHigh?: number;
 }
 
+export interface RaceRecord {
+  id: string;
+  name: string;
+  date: string;
+  distance: number;
+  unit: "mi" | "km";
+  location?: string;
+  notes?: string;
+  manualSeconds?: number;
+  officialSeconds?: number;
+  chipSeconds?: number;
+  gunSeconds?: number;
+  garminSeconds?: number;
+  activityId?: string;
+}
+
 export interface AppData {
+  races?: RaceRecord[];
   schemaVersion: number;
   days?: PlannedDay[];
   sessions: PlannedSession[];

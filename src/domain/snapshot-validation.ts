@@ -316,6 +316,28 @@ const common = {
     .strict(),
   importFingerprints: z.array(id),
 };
+const resultTime = number.int().positive().optional();
+const races = z
+  .array(
+    z
+      .object({
+        id,
+        name: text.refine((value) => !!value.trim()),
+        date,
+        distance: number.positive(),
+        unit: z.enum(["mi", "km"]),
+        location: text.optional(),
+        notes: text.optional(),
+        manualSeconds: resultTime,
+        officialSeconds: resultTime,
+        chipSeconds: resultTime,
+        gunSeconds: resultTime,
+        garminSeconds: resultTime,
+        activityId: id.optional(),
+      })
+      .strict(),
+  )
+  .optional();
 const empty = z.array(z.never()).optional();
 const versions = {
   2: z
@@ -349,6 +371,7 @@ const versions = {
     .object({
       ...common,
       schemaVersion: z.literal(4),
+      races,
       shoes: z.array(shoe),
       fitSources: z.array(source),
       fitSourceActivities: z.array(sourceActivity),
@@ -359,6 +382,7 @@ const versions = {
     .object({
       ...common,
       schemaVersion: z.literal(5),
+      races,
       days: z.array(dayV5),
       sessions: z.array(sessionV5),
       shoes: z.array(shoe),
@@ -371,6 +395,7 @@ const versions = {
     .object({
       ...common,
       schemaVersion: z.literal(7),
+      races,
       days: z.array(dayV5).optional(),
       sessions: z.array(sessionV5),
       shoes: z.array(shoe),
@@ -437,6 +462,15 @@ export function validateSnapshot(value: unknown): void {
         "corrupted",
         `Missing ${label} reference in saved data.`,
       );
+  }
+  if ("races" in data && data.races) {
+    const confirmed = new Set(
+      "logicalActivities" in data
+        ? data.logicalActivities.activities.map((a) => a.id)
+        : [],
+    );
+    for (const race of data.races)
+      reference(race.activityId, confirmed, "race activity");
   }
   const sessions = new Set(data.sessions.map((x) => x.id));
   const shoes = new Set(data.shoes?.map((x) => x.id));

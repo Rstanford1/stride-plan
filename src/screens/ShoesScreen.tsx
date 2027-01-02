@@ -1,6 +1,7 @@
+import { Modal } from "../components/Modal";
 import { shoeCategories, type Shoe } from "../domain/types";
 import { Footprints } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useAppData } from "../data/app-context";
 import { formatDate, formatMiles, formatRecordedMiles } from "../utils/format";
 import { projectShoeMileage } from "../domain/logical-activity-accounting";
@@ -11,7 +12,13 @@ export function ShoesScreen({
 }: {
   openConfirmedActivity: (id: string) => void;
 }) {
-  const { data, updateShoe } = useAppData();
+  const { data, updateShoe, addShoe } = useAppData();
+  const [adding, setAdding] = useState(false);
+  const addButton = useRef<HTMLButtonElement>(null);
+  function closeAdd() {
+    setAdding(false);
+    requestAnimationFrame(() => addButton.current?.focus());
+  }
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const projected = projectShoeMileage(data);
   const shoes = data.shoes
@@ -34,7 +41,9 @@ export function ShoesScreen({
         <Footprints size={19} aria-hidden="true" />
         <span>
           <strong>{shoe.name}</strong>
-          {shoe.model && <small>{shoe.model}</small>}
+          {shoe.model && shoe.model !== shoe.name && (
+            <small>{shoe.model}</small>
+          )}
           <small>
             {shoe.retired ? "Retired" : "Active"}
             {shoe.isDefault && " · Default shoe"}
@@ -63,7 +72,28 @@ export function ShoesScreen({
             {activeCount} active {activeCount === 1 ? "pair" : "pairs"}
           </span>
         )}
+        <button
+          ref={addButton}
+          type="button"
+          className="button primary"
+          onClick={() => setAdding(true)}
+        >
+          Add shoe
+        </button>
       </header>
+      {adding && (
+        <Modal title="Add shoe" onClose={closeAdd}>
+          <ShoeEditor
+            onCancel={closeAdd}
+            onSave={(fields) => {
+              const id = crypto.randomUUID();
+              addShoe({ ...fields, id, mileageMiles: 0, isDefault: false });
+              setSelectedId(id);
+              closeAdd();
+            }}
+          />
+        </Modal>
+      )}
       {projected.unresolved.length > 0 && (
         <p role="status">
           Some historical shoe allocations need review before their totals can
@@ -74,7 +104,7 @@ export function ShoesScreen({
         <div className="panel shoes-empty">
           <Footprints size={26} aria-hidden="true" />
           <h2>No shoes recorded</h2>
-          <p>Shoes added to your running records will appear here.</p>
+          <p>Add a pair to track mileage from confirmed runs.</p>
         </div>
       ) : (
         <div className="shoes-grid">
@@ -219,38 +249,68 @@ function ShoeDetails({ shoe }: { shoe: Shoe }) {
       </>
     );
   return (
+    <ShoeEditor
+      shoe={shoe}
+      onCancel={() => setEditing(false)}
+      onSave={(fields) => {
+        updateShoe(shoe.id, fields);
+        setEditing(false);
+      }}
+    />
+  );
+}
+
+function ShoeEditor({
+  shoe,
+  onCancel,
+  onSave,
+}: {
+  shoe?: Shoe;
+  onCancel: () => void;
+  onSave: (
+    fields: Pick<Shoe, "name" | "model" | "brand" | "category" | "goalMiles">,
+  ) => void;
+}) {
+  const [error, setError] = useState("");
+  return (
     <form
       className="shoe-editor"
       onSubmit={(event) => {
         event.preventDefault();
         const fields = new FormData(event.currentTarget);
         const read = (key: string) => String(fields.get(key) ?? "").trim();
-        if (!read("name")) return;
-        updateShoe(shoe.id, {
-          name: read("name"),
+        const name = read("name") || read("model");
+        if (!name) {
+          setError("Enter a model or nickname.");
+          return;
+        }
+        onSave({
+          name,
           brand: read("brand") || undefined,
           model: read("model") || undefined,
           category: shoeCategories.find((c) => c === read("category")),
           goalMiles: read("goal") ? Number(read("goal")) : undefined,
         });
-        setEditing(false);
       }}
     >
       <label>
         Nickname
-        <input name="name" required pattern=".*\S.*" defaultValue={shoe.name} />
+        <input
+          name="name"
+          defaultValue={shoe?.name === shoe?.model ? "" : shoe?.name}
+        />
       </label>
       <label>
         Brand
-        <input name="brand" defaultValue={shoe.brand} />
+        <input name="brand" defaultValue={shoe?.brand} />
       </label>
       <label>
         Model
-        <input name="model" defaultValue={shoe.model} />
+        <input name="model" defaultValue={shoe?.model} />
       </label>
       <label>
         Category
-        <select name="category" defaultValue={shoe.category ?? ""}>
+        <select name="category" defaultValue={shoe?.category ?? ""}>
           <option value="">Unspecified</option>
           {shoeCategories.map((c) => (
             <option key={c}>{c}</option>
@@ -264,17 +324,14 @@ function ShoeDetails({ shoe }: { shoe: Shoe }) {
           name="goal"
           min="0.01"
           step="any"
-          defaultValue={shoe.goalMiles}
+          defaultValue={shoe?.goalMiles}
         />
       </label>
+      {error && <p role="alert">{error}</p>}
       <button className="button primary" type="submit">
-        Save changes
+        {shoe ? "Save changes" : "Save shoe"}
       </button>
-      <button
-        className="button secondary"
-        type="button"
-        onClick={() => setEditing(false)}
-      >
+      <button className="button secondary" type="button" onClick={onCancel}>
         Cancel
       </button>
     </form>

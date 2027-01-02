@@ -640,3 +640,31 @@ it.each([false, true])(
     expect(readFileSync(f.path)).toEqual(before);
   },
 );
+
+it("restores independent race records in SQLite and rejects an unknown activity link without replacing them", async () => {
+  const f = fixture(raw());
+  const base = await f.repository.load();
+  const race = {
+    id: "race",
+    name: "Road race",
+    date: "2026-04-02",
+    unit: "km",
+    distance: 10,
+    chipSeconds: 2520,
+    gunSeconds: 2535,
+  };
+  const next = { ...base, races: [race] };
+  await f.repository.save(next);
+  const saved = f.stored();
+  expect(JSON.parse(saved)).toEqual(next);
+  const reopened = new SqliteRepository(async () => f.adapter);
+  expect(await reopened.load()).toEqual(next);
+  await expect(
+    reopened.restore(
+      JSON.stringify({ ...base, races: [{ ...race, activityId: "missing" }] }),
+    ),
+  ).rejects.toThrow();
+  expect(f.stored()).toBe(saved);
+  await reopened.restore(JSON.stringify(base));
+  expect(await reopened.restore(saved)).toEqual(next);
+});

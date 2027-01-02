@@ -459,6 +459,45 @@ try {
     page.getByRole("button", { name: /Workout shoe/ }),
   ).toContainText("4.5 mi");
 
+  stage = "shoe and race entry without duplicate activity credit";
+  const prior = await readSnapshot();
+  await page.getByRole("button", { name: "Add shoe" }).click();
+  const shoeDialog = page.getByRole("dialog", { name: "Add shoe" });
+  await shoeDialog.getByLabel("Model").fill("Synthetic road pair");
+  await shoeDialog.getByRole("button", { name: "Save shoe" }).click();
+  await expect(shoeDialog).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: /Synthetic road pair/ }),
+  ).toContainText("0 mi");
+  await navigation.getByRole("button", { name: /^Analytics,/ }).click();
+  await page.getByRole("button", { name: "Performance", exact: true }).click();
+  await page.getByRole("button", { name: "Add race" }).click();
+  const raceDialog = page.getByRole("dialog", { name: "Add race" });
+  await raceDialog.getByLabel("Race name").fill("Synthetic road race");
+  await raceDialog
+    .getByLabel("Race date")
+    .fill(original.versions[0].assignedDate);
+  await raceDialog.getByLabel("Distance").fill("4.5");
+  await raceDialog.getByLabel("Unit").selectOption("mi");
+  await raceDialog.getByLabel("Chip time").fill("42:15");
+  await raceDialog.getByLabel("Gun time").fill("42:25");
+  await raceDialog.getByLabel("Activity (optional)").selectOption(original.id);
+  await raceDialog
+    .getByRole("checkbox", { name: "Confirm activity link" })
+    .check();
+  await raceDialog.getByRole("button", { name: "Save race" }).click();
+  await expect(raceDialog).toBeHidden();
+  const entered = await readSnapshot();
+  assert.equal(entered.races.length, 1);
+  assert.equal(entered.races[0].activityId, original.id);
+  assert.equal(entered.races[0].chipSeconds, 2535);
+  assert.equal(entered.races[0].gunSeconds, 2545);
+  assert.deepEqual(entered.logicalActivities, prior.logicalActivities);
+  assert.deepEqual(entered.shoes.slice(0, -1), prior.shoes);
+  assert.equal(entered.shoes.length, prior.shoes.length + 1);
+  assert.equal(entered.shoes.at(-1).isDefault, false);
+  assert.equal(entered.shoes.at(-1).mileageMiles, 0);
+
   stage = "synthetic FIT source preservation";
   await navigation.getByRole("button", { name: /^Settings,/ }).click();
   await page.locator('input[type="file"][accept=".fit"]').setInputFiles({
@@ -480,6 +519,8 @@ try {
   }
   await closeApp();
   const baseline = await snapshot();
+  assert.deepEqual(baseline.races, entered.races);
+  assert.deepEqual(baseline.shoes.at(-1), entered.shoes.at(-1));
   if (integrated) assertIntegratedSnapshot(baseline, fitHash, fixture);
   await verifyActivePlanSource();
   const corrected = activity(baseline, 2, "synthetic correction");
