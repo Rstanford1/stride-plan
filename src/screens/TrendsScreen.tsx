@@ -270,6 +270,7 @@ export function TrendsScreen({
         title: titles.get(activity.plannedSessionId ?? "") ?? "Recorded run",
       }));
   }, [confirmed, data.sessions]);
+  const summaryLabel = season ? "Season summary" : "Plan summary";
   const header = (
     <>
       <header className="training-nav page-header">
@@ -277,7 +278,7 @@ export function TrendsScreen({
           <p className="eyebrow">Only useful signals</p>
           <h1>Analytics</h1>
         </div>
-        <nav aria-label="Analytics views">
+        <nav className="view-switcher" aria-label="Analytics views">
           <button
             className={view === "overview" ? "active" : ""}
             aria-current={view === "overview" ? "page" : undefined}
@@ -497,15 +498,16 @@ export function TrendsScreen({
       {header}
       {view === "overview" ? (
         <OverviewLayout
+          summaryLabel={summaryLabel}
           modules={{
             summary: (
               <section
                 className="analytics-summary"
                 aria-labelledby="analytics-summary-title"
               >
-                <h2 id="analytics-summary-title">Plan summary</h2>
+                <h2 id="analytics-summary-title">{summaryLabel}</h2>
                 {weeklyMetrics.length === 0 && !additional.length ? (
-                  <p>No plan weeks are available.</p>
+                  <p>No plan weeks are available for this period.</p>
                 ) : (
                   <PlanSummary
                     mileage={recordedTotal(
@@ -548,6 +550,7 @@ export function TrendsScreen({
               <section aria-labelledby="core-title">
                 <h2 id="core-title">Core sessions</h2>
                 <CoreCompletion
+                  filtered={!!season}
                   sessions={planSessions}
                   today={today}
                   confirmed={confirmed}
@@ -559,7 +562,7 @@ export function TrendsScreen({
               <section aria-labelledby="analytics-run-days-title">
                 <h2 id="analytics-run-days-title">Run days and long runs</h2>
                 {weeklyMetrics.length === 0 ? (
-                  <p>No plan weeks are available.</p>
+                  <p>No plan weeks are available for this period.</p>
                 ) : (
                   <div
                     className="analytics-scroll-table"
@@ -594,7 +597,7 @@ export function TrendsScreen({
               <section aria-labelledby="analytics-recent-title">
                 <h2 id="analytics-recent-title">Recent activity</h2>
                 {recentActivities.length === 0 ? (
-                  <p>No confirmed activities yet.</p>
+                  <p>No confirmed activities in this period.</p>
                 ) : (
                   <div
                     className="analytics-scroll-table"
@@ -669,7 +672,7 @@ export function TrendsScreen({
               <section aria-labelledby="analytics-upcoming-title">
                 <h2 id="analytics-upcoming-title">Upcoming context</h2>
                 {upcomingSessions.length === 0 ? (
-                  <p>No future workouts are scheduled.</p>
+                  <p>No upcoming workouts in this period.</p>
                 ) : (
                   <ul>
                     {upcomingSessions.map((session) => (

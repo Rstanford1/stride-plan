@@ -685,6 +685,12 @@ test("@a11y logs an unplanned run on a Rest day without changing the plan", asyn
   }
   await expect(page.getByText("Trail Shoe", { exact: true })).toBeVisible();
   await expect(page.getByText(/Mileage goal.*400/)).toBeVisible();
+  await expect(detail.getByText(/396\.25 mi remaining/)).toBeVisible();
+  await detail.getByRole("button", { name: "Edit shoe" }).click();
+  await detail.getByLabel("Mileage goal").fill("3");
+  await detail.getByRole("button", { name: "Save changes" }).click();
+  await expect(detail.getByText(/0\.75 mi over goal/)).toBeVisible();
+  await expect(ledger.getByRole("cell", { name: "3.75 mi" })).toBeVisible();
   await page.getByRole("button", { name: "Reactivate shoe" }).click();
   await expect(
     page.getByRole("button", { name: /Blue pair.*Active/ }),

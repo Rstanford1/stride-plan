@@ -42,7 +42,9 @@ function readLayout(): Item[] {
 
 export function OverviewLayout({
   modules,
+  summaryLabel = labels.summary,
 }: {
+  summaryLabel?: string;
   modules: Record<Id, ReactNode>;
 }) {
   const [items, setItems] = useState(readLayout);
@@ -65,7 +67,7 @@ export function OverviewLayout({
         </p>
         <ol>
           {items.map(({ id, visible, pinned }, i) => {
-            const label = labels[id];
+            const label = id === "summary" ? summaryLabel : labels[id];
             function move(step: number) {
               const next = items.slice();
               const [item] = next.splice(i, 1);
