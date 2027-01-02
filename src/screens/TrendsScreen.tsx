@@ -1,3 +1,4 @@
+import { RaceResults } from "../components/RaceResults";
 import { WorkoutTrend } from "../components/WorkoutTrend";
 import { ComparableRuns } from "../components/ComparableRuns";
 import { TrainingPaces } from "../components/TrainingPaces";
@@ -263,6 +264,7 @@ export function TrendsScreen({
           credits={confirmed}
           open={openConfirmedActivity}
         />
+        <RaceResults credits={confirmed} open={openConfirmedActivity} />
         <WorkoutTrend activities={data.activities} />
       </div>
     );

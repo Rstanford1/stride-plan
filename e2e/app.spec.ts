@@ -1,3 +1,4 @@
+import { checkAccessibility } from "./accessibility";
 import { workoutWithPaces } from "./workout-with-paces";
 import { test, expect } from "@playwright/test";
 import { applyConfirmation } from "../src/domain/logical-activity";
@@ -1713,5 +1714,61 @@ test("draft review shows direct and named pace prescriptions before activation",
   ).toBeVisible();
   await expect(
     page.getByText(/Interval · 7:00–7:30\/mi \(420–450 s\/mi\)/).first(),
+  ).toBeVisible();
+});
+
+test("@a11y Performance lists only confirmed race results across restart", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(2026, 10, 20, 12));
+  await page.setViewportSize({ width: 480, height: 768 });
+  await page.reload();
+  async function performance() {
+    await page.getByRole("button", { name: /^Analytics,/ }).click();
+    await page
+      .getByRole("button", { name: "Performance", exact: true })
+      .press("Enter");
+  }
+  await performance();
+  await expect(
+    page.getByText("No confirmed races in this period."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /^Today,/ }).click();
+  await page.getByRole("button", { name: "Log unplanned run" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("spinbutton", { name: /Actual distance/ }).fill("3.1");
+  await dialog
+    .getByRole("combobox", { name: /^Run type/ })
+    .selectOption("race");
+  await dialog.getByRole("textbox", { name: /^Duration/ }).fill("22:15");
+  await dialog.getByRole("button", { name: "Review entry" }).click();
+  await dialog.getByRole("button", { name: "Confirm and save" }).click();
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await performance();
+  const results = page.getByRole("region", { name: "Recorded races" });
+  await expect(results.getByRole("row")).toHaveCount(2);
+  await expect(results.getByText("3.10 mi")).toBeVisible();
+  await expect(results.getByText("22:15")).toBeVisible();
+  await expect(results.getByText("7:11/mi")).toBeVisible();
+  await checkAccessibility(
+    page.getByRole("region", { name: "Race results", exact: true }),
+  );
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.getByRole("button", { name: "New season" }).press("Enter");
+  await page.getByLabel("Name", { exact: true }).fill("Before race");
+  await page.getByLabel("Start date").fill("2026-11-19");
+  await page.getByLabel("End date").fill("2026-11-19");
+  await page.getByRole("button", { name: "Save season" }).press("Enter");
+  await expect(results).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Season" }).selectOption("");
+  await expect(results.getByRole("row")).toHaveCount(2);
+  await results.getByRole("button", { name: "View in History" }).press("Enter");
+  await expect(
+    page.getByRole("button", { pressed: true }).filter({ hasText: "3.10 mi" }),
   ).toBeVisible();
 });
