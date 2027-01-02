@@ -1,3 +1,4 @@
+import { includesDate, type Range } from "./seasons";
 import type { Activity, PlannedSession, JournalEntry } from "./types";
 import {
   keptJournalIds,
@@ -9,6 +10,7 @@ export function comparableRuns(
   activities: Activity[],
   journals: JournalEntry[],
   credits: LogicalActivityCredit[],
+  range?: Range,
 ) {
   const easy = new Map(
     sessions
@@ -82,7 +84,7 @@ export function comparableRuns(
   const runs = candidates
     .flatMap((c) => {
       const session = c.sessionId ? easy.get(c.sessionId) : undefined;
-      if (!session) return [];
+      if (!session || !includesDate(range, c.date)) return [];
       const { miles, seconds, hr } = c;
       if (!positive(miles) || !positive(seconds) || !positive(hr)) {
         missing++;
