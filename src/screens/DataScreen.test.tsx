@@ -17,6 +17,7 @@ import * as portableBackup from "../data/portable-backup";
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  localStorage.removeItem("stride-plan:last-portable-export:v1");
 });
 
 it("offers JSON-only plan intake without changing legacy imported sessions or training history", async () => {
@@ -165,4 +166,63 @@ it("previews a verified portable backup without changing the current journal", a
   ).not.toBeInTheDocument();
   expect(storage.setItem).not.toHaveBeenCalled();
   expect(storage.removeItem).not.toHaveBeenCalled();
+});
+
+it("retains only the last acknowledged export across cancellation, failure and reopening Settings", async () => {
+  vi.spyOn(portableBackup, "portableBackupAvailable").mockReturnValue(true);
+  const save = vi
+    .spyOn(portableBackup, "exportPortableBackup")
+    .mockResolvedValueOnce({
+      contractVersion: 1,
+      status: "saved",
+      path: "C:\\Synthetic\\first.zip",
+    })
+    .mockResolvedValueOnce({ contractVersion: 1, status: "cancelled" })
+    .mockRejectedValueOnce(new Error("Archive verification failed"))
+    .mockResolvedValueOnce({
+      contractVersion: 1,
+      status: "saved",
+      path: "C:\\Synthetic\\next.zip",
+    });
+  const raw = serializeBackup(createInitialData());
+  const storage = { getItem: () => raw, setItem: vi.fn(), removeItem: vi.fn() };
+  const mount = () =>
+    render(
+      <AppProvider repository={new BrowserRepository(storage)}>
+        <DataScreen />
+      </AppProvider>,
+    );
+  const button = () =>
+    screen.findByRole("button", { name: "Export portable backup" });
+  const history = () => screen.getByLabelText("Last verified export");
+  const first = mount();
+  fireEvent.click(await button());
+  expect(await screen.findByText("Verified backup saved.")).toBeVisible();
+  expect(history()).toHaveTextContent("C:\\Synthetic\\first.zip");
+  const timestamp = history().querySelector("time")!.dateTime;
+  expect(new Date(timestamp).toISOString()).toBe(timestamp);
+  first.unmount();
+  mount();
+  fireEvent.click(await button());
+  expect(await screen.findByText("Export cancelled.")).toBeVisible();
+  fireEvent.click(await button());
+  expect(await screen.findByText("Archive verification failed")).toBeVisible();
+  expect(history().querySelector("time")!.dateTime).toBe(timestamp);
+  expect(history()).toHaveTextContent("C:\\Synthetic\\first.zip");
+  fireEvent.click(await button());
+  await waitFor(() => expect(history()).toHaveTextContent("next.zip"));
+  expect(history()).not.toHaveTextContent("first.zip");
+  expect(save).toHaveBeenCalledTimes(4);
+  expect(storage.setItem).not.toHaveBeenCalled();
+  vi.spyOn(localStorage, "setItem").mockImplementation(() => {
+    throw new Error("Storage unavailable");
+  });
+  save.mockResolvedValueOnce({
+    contractVersion: 1,
+    status: "saved",
+    path: "C:\\Synthetic\\final.zip",
+  });
+  fireEvent.click(await button());
+  expect(await screen.findByText(/could not remember/)).toBeVisible();
+  expect(history()).toHaveTextContent("final.zip");
 });

@@ -22,6 +22,32 @@ export function portableBackupAvailable(): boolean {
   return "__TAURI_INTERNALS__" in globalThis;
 }
 
+// Display history only. Never use this path to authorize reading or writing a file.
+const exportKey = "stride-plan:last-portable-export:v1";
+const receipt = z
+  .object({ path: z.string().min(1), savedAt: z.iso.datetime() })
+  .strict();
+
+export function lastPortableExport() {
+  try {
+    return receipt.safeParse(
+      JSON.parse(localStorage.getItem(exportKey) ?? "null"),
+    ).data;
+  } catch {
+    return undefined;
+  }
+}
+
+export function rememberPortableExport(path: string) {
+  const record = { path, savedAt: new Date().toISOString() };
+  try {
+    localStorage.setItem(exportKey, JSON.stringify(record));
+    return { record, remembered: true };
+  } catch {
+    return { record, remembered: false };
+  }
+}
+
 export async function exportPortableBackup() {
   if (!portableBackupAvailable())
     throw new Error("Portable export uses the Windows app.");

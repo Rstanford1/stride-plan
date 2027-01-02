@@ -205,6 +205,28 @@ for (const fixture of ["valid-1.2-40.json", "valid-workout.json"]) {
   });
 }
 
+test("@a11y Settings keeps portable export unavailable without native storage", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 480, height: 800 });
+  await page.getByRole("button", { name: "Settings, Alt+6" }).press("Enter");
+  const panel = page.getByRole("region", {
+    name: "Portable backup",
+    exact: true,
+  });
+  await expect(
+    panel.getByRole("button", { name: "Export portable backup" }),
+  ).toBeDisabled();
+  await expect(
+    panel.getByRole("button", { name: "Inspect portable backup" }),
+  ).toBeDisabled();
+  await expect(panel.getByText("Last verified export")).toHaveCount(0);
+  await expect(
+    panel.getByText("Portable export uses the Windows app."),
+  ).toBeVisible();
+  await checkAccessibility(panel);
+});
+
 test("rejects invalid plan with feedback", async ({ page }) => {
   await page.getByRole("button", { name: "Settings, Alt+6" }).click();
   await page.getByRole("tab", { name: "Import", exact: true }).click();
