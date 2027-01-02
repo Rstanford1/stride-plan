@@ -38,12 +38,17 @@ and FIT bytes after restart. Installer SHA-256
 Installed executable SHA-256
 `E9C188DDEAFA2CFD970077E69BFE5A99065A04A38C3814825FA21DFDC5329E37`.
 
-Resume codex/analytics-scope in analytics-scope if open. Frontend sections
-8 and 9 govern season summary and core labels, shared view navigation and
-shoe goal progress from the corrected ledger. Check the PR for integrated
-verification. After integration review remaining approved Performance and
-shoe detail gaps against the handoff. Keep unresolved benchmark and personal
-best rules queued. Final visual review, personal trial and release remain open.
+[Season scope and shoe progress](https://github.com/Rstanford1/stride-plan/pull/103)
+merged at 6b4448c with the tested 9083405 tree. Frontend sections 8 and 9
+govern the period labels and progress against corrected shoe mileage.
+
+If open, resume codex/workout-history in workout-history. Section 8 requires
+source inspection. Labeled workout laps open the confirmed logical activity
+in History, including multi-file runs. Unlinked files retain their source
+date and filename. See the branch PR for verification against #103.
+After integration continue with section 11 backup status and preview coverage.
+Check existing native contracts before changing the display. Queue any missing
+retention and scheduling decisions alongside the open Performance questions.
 
 Race records are optional in current snapshots (4, 5 and 7). Older builds
 with strict schemas can reject snapshots containing races. A race never
