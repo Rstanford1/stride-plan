@@ -9,17 +9,15 @@ select the next unblocked approved slice from the [roadmap](../ROADMAP.md).
 
 ## Current Analytics checkpoint
 
-Paused by owner. Main is 6598aff after #94–96. Draft #97 at 83825bf
-passed hosted Verify, browser, Windows Rust and CodeQL. On resume recheck
-reviews, overlap, checks and mergeability before integrating it.
-Local codex/analytics-seasons in analytics-seasons builds on 2aeaed4
-(the frontend of #97 before its ZIP sync). Commits 3f45ce6 and a0ec99d
-passed local verify with 538 tests, production build with the existing
-chunk warning, and 50 Chromium workflows including five axe checks.
-Codex skills/list found all three enabled repository skills. After #97,
-port only the commits after 2aeaed4 including this checkpoint onto fresh
-main. Review the combined diff, verify and open a draft. No native or
-installed season acceptance claimed.
+Owner resumed approved development. [PR #97](https://github.com/Rstanford1/stride-plan/pull/97)
+merged at f1d5cbb. Worktree seasons-integrated on codex/seasons-integrated
+replayed the three commits after 2aeaed4 through e3f8d32. Only the #96 Rust
+changes differ from 8cae8c1 (538 tests, build and 50 Chromium workflows,
+including five axe checks). Verify preference recovery before integration.
+Use [engineering guidance](../.agents/skills/stride-engineering/SKILL.md)
+for the change and final review. Keep VirtualBox for persistent installed
+recovery. Consider disposable Windows Sandbox for isolated single-run checks
+when it reduces setup over the existing harness. No installed season acceptance.
 
 Performance on codex/performance-check follows frontend handoff 7.5 after
 #92. Primary workout history shows labeled work laps with source numbers
