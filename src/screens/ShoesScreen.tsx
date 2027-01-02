@@ -6,7 +6,11 @@ import { formatDate, formatMiles, formatRecordedMiles } from "../utils/format";
 import { projectShoeMileage } from "../domain/logical-activity-accounting";
 import "./ShoesScreen.css";
 
-export function ShoesScreen() {
+export function ShoesScreen({
+  openConfirmedActivity,
+}: {
+  openConfirmedActivity: (id: string) => void;
+}) {
   const { data, updateShoe } = useAppData();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const projected = projectShoeMileage(data);
@@ -18,6 +22,28 @@ export function ShoesScreen() {
     .sort((a, b) => Number(!!a.retired) - Number(!!b.retired));
   const selected = shoes.find((shoe) => shoe.id === selectedId) ?? shoes[0];
   const activeCount = shoes.filter((shoe) => !shoe.retired).length;
+
+  function shoeButton(shoe: Shoe) {
+    return (
+      <button
+        key={shoe.id}
+        className={shoe.id === selected.id ? "shoe-item selected" : "shoe-item"}
+        aria-pressed={shoe.id === selected.id}
+        onClick={() => setSelectedId(shoe.id)}
+      >
+        <Footprints size={19} aria-hidden="true" />
+        <span>
+          <strong>{shoe.name}</strong>
+          {shoe.model && <small>{shoe.model}</small>}
+          <small>
+            {shoe.retired ? "Retired" : "Active"}
+            {shoe.isDefault && " · Default shoe"}
+          </small>
+        </span>
+        <strong>{formatMiles(shoe.mileageMiles)}</strong>
+      </button>
+    );
+  }
 
   const titles = new Map(data.sessions.map(({ id, title }) => [id, title]));
   const contributions = projected.contributions
@@ -55,27 +81,17 @@ export function ShoesScreen() {
           <section aria-labelledby="shoe-list-title">
             <h2 id="shoe-list-title">Your shoes</h2>
             <div className="shoe-list">
-              {shoes.map((shoe) => (
-                <button
-                  key={shoe.id}
-                  className={
-                    shoe.id === selected.id ? "shoe-item selected" : "shoe-item"
-                  }
-                  aria-pressed={shoe.id === selected.id}
-                  onClick={() => setSelectedId(shoe.id)}
-                >
-                  <Footprints size={19} aria-hidden="true" />
-                  <span>
-                    <strong>{shoe.name}</strong>
-                    {shoe.model && <small>{shoe.model}</small>}
-                    <small>
-                      {shoe.retired ? "Retired" : "Active"}
-                      {shoe.isDefault && " · Default shoe"}
-                    </small>
-                  </span>
-                  <strong>{formatMiles(shoe.mileageMiles)}</strong>
-                </button>
-              ))}
+              {shoes.slice(0, activeCount).map(shoeButton)}
+              {shoes.length > activeCount && (
+                <details className="retired-shoes" open={!!selected.retired}>
+                  <summary>
+                    Retired shoes ({shoes.length - activeCount})
+                  </summary>
+                  <div className="shoe-list">
+                    {shoes.slice(activeCount).map(shoeButton)}
+                  </div>
+                </details>
+              )}
             </div>
           </section>
           <section
@@ -125,6 +141,7 @@ export function ShoesScreen() {
                       <th scope="col">Training date</th>
                       <th scope="col">Activity</th>
                       <th scope="col">Credited distance</th>
+                      <th scope="col">Source</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -146,6 +163,15 @@ export function ShoesScreen() {
                               "Recorded run"}
                           </th>
                           <td>{formatRecordedMiles(distanceMiles)}</td>
+                          <td>
+                            <button
+                              className="text-button"
+                              type="button"
+                              onClick={() => openConfirmedActivity(activityId)}
+                            >
+                              View in History
+                            </button>
+                          </td>
                         </tr>
                       ),
                     )}

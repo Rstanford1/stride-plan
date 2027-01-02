@@ -1,3 +1,4 @@
+import { RaceResults } from "../components/RaceResults";
 import { useSeasons } from "../components/useSeasons";
 import { includesDate } from "../domain/seasons";
 import { WorkoutTrend } from "../components/WorkoutTrend";
@@ -314,6 +315,7 @@ export function TrendsScreen({
           credits={allCredits}
           open={openConfirmedActivity}
         />
+        <RaceResults credits={confirmed} open={openConfirmedActivity} />
         <WorkoutTrend
           activities={data.activities}
           credits={allCredits}

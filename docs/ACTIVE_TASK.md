@@ -16,19 +16,27 @@ merged at f21c604. Reviewed eb50abe passed all applicable hosted gates,
 tree matched. Four repository skills were enabled in fresh Codex discovery.
 See [engineering review](../.agents/skills/stride-engineering/SKILL.md).
 
-In validation-update at 65817c4 the v2 migration tests require explicit
-absence support for sleepEntryMode while rejecting newer values. The Zod and
-test-only jsdom updates passed 540 tests, build, 50 browser workflows and
-a clean pnpm audit on rerun. The FIT reset test also failed intermittently
-on the old test stack. Investigate in performance-races before final review.
-Cookie patch #99 merged at e22e229. Windows cargo tree excludes rsa and glib. Keep monitoring upstream alerts.
+Cookie #99 merged at e22e229. Zod and jsdom #100 merged at 2b409a8.
+The v2 migration test preserves absent sleepEntryMode and rejects newer values.
+pnpm audit reported zero findings. Remaining Dependabot alerts #28 and #33
+are outside the locked Windows graph. Continue monitoring. The intermittent
+FIT reset message failure appeared on both test stacks. d483cc1 flushes
+StrictMode effects before synthetic input and asserts a single uncancelled
+batch. No longer reproduced locally. The original cause is unconfirmed.
 
-Resume performance-races on codex/performance-races. At 2049f00 explicit
-race results use season-filtered confirmations (76d1010 and b5318ee).
-At 78ed8d2 the shoe ledger opens History and groups retired shoes. Finish
-verification, reconcile with latest main and integrate. Keep VirtualBox for
-persistent installed recovery. Windows Sandbox is available for disposable
-checks when it reduces setup. No new installed or visual acceptance.
+In performance-races, confirmed runs explicitly labeled as races use
+season-filtered credits (76d1010 and b5318ee). The shoe ledger links to
+History and groups retired shoes (frontend handoff sections 8 and 9).
+d483cc1 passed 541 tests and 51 Chromium workflows including seven axe
+workflows. Check hosted evidence on the integrated revision.
+
+Next resume codex/race-records in race-records at 71776a6. Reconcile both
+Performance components with merged main. Section 11 user-created race
+records keep each time source distinct and require link confirmation.
+At ad9c029 the editor and SQLite tests passed. Verify the combined change
+including native activation preservation and snapshot recovery before merging.
+Keep VirtualBox for persistent installed recovery. Windows Sandbox is available
+for disposable checks when it reduces setup. No installed or visual acceptance.
 
 Performance on codex/performance-check follows frontend handoff 7.5 after
 #92. Primary workout history shows labeled work laps with source numbers
@@ -66,7 +74,7 @@ local UI preferences outside the training snapshot. Plan presets use the
 original activated days. Weekly panels retain the current plan. Confirmed
 runs outside those weeks use assigned dates and a separate summary detail.
 Filtering never reactivates plans or changes recorded evidence.
-The next open Performance decision is the source for benchmark history.
+Open Performance decisions include benchmark sources and personal best eligibility.
 Benchmark formulas and historical profiles lack approved inputs. Preserve race work at 76d1010 and b5318ee for the later
 race milestone. Installed acceptance stays separate.
 
