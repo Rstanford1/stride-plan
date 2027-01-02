@@ -46,13 +46,19 @@ govern the period labels and progress against corrected shoe mileage.
 merged at e82f973 with the tested 91700d0 tree. Labeled laps link to the
 confirmed logical activity. Unlinked files retain their date and filename.
 
-For the section 11 portable preview, resume backup-record-preview on
-codex/backup-record-preview if the codex/native-acceptance PR is open.
-Inspection and restore show counts from the validated archived journal.
-Check the PR for exact Windows package evidence. After integration continue
-with backup status and explicit export feedback. The current native save
-response supplies a verified path on success. Do not infer a scheduled
-backup or retention policy. Queue those decisions with Performance inputs.
+[Portable preview](https://github.com/Rstanford1/stride-plan/pull/105)
+merged at 8a011b3 with the 446a6e0 tree. See the PR for installed recovery
+evidence and the distinct test-profile sharing violation and SQLite probe
+lock. Neither establishes the original FIT reset cause.
+
+For section 11 manual export status, resume backup-status on codex/backup-status
+if the native-acceptance PR is open. Only verified saves update device-local
+display history. The displayed path grants no filesystem access.
+Next implement automatic backup while open, at most one successful automatic
+copy per local day, with selectable storage and status (recovered Backend
+handoff). Preserve manual ZIPs. The 7 daily, 4 weekly and 3 monthly defaults
+have conflicting evidence. Confirm retention before removing any copies.
+Keep the application audit queued until functional completeness per the roadmap.
 
 Race records are optional in current snapshots (4, 5 and 7). Older builds
 with strict schemas can reject snapshots containing races. A race never
