@@ -1534,6 +1534,9 @@ label textarea {
   color: var(--green);
   border-radius: 8px;
 }
+.export-history {
+  overflow-wrap: anywhere;
+}
 .settings-panel h2 {
   font-size: 17px;
 }

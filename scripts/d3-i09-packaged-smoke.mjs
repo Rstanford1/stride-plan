@@ -597,6 +597,11 @@ try {
     page.getByRole("status").filter({ hasText: "Verified backup saved" }),
   ).toBeVisible({ timeout: 15_000 });
   await checkOwnedFile(portableArchive);
+  const exportHistory = page.getByRole("region", {
+    name: "Last verified export",
+  });
+  await expect(exportHistory).toContainText(basename(portableArchive));
+  await expect(exportHistory.locator("time")).toHaveAttribute("datetime", /Z$/);
   const archiveBytes = await readFile(portableArchive);
   assert.deepEqual(
     archiveBytes.subarray(0, 4),

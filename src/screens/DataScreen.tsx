@@ -11,6 +11,8 @@ import { PlanDraftPanel } from "../components/PlanDraftPanel";
 import { PortableBackupDetails } from "../components/PortableBackupDetails";
 import {
   exportPortableBackup,
+  lastPortableExport,
+  rememberPortableExport,
   portableBackupAvailable,
   previewPortableBackup,
   type PortableBackupPreview,
@@ -28,6 +30,7 @@ export function DataScreen() {
   const [portablePreview, setPortablePreview] =
     useState<PortableBackupPreview | null>(null);
   const [portableStatus, setPortableStatus] = useState("");
+  const [lastExport, setLastExport] = useState(lastPortableExport);
   const [portableError, setPortableError] = useState("");
   const portableInFlight = useRef(false);
 
@@ -52,12 +55,23 @@ export function DataScreen() {
       if (action === "preview") {
         const preview = await previewPortableBackup();
         setPortablePreview(preview);
-        if (preview) setPortableStatus("Portable backup verified.");
+        setPortableStatus(
+          preview ? "Portable backup verified." : "Inspection cancelled.",
+        );
         return;
       }
       const result = await exportPortableBackup();
-      if (result.status === "saved")
-        setPortableStatus(`Verified backup saved to ${result.path}`);
+      if (result.status === "cancelled") {
+        setPortableStatus("Export cancelled.");
+        return;
+      }
+      const { record, remembered } = rememberPortableExport(result.path);
+      setLastExport(record);
+      setPortableStatus(
+        remembered
+          ? "Verified backup saved."
+          : "Verified backup saved. This device could not remember the new export details.",
+      );
     } catch (error) {
       const detail =
         error && typeof error === "object" && "message" in error
@@ -176,16 +190,38 @@ export function DataScreen() {
             <FitImportPicker onBusyChange={setImportingFit} />
           </div>
         </section>
-        <section className="panel settings-panel">
+        <section
+          className="panel settings-panel"
+          aria-labelledby="portable-title"
+        >
           <div className="settings-icon">
             <Download />
           </div>
           <div>
-            <h2>Portable backup</h2>
+            <h2 id="portable-title">Portable backup</h2>
             <p>
               Save your database, original recordings and plan files in a
               verified ZIP.
             </p>
+            {portableBackupAvailable() && (
+              <section
+                className="export-history"
+                aria-label="Last verified export"
+              >
+                <strong>Last verified export</strong>
+                {lastExport ? (
+                  <p>
+                    <time dateTime={lastExport.savedAt}>
+                      {new Date(lastExport.savedAt).toLocaleString()}
+                    </time>
+                    <br />
+                    <bdi>{lastExport.path}</bdi>
+                  </p>
+                ) : (
+                  <p>No export recorded on this device.</p>
+                )}
+              </section>
+            )}
             <button
               className="button secondary"
               onClick={() => void runPortable("export")}
