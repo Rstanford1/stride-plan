@@ -26,15 +26,24 @@ batch. No longer reproduced locally. The original cause is unconfirmed.
 
 [Confirmed race activities and shoe history](https://github.com/Rstanford1/stride-plan/pull/101)
 merged at 969184a. Frontend handoff sections 8, 9 and 11 govern.
-Resume in race-records on codex/race-records. The remote PR head uses
-codex/native-acceptance for the existing isolated Windows package checks.
-At 3a32d8f, 543 tests, build and 53 Chromium workflows passed including
-nine accessibility workflows. The production build retains chunk size and
-third-party pure annotation warnings. At 2654cc2 the isolated package probe
-also covers shoe and race creation before FIT import, restart and restore.
-Its selectors passed a browser preflight. Check the live PR for Windows
-package and Rust results before integration. The local worktree contains the
-reviewed 493e91f base, tree-identical to the #101 squash.
+[Race and shoe records](https://github.com/Rstanford1/stride-plan/pull/102)
+merged at d77a598 with the same tree as 8e251b1. All nine hosted checks passed.
+The [isolated installer](https://github.com/Rstanford1/stride-plan/actions/runs/53247011747)
+passed the dedicated Windows 11 Education VirtualBox procedure with
+`-FirstCandidate` on 2027-01-02. Verified activation, confirmation, correction,
+shoe and linked race creation, separate chip and gun times, unchanged activity
+credit, SQLite recovery, two interrupted portable restores, exact snapshot
+and FIT bytes after restart. Installer SHA-256
+`FE7691251A04E5C667AE5F0AE598B87A6F9FBF0272E9DE78EE8D5F27C4D594E3`.
+Installed executable SHA-256
+`E9C188DDEAFA2CFD970077E69BFE5A99065A04A38C3814825FA21DFDC5329E37`.
+
+Resume codex/analytics-scope in analytics-scope if open. Frontend sections
+8 and 9 govern season summary and core labels, shared view navigation and
+shoe goal progress from the corrected ledger. Check the PR for integrated
+verification. After integration review remaining approved Performance and
+shoe detail gaps against the handoff. Keep unresolved benchmark and personal
+best rules queued. Final visual review, personal trial and release remain open.
 
 Race records are optional in current snapshots (4, 5 and 7). Older builds
 with strict schemas can reject snapshots containing races. A race never
@@ -45,11 +54,11 @@ without changing defaults. Reuse VirtualBox for persistent installed recovery.
 Windows Sandbox is available for disposable checks when it reduces setup.
 No personal trial or release. Owner visual acceptance remains open.
 
-Performance on codex/performance-check follows frontend handoff 7.5 after
+Performance follows frontend handoff 7.5 after
 #92. Primary workout history shows labeled work laps with source numbers
 and combined pace. Raw FIT laps lack work labels. Never infer logical
 repetitions from them. See next work below.
-Installed Windows and owner visual acceptance remain open. Personal trial
+Owner visual acceptance remains open. Personal trial
 and release remain on hold.
 
 For routine UI work reuse native controls and the visual spec. The

@@ -174,51 +174,69 @@ test("uses the schedule table at desktop and narrow widths with keyboard access"
   ).toBeVisible();
 });
 
-test("@a11y the Training underline follows rapid keyboard selection and resize", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: /^Training,/ }).click();
-  const views = page.getByRole("navigation", { name: "Training views" });
-  const plan = views.getByRole("button", { name: "Plan", exact: true });
-  const review = views.getByRole("button", { name: "Weekly Review" });
-  const underlineTracksSelection = () =>
-    views.evaluate((nav) => {
-      const selected = nav.querySelector('[aria-current="page"]')!;
-      const underline = getComputedStyle(nav, "::after");
-      const offset =
-        underline.transform === "none"
-          ? 0
-          : new DOMMatrixReadOnly(underline.transform).m41;
-      const expected = selected.getBoundingClientRect();
-      return (
-        Math.abs(nav.getBoundingClientRect().left + offset - expected.left) <
-          1 && Math.abs(parseFloat(underline.width) - expected.width) < 1
-      );
-    });
+for (const [screen, first, last, heading] of [
+  ["Training", "Plan", "Weekly Review", "Weekly review"],
+  ["Analytics", "Overview", "Performance", "Workout repetition trend"],
+] as const) {
+  test(`@a11y the ${screen} underline follows rapid keyboard selection and resize`, async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page
+      .getByRole("button", { name: new RegExp("^" + screen + ",") })
+      .click();
+    const views = page.getByRole("navigation", { name: screen + " views" });
+    const initial = views.getByRole("button", { name: first, exact: true });
+    const target = views.getByRole("button", { name: last });
+    const underlineTracksSelection = () =>
+      views.evaluate((nav) => {
+        const selected = nav.querySelector('[aria-current="page"]')!;
+        const underline = getComputedStyle(nav, "::after");
+        const offset =
+          underline.transform === "none"
+            ? 0
+            : new DOMMatrixReadOnly(underline.transform).m41;
+        const expected = selected.getBoundingClientRect();
+        return (
+          Math.abs(nav.getBoundingClientRect().left + offset - expected.left) <
+            1 && Math.abs(parseFloat(underline.width) - expected.width) < 1
+        );
+      });
 
-  await review.press("Enter");
-  await plan.press("Enter");
-  await review.press("Enter");
-  await expect(review).toHaveAttribute("aria-current", "page");
-  await expect(review).toBeFocused();
-  await expect(
-    page.getByRole("heading", { name: "Weekly review" }),
-  ).toBeVisible();
-  await expect.poll(underlineTracksSelection).toBe(true);
+    await target.press("Enter");
+    if (screen === "Analytics")
+      await views
+        .getByRole("button", { name: "Training", exact: true })
+        .press("Enter");
+    await initial.press("Enter");
+    await target.press("Enter");
+    await expect(target).toHaveAttribute("aria-current", "page");
+    await expect(target).toBeFocused();
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+    await expect.poll(underlineTracksSelection).toBe(true);
 
-  await page.setViewportSize({ width: 480, height: 768 });
-  await expect.poll(underlineTracksSelection).toBe(true);
+    await page.setViewportSize({ width: 480, height: 768 });
+    await expect.poll(underlineTracksSelection).toBe(true);
 
-  await checkAccessibility(views);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await plan.press("Enter");
-  await expect(plan).toBeFocused();
-  await expect(plan).toHaveAttribute("aria-current", "page");
-  expect(
-    await views.evaluate(
-      (nav) => getComputedStyle(nav, "::after").transitionDuration,
-    ),
-  ).toBe("0s");
-  expect(await underlineTracksSelection()).toBe(true);
-});
+    expect(
+      await views.evaluate((nav) => nav.scrollWidth <= nav.clientWidth),
+    ).toBe(true);
+    await checkAccessibility(views);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await initial.press("Enter");
+    await expect(initial).toBeFocused();
+    await expect(initial).toHaveAttribute("aria-current", "page");
+    expect(
+      await views.evaluate(
+        (nav) => getComputedStyle(nav, "::after").transitionDuration,
+      ),
+    ).toBe("0s");
+    expect(await underlineTracksSelection()).toBe(true);
+    if (screen === "Analytics") {
+      await views
+        .getByRole("button", { name: "Training", exact: true })
+        .press("Enter");
+      expect(await underlineTracksSelection()).toBe(true);
+    }
+  });
+}

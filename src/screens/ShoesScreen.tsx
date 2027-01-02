@@ -216,6 +216,13 @@ export function ShoesScreen({
   );
 }
 
+function goalProgress(goal: number, recorded: number) {
+  const difference = Number(goal.toFixed(2)) - Number(recorded.toFixed(2));
+  if (difference === 0) return "Goal reached";
+  const distance = formatRecordedMiles(Math.abs(difference));
+  return distance + (difference > 0 ? " remaining" : " over goal");
+}
+
 function ShoeDetails({ shoe }: { shoe: Shoe }) {
   const { updateShoe } = useAppData();
   const [editing, setEditing] = useState(false);
@@ -227,7 +234,10 @@ function ShoeDetails({ shoe }: { shoe: Shoe }) {
         )}
         {shoe.category && <p>{shoe.category}</p>}
         {shoe.goalMiles !== undefined && (
-          <p>Mileage goal · {formatRecordedMiles(shoe.goalMiles)}</p>
+          <p>
+            Mileage goal · {formatRecordedMiles(shoe.goalMiles)} ·{" "}
+            {goalProgress(shoe.goalMiles, shoe.mileageMiles)}
+          </p>
         )}
         <button
           className="button secondary"
