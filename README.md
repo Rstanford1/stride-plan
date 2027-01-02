@@ -26,7 +26,7 @@ Stride Plan is a Windows-first, local running-plan and journal application. It k
 
 ## Run for development
 
-Requirements: Node.js 22+ and pnpm.
+Requirements: Node.js 22.12+ on the 22.x line or Node.js 24+, and pnpm.
 
 ```powershell
 pnpm install --ignore-scripts
