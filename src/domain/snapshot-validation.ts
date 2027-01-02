@@ -347,7 +347,7 @@ const versions = {
       journals: z.array(
         journal.extend({
           // v2 had no mode field; reject it rather than overwrite newer data.
-          sleepEntryMode: z.undefined(),
+          sleepEntryMode: z.undefined().optional(),
           sleep: z.enum(["a-lot", "normal", "a-little", "barely"]).optional(),
         }),
       ),
