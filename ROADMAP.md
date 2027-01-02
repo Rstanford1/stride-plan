@@ -12,8 +12,9 @@ independent integrity audit are complete. [PR #78](https://github.com/Rstanford1
 merged at `f959a4d`. See the [closure and evidence](docs/ACTIVE_TASK.md#independent-integrity-audit-closed).
 
 The owner resumed approved feature development and authorized routine
-integration under [AGENTS.md](AGENTS.md). Prioritize functional completeness
-before comprehensive visual refinement. Owner usability and visual review,
+integration under [AGENTS.md](AGENTS.md). Finish approved functionality first,
+then complete the engineering audit and repository cleanup before comprehensive
+visual refinement. Owner usability and visual review,
 personal trial and release authorization remain separate.
 
 ## Delivery order
@@ -47,12 +48,62 @@ personal trial and release authorization remain separate.
    from earlier slices. Verify the exact installer, isolated profile startup,
    migration, restart and recovery after later edits. Release and production
    migration require separate authorization.
+6. **Audit the application and clean up the repository.** The owner authorized
+   this milestone to start automatically once functional completeness is
+   recorded. It is queued. Follow the scope and exit criteria below.
+7. **Refine the complete interface.** After the audit exits, proceed
+   autonomously through comprehensive visual refinement against the approved
+   visual standard. Keep owner acceptance distinct from routine integration.
 
 Prefer existing components and dependencies. Replace individual write boundaries
 only when approved workflows demonstrate a correctness or recovery need. Preserve
 the TypeScript SQLite and Electron comparison as reference evidence, and bring
 repeated native verification friction to the owner before reconsidering the
 foundation.
+
+## Engineering audit and repository cleanup
+
+**Entry.** At functional completeness, identify the integrated revision and
+link the implementation and verification of each approved workflow from
+the existing [status](docs/PROJECT_STATUS.md) and [resumption](docs/ACTIVE_TASK.md)
+records. Keep owner decisions and acceptance gaps explicit. Reuse the
+[previous integrity audit](docs/ACTIVE_TASK.md#independent-integrity-audit-closed)
+and applicable test, review and installed Windows evidence. Prioritize changes
+since that audit, uncovered scenarios and consequential failures.
+
+**Application review.** Trace approved requirements across the whole app.
+Review architecture, maintainability, code quality, data integrity, analytical
+correctness, security, performance, accessibility, test quality, dependency
+reuse and development tooling efficiency. Check calculations against independent
+examples and trace corrections back to source evidence. Exercise gaps in
+installed Windows recovery with isolated synthetic profiles. Limit changes
+to demonstrated needs and avoid speculative refactoring or new infrastructure.
+
+**Cleanup.** Review obsolete worktrees, local and remote branches, superseded
+PRs, outdated documentation, redundant workflows, unused dependencies,
+temporary artifacts and unnecessary development tools. Verify ownership,
+consumers and integration or safe preservation before each removal. Link
+superseded PRs to their replacements. Preserve unique work, meaningful Git
+history, approved requirements, design archives, recovery evidence and
+safeguards. Leave dirty, active, protected or uncertain work intact. Never
+rewrite history, bulk-delete by age or weaken required checks.
+
+**Exit criteria.** Record the outcome in the existing resumption record and
+link evidence from the relevant PRs. Proceed to visual refinement when all
+of the following hold.
+
+- Every approved requirement and review area has a documented disposition.
+  Resolve uncovered functionality and material findings, integrate fixes and
+  add regression coverage appropriate to the failure.
+- Applicable checks pass on the integrated code. Evidence covers critical
+  calculations, data preservation, restart and installed Windows recovery.
+  Identify the tested revisions and explain any reused evidence.
+- Each cleanup category has been reviewed. Verify removals against retained
+  history, working builds, tests, workflows and recovery paths. Record why
+  any uncertain items were retained.
+- No material findings remain open. Record residual lower-risk issues and
+  separate owner decisions. Personal trial and release still require explicit
+  authorization.
 
 ## Integration checkpoints
 
@@ -80,9 +131,9 @@ Apply the approved [Visual Design Standard](docs/design/visual-handoff/STRIDE_PL
 The shared foundation covers the locally bundled font, tokens, controls,
 tables, and numeric display conventions. Continue the earliest unblocked
 product slice in delivery order and apply the standard as
-the corresponding functionality is developed. Schedule final visual review
-and installed Windows acceptance when the relevant workflows are substantially
-complete.
+the corresponding functionality is developed. Verify installed Windows
+behavior as risk warrants. Schedule final visual review after the audit
+and comprehensive visual refinement.
 
 Reuse Recharts for charts, Lucide for icons, Ajv for plan validation, and the
 existing FIT decoder and accessible controls. No new library is needed for
