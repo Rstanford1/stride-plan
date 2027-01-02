@@ -315,9 +315,9 @@ export function TrendsScreen({
           open={openConfirmedActivity}
         />
         <WorkoutTrend
-          activities={data.activities.filter((a) =>
-            includesDate(season, a.occurredAt.slice(0, 10)),
-          )}
+          activities={data.activities}
+          credits={allCredits}
+          range={season}
         />
       </div>
     );
