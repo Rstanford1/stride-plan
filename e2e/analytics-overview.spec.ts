@@ -1,3 +1,4 @@
+import { checkAccessibility } from "./accessibility";
 import { expect, test } from "@playwright/test";
 import { applyConfirmation } from "../src/domain/logical-activity";
 import { createInitialData } from "../src/domain/seed";
@@ -19,7 +20,11 @@ test("Analytics separates known mileage from core completion and omits unschedul
   await expect(page.getByLabel("Inspect week")).toHaveValue("W3");
   const summary = page.getByRole("region", { name: "Plan summary" });
   await expect(summary.getByText("Known recorded mileage")).toBeVisible();
-  await expect(summary.getByText("Not applicable")).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Core sessions", exact: true })
+      .getByText("Not applicable"),
+  ).toBeVisible();
 
   const mileage = page.locator("section").filter({
     has: page.getByRole("heading", { name: "Planned and actual mileage" }),
@@ -848,4 +853,58 @@ test("Overview distinguishes tied long runs, missing distances and unscheduled w
   await expect(second).toContainText("Session 3");
   await expect(second).not.toContainText("Longest");
   await expect(runs.getByText("No long run scheduled")).toHaveCount(1);
+});
+
+test("@a11y Overview preferences preserve records across keyboard changes and restart", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 480, height: 800 });
+  await page.addInitScript((snapshot) => {
+    if (!localStorage.getItem("stride-plan:data:v1"))
+      localStorage.setItem("stride-plan:data:v1", snapshot);
+  }, JSON.stringify(createInitialData()));
+  await page.goto("/");
+  const open = async () => {
+    await page.getByRole("button", { name: /^Analytics,/ }).click();
+    await page.getByText("Customize overview", { exact: true }).press("Enter");
+  };
+  await open();
+  const records = () =>
+    page.evaluate(() => localStorage.getItem("stride-plan:data:v1"));
+  const before = await records();
+  expect(before).toBeTruthy();
+  const layout = page.locator(".overview-controls");
+  const modules = page.locator(".overview-modules");
+  const first = modules.getByRole("heading", { level: 2 }).first();
+  const pin = layout.getByRole("button", {
+    name: /^Pin(ned)? Recent activity$/,
+  });
+  await pin.press("Enter");
+  await expect(pin).toBeFocused();
+  await expect(first).toHaveText("Recent activity");
+  await layout.getByRole("checkbox", { name: "Weekly mileage" }).uncheck();
+  const move = layout.getByRole("button", { name: "Move Plan summary down" });
+  await move.press("Enter");
+  await expect(move).toBeFocused();
+  await expect(modules.getByRole("heading", { level: 2 }).nth(1)).toHaveText(
+    "Core sessions",
+  );
+  await expect(page.getByLabel("Inspect week")).toHaveCount(0);
+  await checkAccessibility(layout);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.reload();
+  await open();
+  await expect(first).toHaveText("Recent activity");
+  await expect(pin).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Inspect week")).toHaveCount(0);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await layout.getByRole("button", { name: "Reset overview" }).press("Enter");
+  await expect(first).toHaveText("Plan summary");
+  await expect(modules.getByRole("heading", { level: 2 })).toHaveCount(6);
+  await checkAccessibility(layout);
+  expect(await records()).toBe(before);
 });

@@ -34,6 +34,11 @@ it("uses supplied units and current session dates without assigning race or coac
       coachText: ["Stay comfortable."],
     },
   );
+  const sources = plan.weeks.flatMap((w) => w.days.flatMap((d) => d.sessions));
+  const main = sources.find((s) => s.id === "session-1")!;
+  main.targets = [{ kind: "pace-reference", referenceId: "second" }];
+  const extra = sources.find((s) => s.id === "session-double")!;
+  extra.targets = [{ kind: "pace-reference", referenceId: "race" }];
   const data = activationCandidate(
     plan,
     createInitialData(),
@@ -53,10 +58,16 @@ it("uses supplied units and current session dates without assigning race or coac
     "Repetition",
   ]);
   const interval = within(list[3].parentElement!);
+  expect(
+    interval.getByRole("meter", { name: "interval Core scheduled runs" }),
+  ).toHaveAttribute("value", "1");
+  expect(
+    interval.getByRole("meter", { name: "interval Flexible scheduled runs" }),
+  ).toHaveAttribute("value", "0");
   expect(interval.getByText("Track")).toBeVisible();
   expect(interval.getByText("≈ 5:00–5:25/km")).toBeVisible();
   expect(interval.getByText(/299.75–325 s\/km/)).toBeVisible();
-  expect(interval.getByText("Nov 18, 2026")).toBeInTheDocument();
+  expect(interval.getAllByText("Nov 18, 2026")).toHaveLength(2);
   expect(screen.getByText("7:00/mi")).toBeVisible();
   expect(screen.getByText(/5 km/)).toBeVisible();
   expect(screen.getByText("Stay comfortable.")).toBeVisible();
