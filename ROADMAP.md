@@ -11,11 +11,10 @@ entry alone grants no new product or merge approval.
 independent integrity audit are complete. [PR #78](https://github.com/Rstanford1/stride-plan/pull/78)
 merged at `f959a4d`. See the [closure and evidence](docs/ACTIVE_TASK.md#independent-integrity-audit-closed).
 
-Feature development remains paused by owner direction. Wait for explicit
-authorization before starting another milestone. Owner usability and visual
-review, a limited personal trial and release acceptance remain separate.
-Later Activity Analysis, Analytics, Training Paces, races, advanced shoe
-management and final refinement milestones remain on the roadmap.
+The owner resumed approved feature development and authorized routine
+integration under [AGENTS.md](AGENTS.md). Prioritize functional completeness
+before comprehensive visual refinement. Owner usability and visual review,
+personal trial and release authorization remain separate.
 
 ## Delivery order
 
@@ -79,8 +78,8 @@ verification and acceptance gaps. PR #27 remains paused.
 
 Apply the approved [Visual Design Standard](docs/design/visual-handoff/STRIDE_PLAN_VISUAL_SPEC.md).
 The shared foundation covers the locally bundled font, tokens, controls,
-tables, and numeric display conventions. After it integrates, resume the
-earliest unblocked product slice in delivery order and apply the standard as
+tables, and numeric display conventions. Continue the earliest unblocked
+product slice in delivery order and apply the standard as
 the corresponding functionality is developed. Schedule final visual review
 and installed Windows acceptance when the relevant workflows are substantially
 complete.
