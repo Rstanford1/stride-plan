@@ -7,21 +7,26 @@ export function WorkoutTrend({
   activities,
   credits,
   range,
+  open,
 }: {
   activities: Activity[];
-  credits: Pick<LogicalActivityCredit, "assignedDate" | "fitActivityIds">[];
+  credits: Pick<
+    LogicalActivityCredit,
+    "assignedDate" | "fitActivityIds" | "logicalActivityId"
+  >[];
   range?: Range;
+  open?: (id: string) => void;
 }) {
   const assigned = new Map(
     credits.flatMap((c) =>
-      c.fitActivityIds.map((id) => [id, c.assignedDate] as const),
+      c.fitActivityIds.map((id) => [id, c] as const),
     ),
   );
   const workouts = activities
     .filter((a) => a.isPrimary && a.role === "primary-workout")
     .map((activity) => {
-      const date =
-        assigned.get(activity.id) ?? activity.occurredAt.slice(0, 10);
+      const credit = assigned.get(activity.id);
+      const date = credit?.assignedDate ?? activity.occurredAt.slice(0, 10);
       const work = activity.laps.flatMap((lap, i) =>
         lap.role === "work" ? [{ lap, number: i + 1 }] : [],
       );
@@ -35,6 +40,7 @@ export function WorkoutTrend({
       );
       return {
         activity,
+        credit,
         date,
         work,
         pace: paceFrom(miles, seconds),
@@ -62,13 +68,22 @@ export function WorkoutTrend({
             laps with both values. A lap may cover part of a repetition or
             several repetitions.
           </p>
-          {workouts.map(({ activity, date, work, pace, count }) => (
+          {workouts.map(({ activity, credit, date, work, pace, count }) => (
             <details className="table-alternative" key={activity.id}>
               <summary>
                 {date} · {pace} · {count} of {work.length} work laps timed with
                 distance
               </summary>
               <p>{activity.fileName}</p>
+              {credit && open && (
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => open(credit.logicalActivityId)}
+                >
+                  View in History
+                </button>
+              )}
               <div
                 className="analytics-scroll-table"
                 tabIndex={0}

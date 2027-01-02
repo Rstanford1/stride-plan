@@ -327,6 +327,7 @@ export function TrendsScreen({
           <RaceResults credits={confirmed} open={openConfirmedActivity} />
         </section>
         <WorkoutTrend
+          open={openConfirmedActivity}
           activities={data.activities}
           credits={allCredits}
           range={season}

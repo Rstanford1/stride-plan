@@ -373,6 +373,10 @@ test("@a11y Performance keeps original work lap numbers and weights pace by dist
     .press("Enter");
   const panel = page.getByRole("region", { name: "Workout repetition trend" });
   await panel.getByText(/7:20\/mi · 2 of 3/).press("Enter");
+  await expect(panel.getByText(workout.fileName)).toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: "View in History" }),
+  ).toHaveCount(0);
   await expect(panel.getByRole("row")).toHaveCount(4);
   await expect(panel.getByRole("rowheader")).toHaveText(["1", "3", "4"]);
   await expect(panel.getByText("8:00/mi")).toBeVisible();
