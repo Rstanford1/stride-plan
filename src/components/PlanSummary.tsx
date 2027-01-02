@@ -6,11 +6,7 @@ import { dueCoreProgress } from "../domain/schedule-week";
 import { formatDate } from "../utils/format";
 import { SessionHistoryLinks } from "./SessionHistoryLinks";
 
-const labels = {
-  due: "Due core sessions completed through today",
-  plan: "Core sessions completed across the plan",
-};
-type Scope = keyof typeof labels;
+type Scope = "due" | "plan";
 
 function outcome(session: PlannedSession, today: string) {
   switch (session.status) {
@@ -26,15 +22,25 @@ function outcome(session: PlannedSession, today: string) {
 }
 export function CoreCompletion({
   sessions,
+  filtered,
   today,
   confirmed,
   openConfirmedActivity,
 }: {
   sessions: PlannedSession[];
+  filtered: boolean;
   today: string;
   confirmed: LogicalActivityCredit[];
   openConfirmedActivity?: (id: string) => void;
 }) {
+  const labels = {
+    due: filtered
+      ? "Due core sessions completed in this period through today"
+      : "Due core sessions completed through today",
+    plan: filtered
+      ? "Core sessions completed in this period"
+      : "Core sessions completed across the plan",
+  };
   const [scope, setScope] = useState<Scope>();
   const [filter, setFilter] = useState("All");
   const due = dueCoreProgress(sessions, today);
@@ -90,7 +96,9 @@ export function CoreCompletion({
           <h3>
             {scope === "due"
               ? "Core sessions through today"
-              : "All core sessions"}
+              : filtered
+                ? "Core sessions in this period"
+                : "All core sessions"}
           </h3>
           <p>
             Only completed sessions count toward core completion. Flexible runs

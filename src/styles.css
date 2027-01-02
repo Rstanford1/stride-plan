@@ -1848,40 +1848,47 @@ label textarea {
   color: var(--accent);
   border-bottom-color: var(--accent);
 }
-.training-nav .training-view-switcher {
-  --training-view-gap: 4px;
-  gap: var(--training-view-gap);
+.training-nav .view-switcher {
+  --view-gap: 4px;
+  --view-count: 2;
+  gap: var(--view-gap);
   position: relative;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--view-count), minmax(0, 1fr));
 }
-.training-view-switcher::after {
+.training-nav .view-switcher:has(button:nth-child(3)) {
+  --view-count: 3;
+}
+.view-switcher::after {
   position: absolute;
   inset: auto auto 0 0;
-  width: calc((100% - var(--training-view-gap)) / 2);
+  width: calc((100% + var(--view-gap)) / var(--view-count) - var(--view-gap));
   height: 2px;
   background: var(--accent);
   pointer-events: none;
   content: "";
   transition: transform 160ms ease-out;
 }
-.training-view-switcher:has(button:nth-child(2)[aria-current="page"])::after {
-  transform: translateX(calc(100% + var(--training-view-gap)));
+.view-switcher:has(button:nth-child(2)[aria-current="page"])::after {
+  transform: translateX(calc(100% + var(--view-gap)));
 }
-.training-view-switcher button.active {
+.view-switcher:has(button:nth-child(3)[aria-current="page"])::after {
+  transform: translateX(calc(200% + 2 * var(--view-gap)));
+}
+.view-switcher button.active {
   border-bottom-color: transparent;
 }
 @media (prefers-reduced-motion: reduce) {
-  .training-view-switcher::after {
+  .view-switcher::after {
     transition: none;
   }
 }
 
 @media (forced-colors: active) {
-  .training-view-switcher::after {
+  .view-switcher::after {
     display: none;
   }
-  .training-view-switcher button.active {
+  .view-switcher button.active {
     border-bottom-color: Highlight;
   }
 }

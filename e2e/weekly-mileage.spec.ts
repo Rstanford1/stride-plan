@@ -425,6 +425,15 @@ test("@a11y named seasons share inclusive dates across views, edits and restart"
   }
   const first = await create("Build");
   await expect(
+    page.getByRole("region", { name: "Season summary" }),
+  ).toContainText("2.3 mi");
+  await expect(
+    page.getByText("Core sessions completed in this period", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Core sessions completed across the plan"),
+  ).toHaveCount(0);
+  await expect(
     page.getByLabel("Weekly mileage", { exact: true }),
   ).toContainText("2.3 mi");
   await expect(
@@ -462,7 +471,9 @@ test("@a11y named seasons share inclusive dates across views, edits and restart"
   await analytics.click();
   await expect(select).toHaveValue(second);
   await expect(select.locator("option:checked")).toContainText("Off season");
-  await expect(page.getByText("No confirmed activities yet.")).toBeVisible();
+  await expect(
+    page.getByText("No confirmed activities in this period."),
+  ).toBeVisible();
   await picker.getByText("Delete season").click();
   await expect(picker.getByText("Cancel")).toBeFocused();
   await page.keyboard.press("Escape");
@@ -471,6 +482,9 @@ test("@a11y named seasons share inclusive dates across views, edits and restart"
   await picker.getByText("Delete season").press("Enter");
   await picker.getByText("Confirm deletion").click();
   await expect(select).toHaveValue("");
+  await expect(
+    page.getByText("Core sessions completed across the plan"),
+  ).toBeVisible();
   await select.selectOption(first);
   await expect(select.locator("option:checked")).toContainText("Build");
   await select.selectOption("year:" + date.slice(0, 4));
