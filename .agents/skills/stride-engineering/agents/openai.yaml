@@ -1,0 +1,5 @@
+interface:
+  display_name: "Stride Engineering"
+  short_description: "Diagnose regressions and review changes for integration"
+policy:
+  allow_implicit_invocation: true

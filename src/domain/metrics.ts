@@ -1,3 +1,4 @@
+import { includesDate, type Range } from "./seasons";
 import type {
   Activity,
   JournalEntry,
@@ -54,12 +55,14 @@ export function recordedMilesForSession(
   activities: Activity[],
   journals: JournalEntry[],
   logical?: LogicalActivityState,
+  range?: Range,
 ): number | null {
   return sessionMileage(
     sessionId,
     activities,
     journals,
     logicalActivityCredits(logical),
+    range,
   ).miles;
 }
 
@@ -68,6 +71,7 @@ function sessionMileage(
   activities: Activity[],
   journals: JournalEntry[],
   credits: ReturnType<typeof logicalActivityCredits>,
+  range?: Range,
 ) {
   const ownedActivities = new Set(
     credits.flatMap((credit) => credit.fitActivityIds),
@@ -80,15 +84,21 @@ function sessionMileage(
     (activity) =>
       activity.plannedSessionId === sessionId && activity.role !== "unrelated",
   );
-  const fallback =
+  const candidate =
     attached.length === 0
       ? journals.find(
           (entry) =>
             entry.sessionId === sessionId && !ownedJournals.has(entry.id),
         )
       : undefined;
+  const fallback =
+    candidate && includesDate(range, candidate.date) ? candidate : undefined;
   const distances = attached
-    .filter((activity) => !ownedActivities.has(activity.id))
+    .filter(
+      (activity) =>
+        !ownedActivities.has(activity.id) &&
+        includesDate(range, activity.occurredAt.slice(0, 10)),
+    )
     .map((activity) => activity.distanceMiles);
   let incomplete =
     fallback?.durationSeconds != null && fallback.actualDistanceMiles == null;
@@ -97,6 +107,7 @@ function sessionMileage(
   for (const entry of journals) {
     if (
       entry.sessionId === sessionId &&
+      includesDate(range, entry.date) &&
       keptJournals.has(entry.id) &&
       !ownedJournals.has(entry.id) &&
       entry.id !== fallback?.id
@@ -107,7 +118,11 @@ function sessionMileage(
     }
   }
   for (const credit of credits) {
-    if (credit.plannedSessionId !== sessionId) continue;
+    if (
+      credit.plannedSessionId !== sessionId ||
+      !includesDate(range, credit.assignedDate)
+    )
+      continue;
     if (credit.recorded.distanceMiles == null) incomplete = true;
     else distances.push(credit.recorded.distanceMiles);
   }
@@ -150,13 +165,17 @@ export function calculateWeeklyReport(
   journals: JournalEntry[],
   logical?: LogicalActivityState,
   weekCalendar?: { startDate: string; endDate: string },
+  range?: Range,
 ) {
   const credits = logicalActivityCredits(logical);
   const ownedActivities = new Set(
     credits.flatMap((credit) => credit.fitActivityIds),
   );
   const weeklySessions = sessions.filter(
-    (session) => session.week === week && !session.retiredAt,
+    (session) =>
+      session.week === week &&
+      !session.retiredAt &&
+      includesDate(range, session.scheduledDate),
   );
   const runnable = weeklySessions.filter((session) => session.kind !== "rest");
   const core = runnable.filter((session) => !session.flexible);
@@ -170,9 +189,13 @@ export function calculateWeeklyReport(
     session,
     date: session.scheduledDate,
     sources: credits
-      .filter((credit) => credit.plannedSessionId === session.id)
+      .filter(
+        (credit) =>
+          credit.plannedSessionId === session.id &&
+          includesDate(range, credit.assignedDate),
+      )
       .map(historySource),
-    ...sessionMileage(session.id, activities, journals, credits),
+    ...sessionMileage(session.id, activities, journals, credits, range),
   }));
   const attachedIds = new Set(weeklySessions.map((session) => session.id));
   const dates = weeklySessions.map((session) => session.scheduledDate).sort();
@@ -183,6 +206,7 @@ export function calculateWeeklyReport(
       ? []
       : activities.filter(
           (activity) =>
+            includesDate(range, activity.occurredAt.slice(0, 10)) &&
             !activity.plannedSessionId &&
             !ownedActivities.has(activity.id) &&
             activity.role !== "unrelated" &&
@@ -201,6 +225,7 @@ export function calculateWeeklyReport(
       ? []
       : credits.filter(
           (credit) =>
+            includesDate(range, credit.assignedDate) &&
             !credit.plannedSessionId &&
             credit.assignedDate >= weekStart &&
             credit.assignedDate <= weekEnd,
@@ -247,7 +272,11 @@ export function calculateWeeklyReport(
     runDaySources.set(date, records);
   }
   for (const activity of activities) {
-    if (activity.role === "unrelated" || ownedActivities.has(activity.id))
+    if (
+      !includesDate(range, activity.occurredAt.slice(0, 10)) ||
+      activity.role === "unrelated" ||
+      ownedActivities.has(activity.id)
+    )
       continue;
     if (
       !attachedIds.has(activity.plannedSessionId ?? "") &&
