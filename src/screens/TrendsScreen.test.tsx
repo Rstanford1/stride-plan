@@ -90,3 +90,35 @@ it("keeps a season draft available after a failed save and retries without chang
     window.localStorage.removeItem("stride-plan:seasons:v1");
   }
 });
+
+it("protects saved seasons when storage cannot be read and retries in place", () => {
+  const key = "stride-plan:seasons:v1";
+  const season = {
+    id: "custom:a",
+    name: "Base",
+    start: "2026-01-01",
+    end: "2026-02-01",
+  };
+  const saved = JSON.stringify({ selected: season.id, custom: [season] });
+  localStorage.setItem(key, saved);
+  const read = vi.spyOn(localStorage, "getItem").mockImplementation((name) => {
+    if (name === key) throw Error("unavailable");
+    return null;
+  });
+  try {
+    render(<TrendsScreen />);
+    expect(screen.getByRole("combobox", { name: "Season" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "New season" })).toBeNull();
+    read.mockRestore();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Retry loading seasons" }),
+    );
+    const picker = screen.getByRole("combobox", { name: "Season" });
+    expect(picker).toHaveValue(season.id);
+    expect(picker).toHaveFocus();
+    expect(localStorage.getItem(key)).toBe(saved);
+  } finally {
+    read.mockRestore();
+    localStorage.removeItem(key);
+  }
+});

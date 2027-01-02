@@ -1,12 +1,15 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { seasonPresets, validSeason, type Season } from "../domain/seasons";
 import type { AppData } from "../domain/types";
 
 const key = "stride-plan:seasons:v1";
 type Settings = { selected: string; custom: Season[] };
-function read(): Settings {
+const empty: Settings = { selected: "", custom: [] };
+function read(): Settings | null {
   try {
-    const value = JSON.parse(localStorage.getItem(key) ?? "null");
+    const raw = localStorage.getItem(key);
+    if (raw === null) return empty;
+    const value = JSON.parse(raw);
     if (
       typeof value?.selected === "string" &&
       Array.isArray(value.custom) &&
@@ -18,7 +21,7 @@ function read(): Settings {
   } catch {
     /* Preferences cannot block access to Analytics. */
   }
-  return { selected: "", custom: [] };
+  return null;
 }
 
 export function useSeasons(
@@ -30,11 +33,19 @@ export function useSeasons(
     () => seasonPresets(data, today, active),
     [data, today, active],
   );
-  const [settings, setSettings] = useState(read);
+  const [loaded, setSettings] = useState(read);
+  const settings = loaded ?? empty;
   const [failure, setFailure] = useState("");
   const [draft, setDraft] = useState<Season>();
   const [deleting, setDeleting] = useState(false);
   const select = useRef<HTMLSelectElement>(null);
+  const retrying = useRef(false);
+  useEffect(() => {
+    if (loaded && retrying.current) {
+      retrying.current = false;
+      select.current?.focus();
+    }
+  }, [loaded]);
   const current = [...settings.custom, ...presets.years, ...presets.plans].find(
     (s) => s.id === settings.selected,
   );
@@ -104,6 +115,7 @@ export function useSeasons(
                   ")"
                 : "All Time"
             }
+            disabled={!loaded}
             ref={select}
             value={current?.id ?? ""}
             onChange={(e) =>
@@ -116,22 +128,38 @@ export function useSeasons(
             {options("Training plans", presets.plans)}
           </select>
         </label>
-        <button
-          className="button secondary"
-          type="button"
-          onClick={(event) => {
-            opener.current = event.currentTarget;
-            setDeleting(false);
-            setDraft({
-              id: "custom:" + crypto.randomUUID(),
-              name: "",
-              start: current?.start ?? today,
-              end: current?.end ?? today,
-            });
-          }}
-        >
-          New season
-        </button>
+        {!loaded ? (
+          <>
+            <span role="alert">Could not load seasons. Showing All Time.</span>
+            <button
+              type="button"
+              className="button secondary"
+              onClick={() => {
+                retrying.current = true;
+                setSettings(read());
+              }}
+            >
+              Retry loading seasons
+            </button>
+          </>
+        ) : (
+          <button
+            className="button secondary"
+            type="button"
+            onClick={(event) => {
+              opener.current = event.currentTarget;
+              setDeleting(false);
+              setDraft({
+                id: "custom:" + crypto.randomUUID(),
+                name: "",
+                start: current?.start ?? today,
+                end: current?.end ?? today,
+              });
+            }}
+          >
+            New season
+          </button>
+        )}
         {custom && (
           <>
             <button
