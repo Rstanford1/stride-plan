@@ -1,3 +1,4 @@
+import { RaceRecords } from "../components/RaceRecords";
 import { RaceResults } from "../components/RaceResults";
 import { useSeasons } from "../components/useSeasons";
 import { includesDate } from "../domain/seasons";
@@ -315,7 +316,16 @@ export function TrendsScreen({
           credits={allCredits}
           open={openConfirmedActivity}
         />
-        <RaceResults credits={confirmed} open={openConfirmedActivity} />
+        <section className="panel" aria-labelledby="race-results-heading">
+          <h2 id="race-results-heading">Race results</h2>
+          <RaceRecords
+            today={today}
+            range={season}
+            credits={allCredits}
+            open={openConfirmedActivity}
+          />
+          <RaceResults credits={confirmed} open={openConfirmedActivity} />
+        </section>
         <WorkoutTrend
           activities={data.activities}
           credits={allCredits}

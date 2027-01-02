@@ -28,3 +28,7 @@
 .shoe-item > strong {
   font-variant-numeric: tabular-nums;
 }
+
+.modal .shoe-editor {
+  padding: var(--space-4);
+}

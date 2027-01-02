@@ -24,19 +24,26 @@ FIT reset message failure appeared on both test stacks. d483cc1 flushes
 StrictMode effects before synthetic input and asserts a single uncancelled
 batch. No longer reproduced locally. The original cause is unconfirmed.
 
-In performance-races, confirmed runs explicitly labeled as races use
-season-filtered credits (76d1010 and b5318ee). The shoe ledger links to
-History and groups retired shoes (frontend handoff sections 8 and 9).
-d483cc1 passed 541 tests and 51 Chromium workflows including seven axe
-workflows. Check hosted evidence on the integrated revision.
+[Confirmed race activities and shoe history](https://github.com/Rstanford1/stride-plan/pull/101)
+merged at 969184a. Frontend handoff sections 8, 9 and 11 govern.
+Resume in race-records on codex/race-records. The remote PR head uses
+codex/native-acceptance for the existing isolated Windows package checks.
+At 3a32d8f, 543 tests, build and 53 Chromium workflows passed including
+nine accessibility workflows. The production build retains chunk size and
+third-party pure annotation warnings. At 2654cc2 the isolated package probe
+also covers shoe and race creation before FIT import, restart and restore.
+Its selectors passed a browser preflight. Check the live PR for Windows
+package and Rust results before integration. The local worktree contains the
+reviewed 493e91f base, tree-identical to the #101 squash.
 
-Next resume codex/race-records in race-records at 71776a6. Reconcile both
-Performance components with merged main. Section 11 user-created race
-records keep each time source distinct and require link confirmation.
-At ad9c029 the editor and SQLite tests passed. Verify the combined change
-including native activation preservation and snapshot recovery before merging.
-Keep VirtualBox for persistent installed recovery. Windows Sandbox is available
-for disposable checks when it reduces setup. No installed or visual acceptance.
+Race records are optional in current snapshots (4, 5 and 7). Older builds
+with strict schemas can reject snapshots containing races. A race never
+credits mileage. Confirmed activity links are explicit. Manual, official,
+chip, gun and hand-entered Garmin times remain separate. The shoe picker
+uses the same corrected projection as the ledger. New pairs start at zero
+without changing defaults. Reuse VirtualBox for persistent installed recovery.
+Windows Sandbox is available for disposable checks when it reduces setup.
+No personal trial or release. Owner visual acceptance remains open.
 
 Performance on codex/performance-check follows frontend handoff 7.5 after
 #92. Primary workout history shows labeled work laps with source numbers
@@ -75,8 +82,7 @@ original activated days. Weekly panels retain the current plan. Confirmed
 runs outside those weeks use assigned dates and a separate summary detail.
 Filtering never reactivates plans or changes recorded evidence.
 Open Performance decisions include benchmark sources and personal best eligibility.
-Benchmark formulas and historical profiles lack approved inputs. Preserve race work at 76d1010 and b5318ee for the later
-race milestone. Installed acceptance stays separate.
+Benchmark formulas and historical profiles lack approved inputs. The race implementation incorporates 76d1010 and b5318ee. Installed acceptance stays separate.
 
 - Use `pnpm test:a11y` for isolated Chromium checks or
   `pnpm exec playwright test -g "test title"` during iteration. Tag a focused

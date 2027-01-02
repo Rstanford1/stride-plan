@@ -459,6 +459,7 @@ fn validate_activation(request: &ActivationRequest) -> Result<(Value, Value, Val
         "journals",
         "settings",
         "importFingerprints",
+        "races",
         "shoes",
         "fitSources",
         "fitSourceActivities",
@@ -1031,6 +1032,21 @@ mod tests {
             },
             after,
         )
+    }
+
+    #[tokio::test]
+    async fn activation_must_preserve_race_records() {
+        let mut before: Value = serde_json::from_str(&Profile::before()).unwrap();
+        before["races"] = json!([{
+            "id": "fall", "name": "Fall race", "date": "2026-10-01",
+            "distance": 5, "unit": "km", "chipSeconds": 1200
+        }]);
+        let (mut request, after) = input("race-preservation", before.to_string()).await;
+        assert!(validate_activation(&request).is_ok());
+        let mut changed: Value = serde_json::from_str(&after).unwrap();
+        changed["races"] = json!([]);
+        request.after = changed.to_string();
+        assert!(validate_activation(&request).is_err());
     }
 
     #[tokio::test]

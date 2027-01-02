@@ -318,6 +318,7 @@ export function DataScreen() {
                 {restorePreview.data.activities.length} activities,{" "}
                 {restorePreview.data.journals.length} journals,{" "}
                 {restorePreview.data.shoes.length} shoes,{" "}
+                {restorePreview.data.races?.length ?? 0} races,{" "}
                 {restorePreview.data.fitSources.length} FIT sources.
               </p>
               <p>

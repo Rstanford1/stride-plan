@@ -16,14 +16,14 @@ export function RaceResults({
     .filter(({ recorded }) => recorded.manualEntry?.runType === "race")
     .sort((a, b) => b.assignedDate.localeCompare(a.assignedDate));
   return (
-    <section className="panel" aria-labelledby="race-results-heading">
-      <h2 id="race-results-heading">Race results</h2>
+    <section aria-labelledby="race-activities-heading">
+      <h3 id="race-activities-heading">Confirmed race activities</h3>
       <p>
         Confirmed runs marked as races. Distances and times come from your
         activity records.
       </p>
       {races.length === 0 ? (
-        <p>No confirmed races in this period.</p>
+        <p>No confirmed runs marked as races in this period.</p>
       ) : (
         <div
           className="analytics-scroll-table"
