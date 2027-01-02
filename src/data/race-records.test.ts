@@ -1,3 +1,4 @@
+import { parseBackup, serializeBackup } from "../domain/backup";
 import { expect, it } from "vitest";
 import { BrowserRepository } from "./repository";
 import { validateSnapshot } from "../domain/snapshot-validation";
@@ -28,6 +29,7 @@ it("round trips distinct result times without adding training evidence", async (
   };
   const after = { ...before, races: [race] };
   await repo.save(after);
+  expect(parseBackup(serializeBackup(after))).toEqual(after);
   expect(await new BrowserRepository(storage).load()).toEqual(after);
   expect(seasonPresets(after, "2027-01-01").years.map((y) => y.name)).toContain(
     "2023",
