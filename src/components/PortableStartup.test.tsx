@@ -18,6 +18,8 @@ const candidate = {
     fitFiles: 2,
     planFiles: 1,
     garminReceipts: 1,
+    raceCount: 1,
+    shoeCount: 3,
   },
 } as const;
 
@@ -64,6 +66,8 @@ it("waits for preview, confirmation, and verified acknowledgement before loading
   expect(
     await screen.findByRole("region", { name: "Portable backup preview" }),
   ).toHaveTextContent("Original FIT files: 2");
+  expect(screen.getByText("Race records: 1")).toBeVisible();
+  expect(screen.getByText("Shoes: 3")).toBeVisible();
   expect(commit).not.toHaveBeenCalled();
   expect(screen.queryByText("Journal loaded")).not.toBeInTheDocument();
 

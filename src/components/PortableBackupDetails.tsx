@@ -13,6 +13,8 @@ export function PortableBackupDetails({
         {new Intl.NumberFormat().format(preview.databaseBytes)} bytes
       </p>
       <ul>
+        <li>Race records: {preview.raceCount}</li>
+        <li>Shoes: {preview.shoeCount}</li>
         <li>Original FIT files: {preview.fitFiles}</li>
         <li>Original plan files: {preview.planFiles}</li>
         <li>Garmin provenance receipts: {preview.garminReceipts}</li>

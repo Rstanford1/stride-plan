@@ -42,13 +42,17 @@ Installed executable SHA-256
 merged at 6b4448c with the tested 9083405 tree. Frontend sections 8 and 9
 govern the period labels and progress against corrected shoe mileage.
 
-If open, resume codex/workout-history in workout-history. Section 8 requires
-source inspection. Labeled workout laps open the confirmed logical activity
-in History, including multi-file runs. Unlinked files retain their source
-date and filename. See the branch PR for verification against #103.
-After integration continue with section 11 backup status and preview coverage.
-Check existing native contracts before changing the display. Queue any missing
-retention and scheduling decisions alongside the open Performance questions.
+[Workout source inspection](https://github.com/Rstanford1/stride-plan/pull/104)
+merged at e82f973 with the tested 91700d0 tree. Labeled laps link to the
+confirmed logical activity. Unlinked files retain their date and filename.
+
+For the section 11 portable preview, resume backup-record-preview on
+codex/backup-record-preview if the codex/native-acceptance PR is open.
+Inspection and restore show counts from the validated archived journal.
+Check the PR for exact Windows package evidence. After integration continue
+with backup status and explicit export feedback. The current native save
+response supplies a verified path on success. Do not infer a scheduled
+backup or retention policy. Queue those decisions with Performance inputs.
 
 Race records are optional in current snapshots (4, 5 and 7). Older builds
 with strict schemas can reject snapshots containing races. A race never
@@ -62,9 +66,7 @@ No personal trial or release. Owner visual acceptance remains open.
 Performance follows frontend handoff 7.5 after
 #92. Primary workout history shows labeled work laps with source numbers
 and combined pace. Raw FIT laps lack work labels. Never infer logical
-repetitions from them. See next work below.
-Owner visual acceptance remains open. Personal trial
-and release remain on hold.
+repetitions from them.
 
 For routine UI work reuse native controls and the visual spec. The
 [craft review](https://github.com/jakubkrehel/make-interfaces-feel-better)
