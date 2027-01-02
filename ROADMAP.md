@@ -72,7 +72,7 @@ The foundation #33, dated Training #34, and logical activity #32 are merged.
 Follow [AGENTS.md](AGENTS.md) for integration. Preserve ordered writes,
 per-snapshot acknowledgement, retry identity, single credit, source bytes,
 and recovery. The [active-task record](docs/ACTIVE_TASK.md) tracks current
-verification and acceptance gaps. PR #27 remains paused.
+verification and acceptance gaps. PR #27 closed without integration.
 
 ## Reuse and visual language
 
